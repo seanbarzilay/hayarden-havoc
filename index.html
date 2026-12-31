@@ -55,10 +55,12 @@ body.reduced #chain[data-warning=true] .decay i{animation:none;opacity:.7}
 .credit{z-index:2;position:fixed;bottom:calc(var(--safe-bottom) + 6px);right:calc(var(--safe-right) + 7px);padding:3px 6px;background:#162322b9;border-radius:4px;color:#fff6db;font-size:9px;pointer-events:none}
 body.touch[data-phase=playing] .credit{left:max(50%,calc(var(--safe-left) + 110px));right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - var(--safe-left) - var(--safe-right) - 16px);text-align:center}
 .popups{position:fixed;z-index:1;inset:0;pointer-events:none}
-.popups b{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:clamp(15px,2vw,28px);font-weight:950;color:#ffe8b6;text-shadow:0 2px 2px #322313,0 0 10px #322313}
+.popups b{position:absolute;white-space:nowrap;font-size:clamp(15px,2vw,25px);font-weight:950;color:#ffe8b6;text-shadow:0 2px 2px #322313,0 0 10px #322313}
+.score-popup{top:calc(var(--safe-top) + 53px);right:calc(var(--safe-right) + 10px);padding:5px 10px 6px;text-align:right;background:var(--panel);border:1px solid #f7e7ba55;border-radius:8px;contain:layout paint}
+@media(max-width:510px){.score-popup{top:calc(var(--safe-top) + 94px)}}
 .popups b[data-tier="5"]{color:#ffdb87}.popups b[data-tier="8"]{color:#ffbe83}.popups b[data-tier="10"]{color:#ffb08c}
-.popups small{display:block;margin-top:2px;text-align:center;color:#f9eed3;font-size:.54em;letter-spacing:.105em}
-.popups b.pet-reaction{color:#ffca97;font-size:clamp(17px,2.2vw,24px);line-height:1}
+.popups small{display:block;margin-top:2px;color:#f9eed3;font-size:.54em;letter-spacing:.105em}
+.popups b.pet-reaction{top:0;left:0;color:#ffca97;font-size:clamp(17px,2.2vw,24px);line-height:1;will-change:transform,opacity}
 .touchpad{position:fixed;z-index:3;bottom:calc(var(--safe-bottom) + 34px);left:calc(var(--safe-left) + 18px);right:calc(var(--safe-right) + 18px);display:none;justify-content:space-between;align-items:end;pointer-events:none}
 body.touch[data-phase=playing] .touchpad{display:flex}
 .joystick,.bark-button{pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid #f3e2b47a;background:#20302cab;color:#fff0c9}
@@ -127,7 +129,10 @@ body:not([data-phase=playing]) #restart{display:none}
   </div>
   <span class="mayhem-toast" id="mayhem-toast" role="status" aria-atomic="true"></span>
 </div>
-<div class="popups" id="popups" aria-hidden="true"></div>
+<div class="popups" aria-hidden="true">
+  <b class="score-popup" id="score-popup" hidden><span></span><small></small></b>
+  <b class="pet-reaction" id="pet-popup" hidden>♥</b>
+</div>
 <div class="touchpad">
   <div id="joystick" class="joystick" aria-label="Steering and throttle"><i class="knob"></i></div>
   <button class="pet-button" id="pet" type="button" aria-label="Pet the dog" aria-keyshortcuts="P E"><span aria-hidden="true">♥</span>Pet</button>
@@ -6095,6 +6100,73 @@ function chaseOffset(target, x, z, heading, ideal) {
   }
   return target.set(x + dx * distance, 0, z + dz * distance);
 }
+function chaseCover(parent, movable = false) {
+  const cover = be(parent, 0, 0, 0);
+  cover.userData.chaseCover = movable ? "movable" : "fixed";
+  return cover;
+}
+const chaseCoverAxes = ["x", "y", "z"];
+function intersectsChaseCover(start, end, bounds) {
+  let near = 0, far = 1;
+  for (const axis of chaseCoverAxes) {
+    const origin = start[axis], delta = end[axis] - origin;
+    const min = bounds.min[axis], max = bounds.max[axis];
+    if (Math.abs(delta) < 1e-6) {
+      if (origin < min || origin > max) return false;
+      continue;
+    }
+    const a = (min - origin) / delta, b = (max - origin) / delta;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+    if (near > far) return false;
+  }
+  return true;
+}
+function chaseCoverFader(scene) {
+  const covers = [], camera = new P(), target = new P();
+  const part = new Fn(), relative = new ne();
+  scene.updateMatrixWorld(true);
+  scene.traverse(object => {
+    const kind = object.userData.chaseCover;
+    if (!kind) return;
+    const inverse = object.matrixWorld.clone().invert();
+    const bounds = new Fn(), materials = new Map();
+    object.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      relative.multiplyMatrices(inverse, mesh.matrixWorld);
+      bounds.union(part.copy(mesh.geometry.boundingBox).applyMatrix4(relative));
+      const original = mesh.material;
+      if (!materials.has(original)) {
+        const material = original.clone();
+        material.transparent = true;
+        materials.set(original, material);
+      }
+      mesh.material = materials.get(original);
+    });
+    bounds.expandByScalar(0.31);
+    covers.push({ object, kind, bounds, inverse, materials: [...materials.values()], opacity: 1 });
+  });
+  return (position, dog, dt) => {
+    for (const cover of covers) {
+      if (cover.kind === "movable") {
+        cover.object.updateWorldMatrix(true, false);
+        cover.inverse.copy(cover.object.matrixWorld).invert();
+      }
+      camera.copy(position).applyMatrix4(cover.inverse);
+      target.set(dog.x, dog.y + 0.69, dog.z).applyMatrix4(cover.inverse);
+      const blocked = intersectsChaseCover(camera, target, cover.bounds);
+      const goal = blocked ? 0.10 : 1;
+      if (cover.opacity === goal) continue;
+      const opacity = pn.damp(cover.opacity, goal, blocked ? 44 : 10, dt);
+      cover.opacity = Math.abs(opacity - goal) < 0.012 ? goal : opacity;
+      for (const material of cover.materials) {
+        material.opacity = cover.opacity;
+        material.depthWrite = cover.opacity === 1;
+      }
+    }
+  };
+}
 var Yr = Pd(-0.015),
   Xn = Yr.heightAt,
   Zx = Xn;
@@ -7305,6 +7377,7 @@ function storefrontMenu(kind) {
   return storefrontMenus.get(kind);
 }
 function addShopAwning(parent, width, kind) {
+  parent = chaseCover(parent);
   const material = shopFabric(kind), length = 0.88, drop = 0.25;
   const segments = Math.ceil(width * 2.6), positions = [], uv = [], indices = [];
   for (let row = 0; row <= 4; row++) {
@@ -7360,14 +7433,15 @@ function addShopSeating(parent, width, kind) {
   ve(parent, paleAluminum, x + 0.20, 0.84, z - 0.06, 0.042, 0.071, 0.042);
   ve(parent, shopFood[0], x + 0.20, 0.878, z - 0.06, 0.036, 0.007, 0.036);
   ve(parent, treatedSteel, x, 1.18, z, 0.021, 2.04, 0.021);
+  const cover = chaseCover(parent);
   const fabric = shopFabric(kind), rim = 0.95;
   const canopy = new de(new fn(0.035, rim, 0.33, 8, 1, true), fabric);
   canopy.position.set(x, 2.15, z);
   canopy.castShadow = canopy.receiveShadow = true;
-  parent.add(canopy);
+  cover.add(canopy);
   for (let rib = 0; rib < 8; rib++) {
     const a = rib * Math.PI / 4;
-    Wn(parent, treatedSteel, [x, 2.28, z], [x + Math.sin(a) * rim, 1.99, z + Math.cos(a) * rim], 0.011);
+    Wn(cover, treatedSteel, [x, 2.28, z], [x + Math.sin(a) * rim, 1.99, z + Math.cos(a) * rim], 0.011);
   }
   for (const offset of [-0.65, 0.65]) {
     const chair = be(parent, x + offset, 0, z, -Math.sign(offset) * Math.PI / 2);
@@ -7903,7 +7977,7 @@ function addFacadeDetails(face, style, width, height, rows, front, close, random
         addCondenser(face, x + offset, acY, 0.15, acWidth, true, outlet);
       }
       if (older && close && front && balcony === "none" && row.bottom > 0 && opening.ornament > 0.94) {
-        Gt(face, awningFabric[1 + (opening.bay % 2)], x, top + 0.03, 0.29,
+        Gt(chaseCover(face), awningFabric[1 + (opening.bay % 2)], x, top + 0.03, 0.29,
           opening.width + 0.14, 0.048, 0.59).rotation.x = 0.23;
       }
     }
@@ -8331,18 +8405,19 @@ function addStripFacade(face, edge, width, rows) {
   const bakery = rows[0].openings.find(o => o.shop === "bakery");
   const span = street ? bakery.width + 0.57 : width + 0.20;
   const center = street ? bakery.x - 0.10 : 0;
-  Gt(face, bakeryFascia, center, 3.46, 1.05, span, 0.77, 0.20);
-  Gt(face, stripSoffit, center, 3.03, 0.52, span, 0.13, 1.16);
-  facadeRectangle(face, shopSign("bakery"), center, 3.46, 1.158, Math.min(span - 0.15, 9.25), 0.61).receiveShadow = false;
+  const cover = chaseCover(face);
+  Gt(cover, bakeryFascia, center, 3.46, 1.05, span, 0.77, 0.20);
+  Gt(cover, stripSoffit, center, 3.03, 0.52, span, 0.13, 1.16);
+  facadeRectangle(cover, shopSign("bakery"), center, 3.46, 1.158, Math.min(span - 0.15, 9.25), 0.61).receiveShadow = false;
   for (let x = center - span / 2 + 0.48; x < center + span / 2 - 0.18; x += 1.12)
-    Gt(face, warmShopLight, x, 2.958, 0.87, 0.075, 0.04, 0.07);
+    Gt(cover, warmShopLight, x, 2.958, 0.87, 0.075, 0.04, 0.07);
   for (let x = center - span / 2 + 0.18; x <= center + span / 2; x += span / Math.max(2, Math.round(span / 4))) {
     Gt(face, stripLimestone, x, 1.61, 0.91, 0.27, 2.91, 0.31);
     for (const y of [0.58, 2.16]) Gt(face, stripTile, x, y, 0.91, 0.28, 0.095, 0.32);
   }
   if (!street) return;
   const remainder = width - span;
-  Gt(face, stripLimestone, width / 2 - remainder / 2, 3.12, 0.43, remainder, 0.24, 0.94);
+  Gt(chaseCover(face), stripLimestone, width / 2 - remainder / 2, 3.12, 0.43, remainder, 0.24, 0.94);
   for (const opening of rows[0].openings) {
     if (opening.shop === "bakery") continue;
     const x = opening.x + opening.width / 2 + 0.1;
@@ -9577,8 +9652,9 @@ function vy(i, t, e, n, s = 0, variant = 0) {
     ve(r, Ue, 0, 0.13, 0, 0.26, 0.25, 0.26);
     let c = l(1.65, 0, 0.53, "canopy", 0, 2);
     ve(c, zi, 0, -0.6, 0, 0.043, 2.1, 0.043);
+    const cover = chaseCover(c, true);
     let h = new de(xy, yy);
-    ((h.position.y = 0.424), (h.castShadow = !0), c.add(h), ve(c, zi, 0, 0.25, 0, 1.01, 0.077, 1.01));
+    ((h.position.y = 0.424), (h.castShadow = !0), cover.add(h), ve(cover, zi, 0, 0.25, 0, 1.01, 0.077, 1.01));
   } else if (t === "produceCrate") {
     o = be(r, 0, 0, 0);
     const levels = variant % 3 === 0 ? 2 : 1;
@@ -9766,6 +9842,7 @@ function Sy(i, t) {
     n = new Map();
   i.updateMatrixWorld(!0);
   function s(r) {
+    if (r.userData.chaseCover) return batchPropMeshes(r);
     if (!e.has(r) && !r.userData.animatedStorefront) {
       if (r.isMesh) {
         let o = [r.material.id, +r.castShadow, +r.receiveShadow].join(":");
@@ -10685,7 +10762,9 @@ function pedestrianRig(world, style) {
     joints[index].position.set(x, y, z);
   }
   const rest = style.layout.map(({ position }) => new ne().makeTranslation(-position.x, -position.y, -position.z));
+  const pose = joints.map(() => new ne());
   const matrix = new ne(), boneData = new Float32Array(joints.length * 16);
+  let poseDirty = true;
   const texture = new Ci(boneData, 4, joints.length, wn, Ke);
   mesh.isSkinnedMesh = true;
   mesh.bindMatrix = new ne();
@@ -10693,9 +10772,13 @@ function pedestrianRig(world, style) {
   mesh.skeleton = {
     boneTexture: texture,
     update() {
-      mesh.bindMatrixInverse.copy(mesh.matrixWorld).invert();
+      if (!poseDirty) return;
+      poseDirty = false;
       for (let i = 0; i < joints.length; i++) {
-        matrix.multiplyMatrices(joints[i].matrixWorld, rest[i]).toArray(boneData, i * 16);
+        const { parent } = style.layout[i];
+        if (parent === null) pose[i].copy(joints[i].matrix);
+        else pose[i].multiplyMatrices(pose[parent], joints[i].matrix);
+        matrix.multiplyMatrices(pose[i], rest[i]).toArray(boneData, i * 16);
       }
       texture.needsUpdate = true;
     }
@@ -10703,7 +10786,7 @@ function pedestrianRig(world, style) {
   mesh.scale.setScalar(style.height / 1.75);
   mesh.castShadow = mesh.receiveShadow = true;
   world.add(mesh);
-  return { mesh, joints, style };
+  return { mesh, joints, style, invalidatePose() { poseDirty = true; } };
 }
 
 function pedestrianItems() {
@@ -10723,10 +10806,12 @@ function pedestrianItems() {
   return { pedBag: bag.finish(), pedCup: cup.finish() };
 }
 
-function posePedestrian(actor, time, speed, recoil, look, dt) {
-  const { joints, style } = actor.rig;
+function posePedestrian(actor, time, speed, recoil, look, dt, updateJoints = true) {
   const gait = actor.gait = pn.damp(actor.gait, Math.min(1, speed / 1.28), 10, dt);
   actor.phase = (actor.phase + speed * dt / 0.97) % 1;
+  if (!updateJoints) return;
+  const { joints, style } = actor.rig;
+  actor.rig.invalidatePose();
   const wave = Math.sin(actor.phase * Math.PI * 2), breath = Math.sin(time * 2.05 + actor.seed);
   const hips = joints[style.hips], torso = joints[style.torso], head = joints[style.head];
   hips.position.y = 0.898 + gait * (Math.abs(wave) * 0.014 - 0.014) + breath * 0.003 - recoil * 0.035;
@@ -10836,12 +10921,13 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
   const styles = [], items = pedestrianItems();
   const rng = seededRandom(783824);
   let time = 0;
+  const inView = new P();
   function add(mode, index, carryKind, location, yaw) {
     const styleIndex = index % pedProfiles.length;
     const rig = pedestrianRig(world, styles[styleIndex] ??= pedestrianBlueprint(pedProfiles[styleIndex]));
     const seed = rng(), carrySide = index % 3 ? -1 : 1;
     const actor = { rig, mode, seed, carryKind, carrySide, held: null, drop: null,
-      x: location.x, z: location.z, yaw, speed: 1.19 + seed * 0.35, phase: seed, gait: 0,
+      x: location.x, z: location.z, yaw, speed: 1.19 + seed * 0.35, phase: seed, gait: 0, nextPose: 0,
       reaction: 0, duration: 1.89 + seed * 0.57, awayX: 0, awayZ: 0, effectX: 0, effectZ: 0,
       ready: 0, refill: 0, carryScale: 1, fromX: 0, fromZ: 0, hasDropped: false };
     if (carryKind) {
@@ -11019,9 +11105,10 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
     return Math.atan2((crossing.toX - crossing.fromX) * direction, (crossing.toZ - crossing.fromZ) * direction);
   }
 
-  function tick(dt, dog, playing, onDrop) {
+  function tick(dt, dog, playing, onDrop, camera) {
     if (!(dt > 0)) return;
     time += dt;
+    const halfHeight = Math.tan(camera.fov * Math.PI / 360);
     for (const actor of actors) {
       const { mesh } = actor.rig;
       const oldX = mesh.position.x, oldZ = mesh.position.z;
@@ -11070,9 +11157,19 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
         actor.carryScale = pn.damp(actor.carryScale, 1, 10, dt);
         actor.held.scale.setScalar(actor.carryScale);
       }
-      posePedestrian(actor, time, stride, recoil, head, dt);
-      if (playing && actor.reaction > 0 && actor.duration - actor.reaction >= 0.26 &&
-          !actor.hasDropped && actor.held?.visible) {
+      const dropping = playing && actor.reaction > 0 && actor.duration - actor.reaction >= 0.26 &&
+        !actor.hasDropped && actor.held?.visible;
+      const distanceSq = camera.position.distanceToSquared(mesh.position);
+      inView.copy(mesh.position).applyMatrix4(camera.matrixWorldInverse);
+      const height = -inView.z * halfHeight;
+      const onScreen = inView.z < 2 && Math.abs(inView.x) < height * camera.aspect + 2 &&
+        Math.abs(inView.y + 0.9) < height + 2;
+      const interval = dropping || distanceSq < 16 ** 2 ? 0 :
+        !onScreen || distanceSq > 44 ** 2 ? 1 / 12 : 1 / 30;
+      const updateJoints = !interval || time >= actor.nextPose;
+      if (updateJoints) actor.nextPose = interval ? Math.max(time, actor.nextPose + interval) : time;
+      posePedestrian(actor, time, stride, recoil, head, dt, updateJoints);
+      if (dropping) {
         const { held, drop } = actor;
         held.getWorldPosition(drop.object.position);
         drop.object.rotation.set(0, actor.yaw, 0);
@@ -12008,33 +12105,35 @@ function af(i, t, e, n, s, r, a) {
 function waveReaches(wave, x, z, padding = 0) {
   return !!wave && (wave.x - x) ** 2 + (wave.z - z) ** 2 <= (wave.radius + padding) ** 2;
 }
-function placePopups(popups, width, height) {
-  const gap = 6;
-  const placed = [];
-  popups.sort((a, b) => a.sy - b.sy);
-  for (const popup of popups) {
-    const { w, h } = popup;
-    if (w + gap * 2 > width || h + gap * 2 > height) continue;
-    const left = pn.clamp(popup.sx - w / 2, gap, width - w - gap);
-    const wanted = pn.clamp(popup.sy - h / 2, gap, height - h - gap);
-    const neighbors = placed.filter(box => left < box.left + box.w + gap && left + w + gap > box.left);
-    const choices = [wanted];
-    for (const box of neighbors) {
-      const spacing = Math.max(30, (h + box.h) / 2 + gap);
-      choices.push(box.top + box.h / 2 - h / 2 - spacing, box.top + box.h / 2 - h / 2 + spacing);
-    }
-    let top, distance = Infinity;
-    for (const y of choices) {
-      if (y < gap || y + h + gap > height || Math.abs(y - wanted) >= distance) continue;
-      if (neighbors.some(box =>
-        Math.abs(y + h / 2 - box.top - box.h / 2) + 0.001 < Math.max(30, (h + box.h) / 2 + gap))) continue;
-      top = y;
-      distance = Math.abs(y - wanted);
-    }
-    if (top === undefined) continue;
-    placed.push({ popup, left, top, w, h });
+function createScorePopup(show) {
+  let points = 0, hits = 0, combo = 0, label = "", life = 0, refresh = 0, dirty = false;
+  function clear() {
+    points = hits = combo = life = refresh = 0;
+    label = "";
+    dirty = false;
+    show(0);
   }
-  return placed;
+  return {
+    clear,
+    add(score, multiplier, detail) {
+      points += score;
+      hits++;
+      combo = Math.max(combo, multiplier);
+      label = detail;
+      life = 1.05;
+      dirty = true;
+    },
+    tick(dt) {
+      if (!hits) return;
+      life -= dt;
+      if (life <= 0) return clear();
+      refresh -= dt;
+      if (!dirty || refresh > 0) return;
+      show(points, combo, hits > 1 ? hits + " HITS" : label);
+      dirty = false;
+      refresh = 0.10;
+    }
+  };
 }
 function createMayhemCallouts(show) {
   const entries = [
@@ -12080,7 +12179,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     combo: 0,
     comboLeft: 0,
     best: 0,
-    hits: 0,
+    wrecked: 0,
     cars: 0,
     activeAlarmCount: 0,
     dominoes: 0,
@@ -12110,8 +12209,9 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       for (let re = Us(et - nt); re <= Us(et + nt); re++)
         for (let Nt of o.get(rf(Wt, re)) || []) Nt.hit || Rt(Nt);
   }
-  let h = [],
-    d = Kd(i, s),
+  const wreckedProps = new Set();
+  const scorePopup = createScorePopup(r.scorePopup);
+  let d = Kd(i, s),
     u = new de(
       new Sr(0.984, 1, 64),
       new On({ color: 0xf1ddba, transparent: true, depthWrite: false, side: en })
@@ -12140,6 +12240,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     else if (a.combo >= 5 && previous < 5) callouts.offer("RAMPAGE");
   }
   for (const prop of l) d.prepare(prop);
+  const fadeChaseCovers = chaseCoverFader(i);
   const parkedCars = l.filter(prop => prop.kind === "car");
   parkedCars.forEach((car, index) => { car.alarmVoice = index; });
   const activeRoadDebris = [];
@@ -12178,8 +12279,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     B = new P(),
     V = new P(),
     z = new dt(),
-    Z = 53,
-    petPopup = null;
+    Z = 53;
   r.settings(U, N);
   function W() {
     d.reset();
@@ -12195,7 +12295,9 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     shopkeepers?.reset();
     silenceAlarms();
     f.pet = 0;
-    petPopup = null;
+    scorePopup.clear();
+    r.petPopup(0);
+    wreckedProps.clear();
     for (let Y of l) {
       (Y.object.position.copy(Y.start),
         Y.object.rotation.set(0, Y.angle, 0),
@@ -12210,14 +12312,13 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
         (Y.chainSent = false));
       for (let et of Y.lights || []) et.visible = !1;
     }
-    (h.splice(0).forEach(({ element: Y }) => Y.remove()),
-      Object.assign(a, {
+    (Object.assign(a, {
         phase: "playing",
         time: tf,
         score: 0,
         combo: 0,
         comboLeft: 0,
-        hits: 0,
+        wrecked: 0,
         cars: 0,
         dominoes: 0,
         maxCombo: 0,
@@ -12245,11 +12346,8 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     w = publishedWave = null;
     u.visible = secondRing.visible = false;
     silenceAlarms();
-    if (petPopup) {
-      petPopup.element.remove();
-      h.splice(h.indexOf(petPopup), 1);
-      petPopup = null;
-    }
+    scorePopup.clear();
+    r.petPopup(0);
     f.pet = 0;
     if (((a.phase = "ended"), a.score > a.best)) {
       ((a.best = a.score), (a.newBest = !0));
@@ -12312,6 +12410,10 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     const previousCombo = a.combo;
     const dropped = Wt === "pedDrop";
     if (dropped) Y.impact = false;
+    if (!le && !dropped && (stage === 2 || Y.kind === "hydrant")) {
+      wreckedProps.add(Y);
+      a.wrecked = wreckedProps.size;
+    }
     ((Y.vx = qt * et * fe),
       (Y.vz = Xt * et * fe),
       (Y.vy = dropped ? 0.32 : 1.2 + et * (fe - 0.56) * 0.6),
@@ -12323,7 +12425,6 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       (a.combo = a.comboLeft > 0 ? Math.min(a.combo + 1, 10) : 1),
       (a.comboLeft = Ly),
       (a.maxCombo = Math.max(a.maxCombo, a.combo)),
-      a.hits++,
       Wt === "domino" && a.dominoes++,
       le && a.cars++);
     noteTier(previousCombo);
@@ -12340,13 +12441,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       le ? "ALARM BONUS" : Y.kind === "hydrant" ? "WATER MAIN" : "", Ae ? "DASH REFUND" : ""]
       .filter(Boolean)
       .join(" \xB7 ");
-    (h.push({
-      element: r.popup("+" + F + " \xD7" + a.combo, he, a.combo),
-      x: Nt.x,
-      y: Nt.y + (dropped ? 0.65 : le ? 1.59 : 1.3),
-      z: Nt.z,
-      life: 1.02
-    }),
+    (scorePopup.add(F, a.combo, he),
       !dropped && d.launch(Y, qt, Xt, et, before, stage),
       N || dropped || d.puff(Nt.x, Nt.y, Nt.z, qt * 0.45, Xt * 0.45, le ? 1.35 : 0.8));
     if (!dropped) pedestrians.react(Nt.x, Nt.z, le ? 4.0 : 2.75);
@@ -12358,7 +12453,6 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
   }
   function dropTakeout(pose, speed) {
     if (!d.dropTakeout(pose, speed)) return false;
-    a.hits++;
     const previousCombo = a.combo;
     a.combo = a.comboLeft > 0 ? Math.min(a.combo + 1, 10) : 1;
     a.comboLeft = Ly;
@@ -12367,8 +12461,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     const points = 65 * a.combo;
     a.score += points;
     s.play("pedDrop", 1);
-    h.push({ element: r.popup("+" + points + " ×" + a.combo, "TAKEOUT DOWN", a.combo),
-      x: pose.x, y: Xn(pose.x, pose.z) + 1.25, z: pose.z, life: 1.02 });
+    scorePopup.add(points, a.combo, "TAKEOUT DOWN");
     return true;
   }
   function scoldNudge(x, z) {
@@ -12584,6 +12677,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       center.z + forwardZ * Math.max(lead, 0.001));
     t.lookAt(chaseAim);
     t.updateMatrixWorld(!0);
+    fadeChaseCovers(t.position, dog, Y);
   }
   function canMoveDog(x, z, fromX, fromZ) {
     return ri(x, z) && !traffic.blocksDog(x, z, fromX, fromZ) && !pedestrians.blocksDog(x, z, fromX, fromZ);
@@ -12632,44 +12726,12 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       he / Y
     );
   }
-  function _e(Y) {
-    if (h.length === 0) return;
-    const width = innerWidth, height = innerHeight;
-    const projected = [];
-    for (let et = h.length - 1; et >= 0; et--) {
-      let nt = h[et];
-      if (((nt.life -= Y), nt.life < 0)) {
-        (nt.element.remove(), h.splice(et, 1));
-        if (nt === petPopup) petPopup = null;
-        continue;
-      }
-      const rise = N ? 0 : nt === petPopup ? (1.2 - nt.life) * 0.52 : (1.02 - nt.life) * 1.4;
-      if (nt === petPopup) B.set(e.position.x, e.position.y + 1.47 + rise, e.position.z);
-      else B.set(nt.x, nt.y + rise, nt.z);
-      B.project(t);
-      if (B.z < -1 || B.z >= 1 || Math.abs(B.x) > 1.08 || Math.abs(B.y) > 1.08) {
-        nt.element.style.visibility = "hidden";
-        continue;
-      }
-      if (nt.measureAt !== width) {
-        const rect = nt.element.getBoundingClientRect();
-        nt.w = rect.width;
-        nt.h = rect.height;
-        nt.measureAt = width;
-      }
-      nt.sx = (B.x + 1) * width / 2;
-      nt.sy = (1 - B.y) * height / 2;
-      projected.push(nt);
-    }
-    const placed = placePopups(projected, width, height);
-    for (const popup of projected) popup.element.style.visibility = "hidden";
-    for (const { popup, left, top, w, h } of placed) {
-      const style = popup.element.style;
-      style.left = left + w / 2 + "px";
-      style.top = top + h / 2 + "px";
-      style.opacity = Math.min(1, popup.life * 3.5);
-      style.visibility = "visible";
-    }
+  function updatePetPopup() {
+    if (f.pet === 0) return r.petPopup(0);
+    const rise = N ? 0 : (1.2 - f.pet) * 0.52;
+    B.set(e.position.x, e.position.y + 1.47 + rise, e.position.z).project(t);
+    const visible = B.z >= -1 && B.z < 1 && Math.abs(B.x) < 1 && Math.abs(B.y) < 1;
+    r.petPopup(visible ? Math.min(1, f.pet * 3.5) : 0, B.x, B.y);
   }
   function Dt(Y, et) {
     publishedWave = null;
@@ -12679,13 +12741,6 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     if (et.pet) {
       f.pet = 1.2;
       s.pet();
-      if (!petPopup) {
-        const element = r.popup("♥", "", 0);
-        element.classList.add("pet-reaction");
-        petPopup = { element, life: 1.2 };
-        h.push(petPopup);
-      }
-      petPopup.life = 1.2;
     }
     g += Y;
     let nt = Math.ceil(a.time);
@@ -12708,7 +12763,8 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
         : (f.freeze = Y > 0),
       _t(Y, f.speed / 12),
       spray?.tick(Y, N),
-      _e(Y),
+      scorePopup.tick(Y),
+      updatePetPopup(),
       callouts.tick(Y),
       r.render(a),
       a.time === 0 && K(),
@@ -12767,7 +12823,8 @@ function hf() {
     t = Te("decay"),
     e = Te("clock"),
     n = Te("bark"),
-    s = Te("popups"),
+    scorePopup = Te("score-popup"),
+    petPopup = Te("pet-popup"),
     r = Te("dash"),
     a = Te("dash-decay"),
     o = Te("chain");
@@ -12815,19 +12872,26 @@ function hf() {
         c.phase === "ended" &&
           (l("final-score", fl.format(c.score)),
           l("final-best", fl.format(c.best)),
-          l("final-hits", String(c.hits - c.cars)),
+          l("final-hits", String(c.wrecked)),
           l("final-combo", "\xD7" + c.maxCombo),
           l("final-cars", String(c.cars)),
           l("final-dominoes", String(c.dominoes)),
           l("record", c.newBest ? "NEW BEST!" : "TIME'S UP")));
     },
-    popup(c, h, d) {
-      let u = document.createElement("b");
-      if (((u.textContent = c), (u.dataset.tier = lf(d)), h)) {
-        let f = document.createElement("small");
-        ((f.textContent = h), u.append(f));
-      }
-      return ((u.style.visibility = "hidden"), s.append(u), u);
+    scorePopup(points, combo, detail) {
+      scorePopup.hidden = !points;
+      if (!points) return;
+      scorePopup.dataset.tier = lf(combo);
+      scorePopup.firstElementChild.textContent = "+" + fl.format(points) + " ×" + combo;
+      scorePopup.lastElementChild.textContent = detail;
+      scorePopup.lastElementChild.hidden = !detail;
+    },
+    petPopup(opacity, x, y) {
+      const hidden = opacity === 0;
+      if (petPopup.hidden !== hidden) petPopup.hidden = hidden;
+      if (hidden) return;
+      petPopup.style.transform = "translate3d(" + (x + 1) * 50 + "vw," + (1 - y) * 50 + "vh,0) translate(-50%,-50%)";
+      petPopup.style.opacity = opacity;
     }
   };
 }
@@ -13195,7 +13259,7 @@ function Hy() {
       p = x;
       let b = h.tick(n.dataset.ready ? _ : 0, d());
       const playing = h.state.phase === "playing", dashing = b.lunge > 0;
-      pedestrians.tick(_, o.position, playing, h.dropPedestrianItem);
+      pedestrians.tick(_, o.position, playing, h.dropPedestrianItem, t);
       traffic.tick(_, o.position, h.velocity.x, h.velocity.y, playing,
         h.activeRoadDebris, h.wave, dashing, h.reduced, h.dropTakeout);
       pigeons.tick(_, o.position, h.velocity.length(), h.wave, dashing, playing, h.reduced);
