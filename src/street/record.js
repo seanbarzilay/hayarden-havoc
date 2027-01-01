@@ -5,8 +5,9 @@ import { flags, strides } from "./pack.js";
 
 const cellSize = 96;
 // Pieces this close to the first view arrive before play starts.
-const opening = 14;
-const classes = [[.2, 92], [.65, 160], [2.25, 260], [4.5, 400], [Infinity, Infinity]];
+const opening = 8;
+// Small pieces stop drawing at these distances.
+const classes = [[.65, 92], [2.25, 144], [4.5, 235], [Infinity, Infinity]];
 const textureFields = ["wrapS", "wrapT", "magFilter", "minFilter", "anisotropy", "colorSpace", "generateMipmaps", "mapping"];
 const defaults = { MeshStandardMaterial: new Ar(), MeshBasicMaterial: new On(), SpriteMaterial: new _s() };
 
@@ -118,16 +119,20 @@ function quantize(geometry) {
 
 const palette = { colors: [], keys: new Map() };
 function swatch(material) {
-  const entry = [...material.color.toArray(), material.roughness, material.metalness], key = entry.join();
+  const glow = material.emissive.clone().multiplyScalar(material.emissiveIntensity);
+  const entry = [...material.color.toArray(), material.roughness, ...glow.toArray(), material.metalness], key = entry.join();
   if (!palette.keys.has(key)) { palette.keys.set(key, palette.colors.length); palette.colors.push(entry); }
   return palette.keys.get(key);
 }
-// Opaque materials that only differ in color, roughness and metalness share one program and draw.
-function plain(material) {
-  if (material.type !== "MeshStandardMaterial" || material.onBeforeCompile !== defaults.MeshStandardMaterial.onBeforeCompile) return false;
+// Opaque materials that only differ in color, finish, glow and sidedness share one program and draw.
+const tinted = ["uuid", "name", "color", "roughness", "metalness", "emissive", "emissiveIntensity", "version", "_listeners"];
+function plain(material, root) {
+  if (material.type !== "MeshStandardMaterial" || root.distinct.has(material) ||
+    material.onBeforeCompile !== defaults.MeshStandardMaterial.onBeforeCompile) return null;
   const base = defaults.MeshStandardMaterial;
-  return Object.keys(base).every(key => ["uuid", "name", "color", "roughness", "metalness", "version", "_listeners"].includes(key) ||
+  const same = Object.keys(base).every(key => tinted.includes(key) || key === "side" ||
     (base[key]?.equals ? base[key].equals(material[key]) : typeof base[key] === "object" && base[key] ? true : base[key] === material[key]));
+  return same ? root.paletteMaterials.find(({ side }) => side === material.side) : null;
 }
 
 // Returns files for the worker plus the index read by restore.js.
@@ -162,9 +167,11 @@ export function recordStreet(statics, root, shared) {
     for (const child of [...object.children]) blend(child);
     const sets = new Map();
     for (const child of object.children) {
-      if (!child.isMesh || child.children.length || held.has(child) || !child.visible || !plain(child.material) ||
+      if (!child.isMesh || child.children.length || held.has(child) || !child.visible || 
           child.geometry.attributes.color) continue;
-      const key = [child.castShadow, child.receiveShadow].join();
+      const material = plain(child.material, root);
+      if (!material) continue;
+      const key = [material.side, child.castShadow, child.receiveShadow].join();
       if (!sets.has(key)) sets.set(key, []);
       sets.get(key).push(child);
     }
@@ -189,7 +196,7 @@ export function recordStreet(statics, root, shared) {
       geometry.setAttribute("normal", new Qe(new Float32Array(total.normal), 3));
       geometry.setAttribute("palette", new Qe(new Uint16Array(total.palette), 1));
       geometry.setIndex(new Qe(new Uint32Array(total.index), 1));
-      const mesh = new de(geometry, root.paletteMaterial);
+      const mesh = new de(geometry, plain(meshes[0].material, root));
       mesh.castShadow = meshes[0].castShadow;
       mesh.receiveShadow = meshes[0].receiveShadow;
       object.remove(...meshes);
@@ -329,8 +336,7 @@ export function recordStreet(statics, root, shared) {
     });
   }
 
-  // Group static placements by cell, draw range and material.
-  const cells = new Map(), groups = [], groupIds = new Map(), at = new P(), size = new P();
+  const groups = [], batches = new Map(), at = new P();
   for (const { mesh, outward, always } of statics.flatMap(cut)) {
     const m = mesh.matrixWorld.elements, geometry = mesh.geometry;
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
@@ -338,28 +344,48 @@ export function recordStreet(statics, root, shared) {
     const range = always ? classes.length - 1 : classes.findIndex(([limit]) => extent < limit);
     at.copy(geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld);
     near(mesh.material, at.x, at.z);
-    const blended = plain(mesh.material) && !geometry.attributes.color;
+    const blended = geometry.attributes.color ? null : plain(mesh.material, root);
     const needsUV = !blended && Object.values(mesh.material).some(v => v?.isTexture && v !== root.environment);
-    const key = [blended ? "palette" : mesh.material.id, +mesh.castShadow, +mesh.receiveShadow, +!!geometry.attributes.color, +!!outward].join();
-    if (!groupIds.has(key)) {
-      groupIds.set(key, groups.length);
-      groups.push({ material: encode(blended ? root.paletteMaterial : mesh.material), cast: +mesh.castShadow, receive: +mesh.receiveShadow, blended: +blended, uv: +needsUV });
+    const key = [blended ? "palette" + blended.side : mesh.material.id, +mesh.castShadow, +mesh.receiveShadow, +!!geometry.attributes.color, +!!outward, range].join();
+    if (!batches.has(key)) {
+      batches.set(key, { group: groups.length, range, items: [] });
+      groups.push({ material: encode(blended ?? mesh.material), cast: +mesh.castShadow, receive: +mesh.receiveShadow, blended: +!!blended, uv: +needsUV });
     }
-    const cellKey = cellOf(at.x, at.z) + (range < 3 ? "f" : "c");
-    if (!cells.has(cellKey)) cells.set(cellKey, { library: new GeometryLibrary(), chunks: new Map() });
-    const cell = cells.get(cellKey), chunkKey = groupIds.get(key) + ":" + range;
-    if (!cell.chunks.has(chunkKey)) cell.chunks.set(chunkKey, { group: groupIds.get(key), range, near: Infinity, items: [], min: new P(1e9, 1e9, 1e9), max: new P(-1e9, -1e9, -1e9) });
-    const chunk = cell.chunks.get(chunkKey);
-    chunk.near = Math.min(chunk.near, fromStart(at.x, at.z) - extent);
-    size.setScalar(extent);
-    chunk.min.min(at.clone().sub(size)); chunk.max.max(at.clone().add(size));
-    chunk.items.push({ shape: cell.library.add(geometry), m, outward, tint: blended ? swatch(mesh.material) : 0 });
+    batches.get(key).items.push({ geometry, m, outward, extent, x: at.x, y: at.y, z: at.z, tint: blended ? swatch(mesh.material) : 0 });
+  }
+  // Each chunk is one draw. Split a batch only while it is heavy or sprawling.
+  function split(items, size) {
+    const box = { min: new P(1e9, 1e9, 1e9), max: new P(-1e9, -1e9, -1e9) };
+    for (const item of items) { at.set(item.x, item.y, item.z); box.min.min(at); box.max.max(at); }
+    const light = items.reduce((sum, { geometry }) => sum + geometry.attributes.position.count, 0) < 24000;
+    if (size === cellSize / 2 || light && box.max.distanceTo(box.min) < size * 1.2) return [items];
+    const parts = new Map();
+    for (const item of items) {
+      const key = Math.floor((item.x + 48) / size) + "_" + Math.floor((item.z + 48) / size);
+      if (!parts.has(key)) parts.set(key, []);
+      parts.get(key).push(item);
+    }
+    return [...parts.values()].flatMap(part => split(part, size / 2));
+  }
+  const cells = new Map();
+  for (const { group, range, items } of batches.values()) for (const part of split(items, range < 2 ? cellSize : cellSize * 4)) {
+    const chunk = { group, range, near: Infinity, items: part, min: new P(1e9, 1e9, 1e9), max: new P(-1e9, -1e9, -1e9) };
+    for (const { x, y, z, extent } of part) {
+      chunk.near = Math.min(chunk.near, fromStart(x, z) - extent);
+      chunk.min.min(at.set(x - extent, y - extent, z - extent));
+      chunk.max.max(at.set(x + extent, y + extent, z + extent));
+    }
+    const center = chunk.center = chunk.min.clone().add(chunk.max).multiplyScalar(.5);
+    const cell = cellOf(center.x, center.z) + (range < 2 ? "f" : "c");
+    if (!cells.has(cell)) cells.set(cell, { library: new GeometryLibrary(), list: [] });
+    for (const item of part) item.shape = cells.get(cell).library.add(item.geometry);
+    cells.get(cell).list.push(chunk);
   }
   const chunks = [];
-  for (const [name, { library, chunks: list }] of cells) {
+  for (const [name, { library, list }] of cells) {
     const packer = new Packer(), runs = [], items = [];
-    for (const chunk of list.values()) {
-      const center = chunk.min.clone().add(chunk.max).multiplyScalar(.5), radius = chunk.max.distanceTo(chunk.min) / 2;
+    for (const chunk of list) {
+      const { center } = chunk, radius = chunk.max.distanceTo(chunk.min) / 2;
       const limit = classes[chunk.range][1];
       chunks.push([name, runs.length, chunk.group, ...[center.x, center.y, center.z, radius].map(v => +v.toFixed(2)), limit === Infinity ? 0 : limit, +(chunk.near < opening)]);
       runs.push([items.length, chunk.items.length]);
@@ -403,6 +429,6 @@ export function recordStreet(statics, root, shared) {
   files.contacts = clouds.pack.finish({});
   const ground = new Packer();
   files.ground = ground.finish({ field: ground.add(root.groundField.image.data) });
-  const index = { nodes, graph, groups, chunks, props: propIndex, packs: packNames.map(name => [name, +(packs.get(name).near < opening)]), palette: main.add(Float32Array.from(palette.colors.flat())) };
+  const index = { nodes, graph, groups, chunks, props: propIndex, packs: packNames.map(name => [name, +(packs.get(name).near < opening)]), palette: main.add(Float32Array.from([...palette.colors.map(entry => entry.slice(0, 4)), ...palette.colors.map(entry => entry.slice(4))].flat())) };
   return { files, images, index, main, paths: usedPaths };
 }

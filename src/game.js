@@ -3930,33 +3930,30 @@ function paintedCurb(paint, fade) {
   }, 0.008);
 }
 
-// One material for every opaque surface without maps. Vertices carry a palette index.
+// Every opaque surface without maps shares these two, single and double sided.
+// Vertices carry an index into the swatches.
 const swatches = { value: null };
-const paletteMaterial = Qt(0xffffff);
+const paletteMaterials = [Qt(0xffffff), Qt(0xffffff, { side: en })];
 function readPalette(material) {
   material.onBeforeCompile = paletteShader;
   material.customProgramCacheKey = () => "palette";
 }
 function paletteShader(shader) {
   shader.uniforms.swatches = swatches;
-  shader.vertexShader = "attribute float palette;\nuniform highp sampler2D swatches;\nflat varying vec3 swatchColor;\nflat varying vec2 swatchFinish;\n" +
+  const inputs = ["Color", "Glow"].map(name => `flat varying vec4 swatch${name};\n`).join("");
+  shader.vertexShader = "attribute float palette;\nuniform highp sampler2D swatches;\n" + inputs +
     shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-      vec4 swatch = texelFetch(swatches, ivec2(int(palette), 0), 0);
-      swatchColor = swatch.rgb;
-      swatchFinish = vec2(swatch.a, texelFetch(swatches, ivec2(int(palette), 1), 0).r);`);
-  shader.fragmentShader = "flat varying vec3 swatchColor;\nflat varying vec2 swatchFinish;\n" + shader.fragmentShader
-    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = swatchColor;")
-    .replace("#include <roughnessmap_fragment>", "float roughnessFactor = swatchFinish.x;")
-    .replace("#include <metalnessmap_fragment>", "float metalnessFactor = swatchFinish.y;");
+      swatchColor = texelFetch(swatches, ivec2(int(palette), 0), 0);
+      swatchGlow = texelFetch(swatches, ivec2(int(palette), 1), 0);`);
+  shader.fragmentShader = inputs + shader.fragmentShader
+    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = swatchColor.rgb;")
+    .replace("#include <roughnessmap_fragment>", "float roughnessFactor = swatchColor.a;")
+    .replace("#include <metalnessmap_fragment>", "float metalnessFactor = swatchGlow.a;")
+    .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = swatchGlow.rgb;");
 }
-readPalette(paletteMaterial);
+paletteMaterials.forEach(readPalette);
 function setPalette(colors) {
-  const width = colors.length / 5, data = new Float32Array(width * 8);
-  for (let j = 0; j < width; j++) {
-    data.set(colors.subarray(j * 5, j * 5 + 4), j * 4);
-    data[(width + j) * 4] = colors[j * 5 + 4];
-  }
-  swatches.value = new Ci(data, width, 2, wn, Ke);
+  swatches.value = new Ci(colors, colors.length / 8, 2, wn, Ke);
   swatches.value.needsUpdate = true;
 }
 const asphalt = Qt(0xd3d4d6, { roughness: 1 });
@@ -4740,7 +4737,7 @@ function chaseCoverFader(scene) {
       if (!materials.has(original)) {
         const material = original.clone();
         material.transparent = true;
-        if (original === paletteMaterial) readPalette(material);
+        if (paletteMaterials.includes(original)) readPalette(material);
         materials.set(original, material);
       }
       mesh.material = materials.get(original);
@@ -15502,7 +15499,7 @@ function trafficMaterial(material, route, cache) {
   // The edge fade differs by street. Share the shader across routes.
   const ends = new Float32Array(route.bounds);
   // Material.clone() omits shader hooks. Compose the finish with the route fade.
-  const finish = material === carGlass || carPaint.includes(material) || material === paletteMaterial ? material : null;
+  const finish = material === carGlass || carPaint.includes(material) || paletteMaterials.includes(material) ? material : null;
   variant.onBeforeCompile = shader => {
     if (finish) finish.onBeforeCompile(shader);
     shader.uniforms.routeEnds = {value:ends};
@@ -28264,6 +28261,8 @@ function streetCamera(renderer, scene, camera, compact) {
   };
 }
 
+const glossyMaterials = () => [...carPaint, carGlass, alloy, chromeReflector, shopGlass, caseGlass, displayPane,
+  displaySteel, jarGlass, jarLid, mirrorGlass, railingGlass, ...windowGlass, eyeFilm, eyePupil, wetNose, brass];
 async function Hy() {
   let i = new rr();
   i.fog = new sr(horizonHaze, 0.0049);
@@ -28330,8 +28329,7 @@ async function Hy() {
   i.add(world);
   createParkFootball(i);
   const around = Promise.all([scenery.open(), dressed]);
-  const reflective = new Set([...carPaint, carGlass, alloy, chromeReflector, shopGlass,
-    caseGlass, displayPane, displaySteel, jarGlass, jarLid, mirrorGlass, railingGlass, ...windowGlass, eyeFilm, eyePupil, wetNose, brass]);
+  const reflective = new Set(glossyMaterials());
   for (const material of reflective) material.userData.glossy = true;
   // Glossy surfaces use the street itself once it stands. Keep the moving cast out of the capture.
   function captureBlock() {
@@ -28413,7 +28411,6 @@ async function Hy() {
     m = document.getElementById("restart"),
     M = document.getElementById("again"),
     p = null,
-    nextStream = 0,
     resting = true,
     g = 0,
     v = null,
@@ -28492,8 +28489,15 @@ async function Hy() {
   const opening = [], remaining = [];
   scenery.cull(t.position.x, t.position.z);
   i.traverse(mesh => {
-    if (mesh.material) (mesh.getWorldPosition(new P()).distanceTo(t.position) < 40 || mesh.parent === world ? opening : remaining).push(mesh);
+    if (mesh.material) (mesh.geometry.attributes.position ? opening : remaining).push(mesh);
   });
+  // Slow frames must not hold up the download, so this has its own clock.
+  setInterval(() => {
+    if (!n.dataset.ready || s.isContextLost()) return;
+    if (scenery.stream(t.position.x, t.position.z, compile) || !resting || !later.length) return;
+    resting = false;
+    Promise.resolve(later.shift()()).then(() => { resting = true; });
+  }, 100);
   const later = [() => Promise.all([sharpen(), scenery.finish()]), () => exerciseDogs.add(0), () => exerciseDogs.add(1), captureBlock];
   while (remaining.length) { const meshes = remaining.splice(0, 400); later.push(() => compile(meshes)); }
   (Promise.resolve(compile(opening)).then(() => { warmed = !s.isContextLost(); }),
@@ -28533,13 +28537,6 @@ async function Hy() {
         turningGrills.forEach(grill => { grill.rotation.y = x * 0.0013; }),
         renderStreet(h.state.phase !== "title"),
         !warmed || s.isContextLost() || ((v ??= x), !n.dataset.ready && x - v > 260 && y(!0)));
-      if (n.dataset.ready && x > nextStream) {
-        nextStream = x + 150;
-        if (!scenery.stream(t.position.x, t.position.z, compile) && resting && later.length) {
-          resting = false;
-          Promise.resolve(later.shift()()).then(() => { resting = true; });
-        }
-      }
     }));
 }
 // Module state that the street generator fills in besides its scene graph.
@@ -28600,7 +28597,9 @@ if (BAKE) globalThis.bakeStreet = shared => {
   createShopkeepers(stage, street.shopfronts, obstacles, sound);
   seatedNeighbours(stage);
   return recordStreet(statics, { start: { x: je(-1, Qd) - 3.81, z: Qd }, street, graph: { street, state: captureState() },
-    propObjects: new Set(street.props.map(prop => prop.object)), paletteMaterial, environment, groundField }, shared);
+    propObjects: new Set(street.props.map(prop => prop.object)), paletteMaterials, environment, groundField,
+    // These change while the game runs, so they cannot join the palette.
+    distinct: new Set([...glossyMaterials(), tailRunning, zd, ...junctionLights.flat(3)]) }, shared);
 };
 const { dressed, sharpen } = prepareStreetMaterials();
 if (BAKE) globalThis.dressed = dressed;
