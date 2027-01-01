@@ -1,4 +1,5 @@
 import { P, ui, Zt, on, de, or, tn, Le, Qe, Ar, On, _s, dt } from "../three.js";
+import { createDemolition } from "./demolition.js";
 import { download, openPack } from "./pack.js";
 
 const textureFields = ["wrapS", "wrapT", "magFilter", "minFilter", "anisotropy", "colorSpace", "generateMipmaps", "mapping"];
@@ -34,7 +35,7 @@ export function startWorker(url) {
 }
 
 // Rebuilds the recorded street and streams its geometry and textures around the camera.
-export async function restoreStreet({ base, ask, sky, shared, scene, weatherStreet, setPalette, setGround, onProgress }) {
+export async function restoreStreet({ base, ask, sky, shared, scene, weatherStreet, setPalette, setGround, onProgress, buildings, refreshShade }) {
   const [{ head, view }] = await Promise.all([openPack(base + "street.pack"), sky]);
   const { nodes } = head, built = new Array(nodes.length), images = [], clouds = [];
   setPalette(view(head.palette));
@@ -133,6 +134,7 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
   };
   for (const [path, id] of head.sharedImages) useImage(shared[path], id);
   const graph = decode(head.graph);
+  const demolition = createDemolition(view(head.targets), graph, buildings, refreshShade);
   const imageLists = new Map();
   function dress(material) {
     if (!imageLists.has(material)) imageLists.set(material, Promise.all(imagesOf(material).map(loadImage)));
@@ -150,6 +152,7 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
     mesh.receiveShadow = !!group.receive;
     mesh.matrixAutoUpdate = false;
     await compile?.([mesh]);
+    demolition.attach(mesh.geometry.index,buffers.spans);
     world.add(mesh);
     chunk.state = 2;
   }
@@ -173,6 +176,7 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
     for (const chunk of chunks) {
       const away = gap(chunk, x, z);
       if (chunk.state === 2 && chunk.limit && away > chunk.limit + 90) {
+        demolition.detach(chunk.mesh.geometry.index);
         chunk.mesh.removeFromParent();
         chunk.mesh.geometry.dispose();
         chunk.mesh = null;
@@ -214,5 +218,5 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
     await Promise.all([...wanted].map(sharpenImage));
   }
   const materials = head.groups.map(group => decode(group.material));
-  return { ...graph, materials, open, finish, stream, cull };
+  return { ...graph, demolition, materials, open, finish, stream, cull };
 }

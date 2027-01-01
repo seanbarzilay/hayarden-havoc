@@ -4,7 +4,8 @@ const arrays = { Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uin
 export async function download(url) {
   for (let pause = 500; ; pause *= 2) {
     try {
-      const response = await fetch(url);
+      // The second pack format pairs merged geometry with damage spans.
+      const response = await fetch(url + "?v=2");
       if (!response.ok) throw Error(`${url}: ${response.status}`);
       return response;
     } catch (error) {

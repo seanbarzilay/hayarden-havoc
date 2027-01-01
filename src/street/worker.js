@@ -64,9 +64,16 @@ function merge({ head, view, shapes }, run, { uv: needsUV, blended }) {
   if (colored) out.color = new Float32Array(vertices * 3);
   if (blended) out.palette = new Uint16Array(vertices);
   const v = [0, 0, 0], m = new Float64Array(9), c = new Float64Array(9);
+  // Placements are sorted by owner. Retain each object's contiguous
+  // triangle range without an extra draw call or per-vertex attribute.
+  const owners = head.owners && view(head.owners), spans = [];
   let at = 0, next = 0;
   for (let j = first; j < first + length; j++) {
     const s = shapes[shape[j]], size = scale[j] / 32767;
+    if (owners?.[j]) {
+      if (j === first || owners[j-1] !== owners[j]) spans.push(owners[j],next,0);
+      spans[spans.length-1] += s.index.length;
+    }
     for (let k = 0; k < 9; k++) m[k] = basis[k * total + j] * size;
     const x = place[j], y = place[total + j], z = place[2 * total + j], leaf = outward.get(j);
     // Cofactors give the normal matrix without an inverse. Mirrored parts flip the winding.
@@ -97,6 +104,7 @@ function merge({ head, view, shapes }, run, { uv: needsUV, blended }) {
     }
     at += s.n;
   }
+  out.spans = Uint32Array.from(spans);
   return out;
 }
 

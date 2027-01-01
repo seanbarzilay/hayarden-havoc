@@ -157,7 +157,7 @@ function parkCover(map){
   };
 }
 
-export function createGrass({scene,map,courts,ground,plots,noise,wind,dog,compact,seededRandom}) {
+export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog,compact,seededRandom}) {
   const side=3,range=compact?8:11,density=compact?64:112,capacity=side*side*density;
   const trail=dog.clone();
   let last=wind.value;
@@ -173,7 +173,7 @@ export function createGrass({scene,map,courts,ground,plots,noise,wind,dog,compac
 
   // Distribute the instances in nested, independently fading distance bands.
   // The first eighth reaches the horizon of the patch. Other bands fill it in.
-  function populate(tile,x,z,y){
+  function populate(tile,x,z,y,areas){
     const random=seededRandom((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0);
     const park=y===.08;
     const transforms=tile.instanceMatrix.array,tints=tile.instanceColor.array;
@@ -181,7 +181,19 @@ export function createGrass({scene,map,courts,ground,plots,noise,wind,dog,compac
     for(let band=0;band<3;band++){
       for(let j=0;j<amount[band];j++){
         const u=x+random()*side,v=z+random()*side;
-        if(park ? !cover(u,v) : ground(u,v)!==y)continue;
+        let base=y;
+        if(park ? !cover(u,v) : y==null || ground(u,v)!==y){
+          if(!areas || ground(u,v)>.01)continue;
+          base=null;
+          for(const p of areas){
+            const dx=u-p.x,dz=v-p.z;
+            if(Math.abs(dx*p.a-dz*p.b)<p.w && Math.abs(dx*p.b+dz*p.a)<p.h){
+              base=p.y;
+              break;
+            }
+          }
+          if(base==null)continue;
+        }
         const a=random()*6.283185,s=Math.sin(a),c=Math.cos(a);
         let h=(.66+.64*random())*(.98+.18*Math.sin(u*1.8+Math.sin(v))+.13*Math.cos(5*v+u));
         // Keep combat telegraphs and the inlaid boundary rings legible.
@@ -192,7 +204,7 @@ export function createGrass({scene,map,courts,ground,plots,noise,wind,dog,compac
         const w=.85+.45*random(),i=count*16;
         transforms[i]=w*c;transforms[i+2]=-w*s;transforms[i+5]=h;
         transforms[i+8]=w*s;transforms[i+10]=w*c;
-        transforms[i+12]=u;transforms[i+13]=y-.002;transforms[i+14]=v;
+        transforms[i+12]=u;transforms[i+13]=base-.002;transforms[i+14]=v;
         tints[count*3]=reach[band];tints[count*3+1]=random();tints[count*3+2]=.64+.58*random();
         count++;
       }
@@ -227,9 +239,10 @@ export function createGrass({scene,map,courts,ground,plots,noise,wind,dog,compac
       if(d>range){if(tile)tile.visible=false;continue;}
       if(!tile||tile.x!==x||tile.z!==z){
         const plot=bounds.find(p=>x>=p.x0&&x<p.x1&&z>=p.z0&&z<p.z1);
-        if(!plot){if(tile)tile.visible=false;continue;}
+        const areas=verges.areas.get(a*4096+b);
+        if(!plot&&!areas){if(tile)tile.visible=false;continue;}
         if(!tile)tile=pool[key]=makeTile();
-        populate(tile,x,z,plot.height);
+        populate(tile,x,z,plot?.height,areas);
         tile.boundingSphere.center.set(x+side/2,.16,z+side/2);
       }
       tile.count=tile.bands[d<range*reach[2]?2:d<range*reach[1]?1:0];

@@ -330,6 +330,7 @@ export function recordStreet(statics, root, shared) {
       }
       piece.setIndex(new Qe(Uint32Array.from(used.order), 1));
       const part = new de(piece, mesh.material);
+      part.damageId = mesh.damageId;
       part.castShadow = mesh.castShadow;
       part.receiveShadow = mesh.receiveShadow;
       return { mesh: part, outward, always: true };
@@ -351,7 +352,7 @@ export function recordStreet(statics, root, shared) {
       batches.set(key, { group: groups.length, range, items: [] });
       groups.push({ material: encode(blended ?? mesh.material), cast: +mesh.castShadow, receive: +mesh.receiveShadow, blended: +!!blended, uv: +needsUV });
     }
-    batches.get(key).items.push({ geometry, m, outward, extent, x: at.x, y: at.y, z: at.z, tint: blended ? swatch(mesh.material) : 0 });
+    batches.get(key).items.push({ owner:mesh.damageId || 0, geometry, m, outward, extent, x: at.x, y: at.y, z: at.z, tint: blended ? swatch(mesh.material) : 0 });
   }
   // Each chunk is one draw. Split a batch only while it is heavy or sprawling.
   function split(items, size) {
@@ -389,7 +390,7 @@ export function recordStreet(statics, root, shared) {
       const limit = classes[chunk.range][1];
       chunks.push([name, runs.length, chunk.group, ...[center.x, center.y, center.z, radius].map(v => +v.toFixed(2)), limit === Infinity ? 0 : limit, +(chunk.near < opening)]);
       runs.push([items.length, chunk.items.length]);
-      chunk.items.sort((a, b) => a.shape - b.shape);
+      chunk.items.sort((a, b) => a.owner - b.owner || a.shape - b.shape);
       items.push(...chunk.items);
     }
     const n = items.length, place = new Float32Array(n * 3), scale = new Float32Array(n), basis = new Int16Array(n * 9);
@@ -403,6 +404,7 @@ export function recordStreet(statics, root, shared) {
       if (outward) leaves.push(j, outward.x, outward.y, outward.z);
     });
     files[name] = packer.finish({
+      owners: packer.add(Uint32Array.from(items, item => item.owner)),
       library: library.pack(packer), runs, count: n, shape: packer.add(shape), tint: packer.add(tint), place: packer.add(place),
       scale: packer.add(scale), basis: packer.add(basis), leaves: packer.add(Float32Array.from(leaves))
     });
@@ -429,6 +431,6 @@ export function recordStreet(statics, root, shared) {
   files.contacts = clouds.pack.finish({});
   const ground = new Packer();
   files.ground = ground.finish({ field: ground.add(root.groundField.image.data) });
-  const index = { nodes, graph, groups, chunks, props: propIndex, packs: packNames.map(name => [name, +(packs.get(name).near < opening)]), palette: main.add(Float32Array.from([...palette.colors.map(entry => entry.slice(0, 4)), ...palette.colors.map(entry => entry.slice(4))].flat())) };
+  const index = { targets: main.add(root.targets), nodes, graph, groups, chunks, props: propIndex, packs: packNames.map(name => [name, +(packs.get(name).near < opening)]), palette: main.add(Float32Array.from([...palette.colors.map(entry => entry.slice(0, 4)), ...palette.colors.map(entry => entry.slice(4))].flat())) };
   return { files, images, index, main, paths: usedPaths };
 }

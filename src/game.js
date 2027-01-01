@@ -1,6 +1,9 @@
 import { $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
+import { hedgeGeometry, hedgeTexture } from "./hedge.js";
+import { createParkDamage } from "./park-damage.js";
 import { createGrass, dressLawn } from "./grass.js";
 import { createBattleScore } from "./battle-score.js";
+import { labelTargets } from "./street/targets.js";
 import { recordStreet } from "./street/record.js";
 import { restoreStreet, startWorker } from "./street/restore.js";
 import { latticeNoise, paintSky } from "./sky.js";
@@ -4428,44 +4431,138 @@ function parkLeafCard(){
   return g;
 }
 
-function addNationalStreets(world){
+function addNationalStreets(world,damage){
   const {cos,sin,PI}=Math,random=seededRandom(221453124);
   const neutral=Qt(0xffffff,{roughness:.87}),batches=new Map(),paving=new Map();
-  const branch=new fn(.68,1,1,7),card=parkLeafCard(),leaves=parkLeaves();
-  const pose=new Be(),tint=new Zt(),up=new P(0,1,0),dir=new P();
-  function tile(x,z){return Math.floor(x/150)*1024+Math.floor(z/150)}
-  function part(g,color,x,y,z,w,h,d,yaw=0,pitch=0,roll=0,orient=null){
-    const key=tile(x,z);
+  const pose=new Be(),tint=new Zt(),leaves=parkLeaves();
+  const bark=weatheredSurface(256,827761,(c,w,rng,channel)=>{
+    c.fillStyle=['#938576','#858585','#f6f6f6'][channel];c.fillRect(0,0,w,w);
+    for(let j=0;j<1220;j++){
+      const x=rng()*w,y=rng()*w,l=7+rng()**2*78,drift=6*rng()-3;
+      const dark=rng()<.58;
+      c.lineWidth=.4+rng()**3*4.3;
+      c.strokeStyle=channel===0?(dark?'#38281855':'#ffedd249'):(dark?'#19191961':'#ffffff46');
+      for(const sy of [y,y-w]){
+        c.beginPath();c.moveTo(x,sy);
+        c.bezierCurveTo(x-drift,sy+l*.33,x+drift,sy+l*.57,x+drift*.57,sy+l);c.stroke();
+      }
+    }
+  },.027);
+  // Continuous rings through each crooked stem prevent open joints and
+  // carry the grain through the bends. Two shared meshes serve the avenue.
+  function wood(stems){
+    const p=[],uv=[],idx=[],normals=[];
+    const axis=new P(),u=new P(),v=new P(),n=new P();
+    for(const [sides,...knots] of stems){
+      let length=0;
+      for(let j=0;j<knots.length;j++){
+        const [x,y,z,r]=knots[j],a=knots[Math.max(0,j-1)],b=knots[Math.min(j+1,knots.length-1)];
+        length+=Math.hypot(x-a[0],y-a[1],z-a[2]);
+        axis.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+        if(!j)u.set(0,0,1);
+        v.crossVectors(axis,u).normalize();u.crossVectors(v,axis);
+        for(let i=0;i<=sides;i++){
+          const t=i/sides*2*PI,rad=r*(1+.083*sin(3*t+j*.42)+.07*cos(5*t));
+          n.copy(u).multiplyScalar(cos(t)).addScaledVector(v,sin(t));
+          const k=p.length/3;
+          p.push(x+rad*n.x,y+rad*n.y,z+rad*n.z);
+          n.addScaledVector(axis,(a[3]-b[3])/.8).normalize();
+          normals.push(n.x,n.y,n.z);uv.push(i/sides,length*.58);
+          if(j && i<sides)idx.push(k-sides-1,k-sides,k,k,k-sides,k+1);
+        }
+      }
+    }
+    const g=new Le();
+    g.setAttribute('position',new se(p,3));g.setAttribute('normal',new se(normals,3));
+    g.setAttribute('uv',new se(uv,2));g.setIndex(idx);return g;
+  }
+  const roots=Array.from({length:5},(_,i)=>{
+    const a=i*2.4;
+    return [5,[.09*cos(a),.46,.09*sin(a),.091],[.246*cos(a),.207,.246*sin(a),.077],
+      [.43*cos(a+.17),.116,.43*sin(a+.17),.022]];
+  });
+  const spine=[[0,.04,0,.295],[0,.29,0,.214],[-.013,.53,.04,.166],
+    [.059,1.38,.065,.146],[.043,2.28,-.04,.14],[-.095,2.79,0,.113],
+    [.085,3.52,.09,.084],[.18,4.28,-.17,.054],[-.22,5.14,-.36,.011]];
+  const bole=wood([[10,...spine],...roots]);
+  const forks=Array.from({length:5},(_,i)=>{
+    const y=2.32+i*.36,k=spine.findIndex(p=>p[1]>y),a=spine[k-1],b=spine[k];
+    const t=(y-a[1])/(b[1]-a[1]);
+    return [a[0]+t*(b[0]-a[0]),y,a[2]+t*(b[2]-a[2])];
+  });
+  const limb=wood([
+    [5,[0,0,0,.091],[.44,.51,.11,.069],[1.14,.97,-.12,.051],[1.48,1.36,.04,.027],[1.76,1.74,.28,.005]],
+    [4,[.43,.5,.1,.049],[.75,1.31,.44,.031],[1.23,1.66,.82,.009]],
+    [4,[1.13,.97,-.12,.034],[1.41,1.04,-.61,.018],[1.74,1.38,-.88,.004]],
+    [3,[.75,1.31,.44,.026],[.65,1.8,.54,.004]]
+  ]);
+  // Fold the leaf sprays around their twigs. The raised ridge and rounded
+  // normals give the clusters depth even looking along a row from below.
+  const card=new ti(1,1,2,2);
+  for(let i=0;i<9;i++){
+    const p=card.attributes.position,x=p.getX(i),y=p.getY(i);
+    p.setZ(i,.13-.45*x*x-.41*y*y+.21*x*y);
+    const n=new P(x,y+.38,.43).normalize();
+    card.attributes.normal.setXYZ(i,n.x,n.y,n.z);
+  }
+  function tile(x,z,size=150){return Math.floor(x/size)*1024+Math.floor(z/size)}
+  function emit(owner,g,color,x,y,z,w,h,d,yaw=0,pitch=0,roll=0){
+    // Cull the denser tree groups more tightly than the road furniture.
+    const key=tile(x,z,g===card||g===bole||g===limb?80:150);
     if(!batches.has(key))batches.set(key,new Map());
     const batch=batches.get(key);
     if(!batch.has(g))batch.set(g,[]);
     pose.position.set(x,y,z);pose.scale.set(w,h,d);
-    if(orient)pose.quaternion.setFromUnitVectors(up,orient.normalize());
-    else pose.rotation.set(pitch,yaw,roll,'YXZ');
-    pose.updateMatrix();batch.get(g).push([pose.matrix.clone(),color]);
+    pose.rotation.set(pitch,yaw,roll,'YXZ');
+    pose.updateMatrix();batch.get(g).push([pose.matrix.clone(),color,owner]);
   }
-  function limb(x,y,z,dx,dy,dz,r){
-    part(branch,0x675544,x+dx*.5,y+dy*.5,z+dz*.5,r,Math.hypot(dx,dy,dz),r,0,0,0,dir.set(dx,dy,dz));
+  const part=emit.bind(null,null);
+  function post(x,z,radius){
+    const obstacle={x,z,radius};
+    roadsidePosts.push(obstacle);
+    return obstacle;
   }
   function tree(x,z,scale){
-    const h=scale*(2.55+random()),color=[0xf7fac3,0xdce3d7,0xf5f2da,0xc8dfcc][Math.floor(random()*4)];
-    roadsidePosts.push({x,z,radius:scale*.18});
-    limb(x,0,z,0,h,0,.185*scale);
-    for(let i=0;i<4;i++){
-      const a=i*PI/2+random(),dx=cos(a)*scale,dz=sin(a)*scale;
-      limb(x,h*.66,z,dx,h*.58,dz,.10*scale);
-      for(let j=0;j<3;j++)part(card,color,x+dx,h*1.39+random()*.7,z+dz,(3+random())*scale,(2.4+random())*scale,1,a+j*PI/3,.46-j*.56,random()-.5);
+    const owner=damage.item('tree',x,z,.29*scale,2,post(x,z,scale*.18));
+    const add=emit.bind(null,owner);
+    // Preserve the street layout stream (54 draws per original tree).
+    const grow=seededRandom(Math.floor(random()*4294967296));
+    for(let i=1;i<54;i++)random();
+    const h=scale*(.95+.21*grow()),yaw=grow()*PI*2,width=scale*(.79+.52*grow());
+    const woodColor=[0xc0b6a8,0xe4dec9,0xb3b1a9,0xfff7ef][Math.floor(grow()*4)];
+    const color=[0xfff8d2,0xe4efff,0xe3e3ca,0xd2e3cb][Math.floor(grow()*4)];
+    const base=.158-.16*h;
+    function spray(u,y,v,a,size,count){
+      for(let j=0;j<count;j++){
+        const b=a+j*2.4+grow()*.55,r=size*(.11+grow()*.17);
+        const d=size*(.85+grow()*.36);
+        add(card,color,u+r*cos(b),y+size*(grow()-.5)*.31,v-r*sin(b),
+          d*1.22,d,d,b,(grow()-.5)*1.8,grow()-.5);
+      }
     }
-    for(let j=0;j<3;j++)part(card,color,x,h*1.7,z,3.25*scale,2.66*scale,1,j*PI/3,.32);
+    add(bole,woodColor,x,base,z,scale,h,scale,yaw);
+    for(const [i,[fx,fy,fz]] of forks.entries()){
+      const a=yaw+i*2.4+grow()*.49,l=width*(.76+.46*grow()),rise=h*(.85+.44*grow());
+      const y=base+fy*h;
+      const u=x+scale*(cos(yaw)*fx+sin(yaw)*fz),v=z+scale*(cos(yaw)*fz-sin(yaw)*fx);
+      add(limb,woodColor,u,y,v,l,rise,scale,a);
+      // Seat each bouquet on the end of a twig instead of crossing large
+      // planes through empty space above the branches.
+      const tu=(p,q)=>u+p*l*cos(a)+q*scale*sin(a),tv=(p,q)=>v-p*l*sin(a)+q*scale*cos(a);
+      spray(tu(1.59,.25),y+1.78*rise,tv(1.59,.25),a,scale*(1.53+grow()*.54),3);
+      spray(tu(1.19,.77),y+1.65*rise,tv(1.19,.77),a+1.32,scale*(1.03+grow()*.4),2);
+      spray(tu(1.72,-.83),y+1.44*rise,tv(1.72,-.83),a-.96,scale*(.99+grow()*.48),2);
+    }
+    spray(x,h*5.1,z,yaw,2.1*scale,4);
   }
   function lamp(x,z,yaw,side){
+    const part=emit.bind(null,damage.item('lamp',x,z,.15,2,post(x,z,.085)));
     part(Fx,0x8a9390,x,3.55,z,.066,7.1,.066);
     part(Fx,0x565d61,x,.55,z,.112,1.04,.112);
     const dx=-side*cos(yaw),dz=side*sin(yaw);
     part(Dx,0x9da5a7,x+.77*dx,7.18,z+.77*dz,1.68,.083,.083,yaw,0,-side*.17);
     part(Dx,0x535b60,x+1.65*dx,7.33,z+1.65*dz,.81,.135,.34,yaw);
     part(Dx,0xfff5ce,x+1.65*dx,7.25,z+1.65*dz,.64,.037,.28,yaw);
-    roadsidePosts.push({x,z,radius:.085});
   }
   function surface(mat,q,y){
     const key=tile(...q[0]);
@@ -4490,13 +4587,13 @@ function addNationalStreets(world){
     c.beginPath();c.moveTo(99,45);c.lineTo(166,132);c.lineTo(119,115);c.lineTo(119,206);c.lineTo(79,206);c.lineTo(79,115);c.lineTo(32,132);c.fill();
   });
   function sign(x,z,yaw){
-    for(const d of [-.74,.74]){
-      const u=x+d*cos(yaw),v=z-d*sin(yaw);
-      part(Fx,0x878f91,u,1.63,v,.04,3.26,.04);
-      roadsidePosts.push({x:u,z:v,radius:.05});
-    }
+    const dx=.74*cos(yaw),dz=-.74*sin(yaw);
+    const owner=damage.item('sign',x-dx,z-dz,.12,1,post(x-dx,z-dz,.05));
+    damage.anchor(owner,x+dx,z+dz,.12,post(x+dx,z+dz,.05));
+    const part=emit.bind(null,owner);
+    for(const d of [-1,1])part(Fx,0x878f91,x+d*dx,1.63,z+d*dz,.04,3.26,.04);
     part(Dx,0x7d8280,x,2.95,z,2.78,.92,.072,yaw);
-    ol(world,x+.04*sin(yaw),2.95,z+.04*cos(yaw),2.77,.91,signMap,yaw);
+    owner.parts.push({mesh:ol(world,x+.04*sin(yaw),2.95,z+.04*cos(yaw),2.77,.91,signMap,yaw)});
   }
   const island=Qt(0x858148,{roughness:1});
   for(const [i,road] of nationalRoads.entries()){
@@ -4512,8 +4609,9 @@ function addNationalStreets(world){
       const x=poly.reduce((s,q)=>s+q[0],0)/poly.length,z=poly.reduce((s,q)=>s+q[1],0)/poly.length;
       tree(x,z,1.38);
       for(let j=0;j<15;j++){
-        const a=j*2*PI/15;
-        for(let k=0;k<3;k++)part(card,j%3?0xc3d697:0xffeda3,x+cos(a)*3.9,.54,z+sin(a)*3.9,2.38,1.19,1,a+k*PI/3,k*.37);
+        const a=j*2*PI/15,u=x+cos(a)*3.9,v=z+sin(a)*3.9;
+        const owner=damage.item('shrub',u,v,.72,1);
+        for(let k=0;k<3;k++)emit(owner,card,j%3?0xc3d697:0xffeda3,u,.54,v,2.38,1.19,1,a+k*PI/3,k*.37);
       }
     }
     function along(d){
@@ -4586,8 +4684,11 @@ function addNationalStreets(world){
     const mesh=new de(g,mat);mesh.receiveShadow=true;world.add(mesh);
   }
   for(const batch of batches.values())for(const [g,items] of batch){
-    const mesh=new lr(g,g===card?leaves:neutral,items.length);
-    items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint.setHex(color))});
+    const mesh=new lr(g,g===card?leaves:g===bole||g===limb?bark:neutral,items.length);
+    items.forEach(([matrix,color,owner],i)=>{
+      mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint.setHex(color));
+      if(owner)damage.instance(owner,mesh,i);
+    });
     mesh.castShadow=mesh.receiveShadow=true;
     mesh.computeBoundingSphere();world.add(mesh);
   }
@@ -4848,7 +4949,7 @@ function nationalWater(x,z,margin=0){
   return !islands.some(r=>nationalInside(r,x,z)&&!(margin>0&&nationalNear(r,x,z,margin)));
 }
 
-function addNationalTerrain(world,obstacles=[]){
+function addNationalTerrain(world,obstacles,damage){
   const park=be(world,0,0,0),rng=seededRandom(1628787311),{sin,cos,PI}=Math;
   park.name="Ramat Gan National Park";
   const {boundary,lake,islands,plaza,boardwalk,paths}=nationalMap;
@@ -4960,6 +5061,10 @@ function addNationalTerrain(world,obstacles=[]){
     items.forEach((item,i)=>{
       pose.position.set(0,0,0);pose.rotation.set(0,0,0);pose.scale.setScalar(1);
       place(item,i,mesh);
+      if(items!==walls){
+        item.owner ??= damage.item(items===rocks?"stone":"shrub",item[0],item[1],.23);
+        damage.instance(item.owner,mesh,i);
+      }
       pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
     });
     mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
@@ -5071,7 +5176,9 @@ function addNationalTerrain(world,obstacles=[]){
         tile.shrubs.push([x+cos(angle)*d,z+sin(angle)*d,angle,h]);
       }
     }
-    obstacles.push({x,z,radius:s*(type===2?.22:.29)});
+    const post={x,z,radius:s*(type===2?.22:.29)};
+    obstacles.push(post);
+    tile.trees[type].at(-1).owner=damage.item("tree",x,z,post.radius,2,post);
   }
   for(const tile of tiles.values()){
     tile.trees.forEach((trees,type)=>{
@@ -5100,18 +5207,19 @@ function addNationalTerrain(world,obstacles=[]){
     time.value=reduced?0:seconds;
     if(dog)for(const tile of tiles.values())tile.node.visible=(tile.x-dog.x)**2+(tile.z-dog.z)**2<465**2;
   };
-  return park;
+  const verges=addNationalVerges(world,damage,forms,trunkMat,shade);
+  return {park,verges};
 }
 
 // Lake House, shaded playground, Bustan orchard and lakeside restaurant.
 // Footprints and bridge centerlines follow OpenStreetMap. Dimensions are metres.
-function addNationalLandmarks(world){
+function addNationalLandmarks(world,damage){
   const {sin,cos,PI,hypot,atan2}=Math,T=PI*2,rand=seededRandom(117079653);
   const stone=0xe7dcc1,steel=0x47585e,pale=0xe2e3dc,wood=0x965833,dark=0x273339;
   const neutral=Qt(0xffffff,{roughness:.82});
   const disc=new fn(1,1,1,56),orb=new Pi(1,8,6),pole=new fn(1,1,1,7);
   const stops=[],pose=new Be(),up=new P(0,1,0),aim=new P(),tint=new Zt();
-  let district,draws;
+  let district,draws,owner;
   function section(name){
     district=be(world,0,0,0);district.name=name;draws=new Map();
   }
@@ -5119,6 +5227,7 @@ function addNationalLandmarks(world){
     for(const [geo,instances] of draws){
       const mesh=new lr(geo,geo===pane?shopGlass:geo===spray?parkLeaves():neutral,instances.length);
       for(const [j,[matrix,color]] of instances.entries()){
+        damage.instance(instances[j][2],mesh,j);
         mesh.setMatrixAt(j,matrix);
         if(geo!==pane)mesh.setColorAt(j,tint.setHex(color));
       }
@@ -5133,7 +5242,7 @@ function addNationalLandmarks(world){
     else pose.rotation.set(pitch,yaw,roll,"YXZ");
     pose.updateMatrix();
     if(!draws.has(geo))draws.set(geo,[]);
-    draws.get(geo).push([pose.matrix.clone(),color]);
+    draws.get(geo).push([pose.matrix.clone(),color,owner]);
   }
   const box=(...a)=>shape(Dx,...a),ball=(...a)=>shape(orb,...a);
   function pipe(color,x,y,z,a,b,c,r){
@@ -5141,7 +5250,10 @@ function addNationalLandmarks(world){
     const length=aim.length();
     if(length>.001)shape(pole,color,(x+a)/2,(y+b)/2,(z+c)/2,r,length,r,null);
   }
-  function reserve(x,z,radius){stops.push({x,z,radius});}
+  function reserve(x,z,radius){
+    const post={x,z,radius};stops.push(post);
+    damage.anchor(owner,x,z,radius,post);
+  }
   function sign(x,y,z,yaw,width,height,bg,fg,title,subtitle){
     const heightPx=Math.round(768*height/width);
     const map=sn(768,heightPx,c=>{
@@ -5151,11 +5263,12 @@ function addNationalLandmarks(world){
       c.font="bold "+Math.round(heightPx*.51)+"px Arial";c.fillText(title,384,heightPx*.34,695);
       c.font="bold "+Math.round(heightPx*.22)+"px Arial";c.fillText(subtitle,384,heightPx*.75,672);
     });
-    ol(district,x,y,z,width,height,map,yaw);
+    owner.parts.push({mesh:ol(district,x,y,z,width,height,map,yaw)});
   }
   section("The house on the lake");
   const cx=-344.64,cz=1073.32;
   function slab(color,y,h,a,b){shape(disc,color,cx,y,cz,a,h,b);}
+  owner=damage.item("building",cx,cz,6.4,5);
   slab(0x665949,-.018,.226,6.45,8.67);
   slab(0xb8a792,.1,.01,6.45,8.67);
   // Two rails run across the ribbon windows, with a smaller clerestory above.
@@ -5208,9 +5321,11 @@ function addNationalLandmarks(world){
   const bridge=[[-382.62,1055.15],[-379.22,1056.37],[-374.38,1058.53],[-370.36,1060.96],
     [-365.97,1064.45],[-362.71,1067.75],[-360.45,1070.52],[-358.66,1073.67],[-357.62,1075.59],[-355.9,1079.48]];
   function railing(a,b){
+    owner=damage.group("railing");
     const [x,z]=a,[u,v]=b,n=Math.ceil(hypot(x-u,z-v)/1.66);
     for(let j=0;j<n;j++){
       const px=x+(u-x)*j/n,pz=z+(v-z)*j/n;
+      damage.anchor(owner,px,pz,.48);
       pipe(pale,px,.12,pz,px,1.208,pz,.049);
     }
     for(const h of [.21,.39,.57,.75,.93,1.17])pipe(h>1?0xa39784:pale,x,h,z,u,h,v,h>1?.056:h<.23?.038:.012);
@@ -5220,6 +5335,7 @@ function addNationalLandmarks(world){
       const [x,z]=line[j-1],[u,v]=line[j],length=hypot(u-x,v-z);
       const dx=(u-x)/length,dz=(v-z)/length,yaw=atan2(dx,dz);
       const width=3.6,n=Math.ceil(length/.224);
+      owner=null;
       box(0x716350,(x+u)/2,-.044,(z+v)/2,width,.25,length+.195,yaw);
       for(let k=0;k<n;k++){
         const along=(k+.5)/n;
@@ -5243,6 +5359,7 @@ function addNationalLandmarks(world){
   }
   flush();
   section("National park play pavilion");
+  owner=damage.group("pavilion",4);
   // The playground runs diagonally across the park. Its butterfly sails
   // alternate high and low corners on a lattice of painted steel trusses.
   const angle=.663,C=cos(angle),S=sin(angle);
@@ -5298,9 +5415,10 @@ function addNationalLandmarks(world){
   sailGeo.setAttribute("color",new se(new Float32Array(shades),3));
   sailGeo.setIndex(indices);sailGeo.computeVertexNormals();
   const sails=new de(sailGeo,Qt(0xffffff,{vertexColors:true,side:en,roughness:1}));
-  sails.castShadow=sails.receiveShadow=true;district.add(sails);
+  sails.castShadow=sails.receiveShadow=true;district.add(sails);owner.parts.push({mesh:sails});
   // Two rope pyramids, swings and spring riders.
   for(const u of [-17,16]){
+    owner=damage.group("climber",2);
     block(u,.11,1,9,.008,9,0x99564b);
     post(u,1,4.62,.121,0xe9ad36);
     for(let j=0;j<10;j++){
@@ -5314,6 +5432,7 @@ function addNationalLandmarks(world){
     reserve(...xy(u,1),2.75);
   }
   for(const u of [-6,6]){
+    owner=damage.group("swings",2);
     block(u,.11,-5,7.9,.009,5.8,0xab5841);
     for(const a of [-1,1])for(const b of [-1,1]){
       beam(u+a*3,.12,-5+b*1.42,u+a*3,2.72,-5,.071,frame);
@@ -5329,6 +5448,7 @@ function addNationalLandmarks(world){
   }
   for(let k=0;k<5;k++){
     const u=-10+5*k;
+    owner=damage.group("rider");
     post(u,6,.54,.146,dark);
     const [x,z]=xy(u,6);
     ball([0xe14939,0x16808a,0xffb728,0x4570b0,0xc6533f][k],x,.72,z,.76,.228,.269,angle);
@@ -5339,6 +5459,7 @@ function addNationalLandmarks(world){
   flush();
 
   section("Joy Garden lakeside terrace");
+  const cafe=owner=damage.group("building",5);
   const cafeX=-459,cafeZ=1211.2;
   box(0x8a745e,cafeX,.119,cafeZ,21.4,.07,15.2);
   box(0x393f37,cafeX-2.17,1.93,cafeZ,14.4,3.62,13.4);
@@ -5354,6 +5475,7 @@ function addNationalLandmarks(world){
   }
   for(let j=0;j<5;j++)for(let k=0;k<5;k++)reserve(cafeX-8.05+j*2.95,cafeZ-5.31+k*2.66,1.87);
   for(const d of [-6.42,-3.23,0,3.23,6.42]){
+    owner=damage.group("table");
     const x=cafeX+7.59,z=cafeZ+d;
     shape(pole,dark,x,.514,z,.066,.75,.066);
     shape(pole,wood,x,.914,z,.622,.08,.622);
@@ -5367,6 +5489,7 @@ function addNationalLandmarks(world){
       box(dark,x+1.26,1.865,z,.151,3.498,.151);reserve(x+1.26,z,.16);
     }
   }
+  owner=cafe;
   sign(cafeX+9.832,3.515,cafeZ,PI/2,4.3,1.055,"#14382c","#ffefc4","Joy Garden","קפה בפארק");
   for(let i=-9;i<=9;i++){
     const z=cafeZ+i*.781;
@@ -5395,6 +5518,7 @@ function addNationalLandmarks(world){
     const leaves=[citrus,ruby,carob,almond][j%4],big=leaves===carob;
     const scale=(big?1.52:1)*(.9+rand()*.21),bark=big?0x514134:0x71553b;
     const trunkX=x+(rand()-.5)*.37,trunkZ=z+(rand()-.5)*.37;
+    owner=damage.group("tree",2);
     reserve(x,z,big?.46:.276);
     shape(pole,0x735439,x,.09,z,1.26*scale,.017,1.26*scale);
     pipe(bark,x,.087,z,trunkX,1.15*scale,trunkZ,.165*scale);
@@ -5679,7 +5803,7 @@ const nationalBuildings=[
   [1252763516,3,[[230.03,454.22],[227.88,460.44],[238.77,464.19],[242.8,452.53],[235.26,449.94],[233.38,455.37]],[1,0,5,5,4,3,5,3,2,5,2,1]],
   [1252763517,2,[[293.56,452.8],[290.25,462.23],[302.92,466.66],[306.24,457.24]],[1,0,3,1,3,2]]
 ].map(([id,levels,points,roof])=>({id,levels,points,roof}));
-function addParkApproaches(world){
+function addParkApproaches(world,damage){
   // Concrete aprons and lawns extend past the original southern tile edge.
   ll(world,[[-1250,570],[610,570],[610,1840],[-1250,1840]],-.015,Gx,3.5);
   ll(world,[[-1250,300],[-660,300],[-660,570],[-1250,570]],-.015,Gx,3.5);
@@ -5718,7 +5842,7 @@ function addParkApproaches(world){
   const wall=Qt(0xffffff,{map:windows,vertexColors:true,side:en,roughness:.86});
   const trim=Qt(0xffffff,{vertexColors:true,side:en,roughness:.8});
   const groups=new Map();
-  function buffer(){return {xyz:[],uv:[],rgb:[],idx:[]};}
+  function buffer(){return {xyz:[],uv:[],rgb:[],idx:[],spans:[]};}
   function vertex(b,x,y,z,color,u=0,v=0){
     b.xyz.push(x,y,z);b.rgb.push(color.r,color.g,color.b);b.uv.push(u,v);
   }
@@ -5730,6 +5854,9 @@ function addParkApproaches(world){
     const [ax,az]=points[0],key=Math.floor(ax/95)+","+Math.floor(az/95);
     if(!groups.has(key))groups.set(key,[buffer(),buffer()]);
     const [walls,detail]=groups.get(key);
+    const owner=damage.group("building",5);
+    owner.obstacles.push(points);
+    for(const b of [walls,detail])b.spans.push({owner,start:b.idx.length});
     const color=new Zt([0xf3e8d8,0xf5f4f2,0xeadec5,0xd0c5ad,0xe8e8e5,0xd9c1ac][Math.floor(6*rng())]);
     const coping=color.clone().multiplyScalar(.86),dark=new Zt(0x596264);
     const h=levels*3.15,base=detail.xyz.length/3;
@@ -5739,6 +5866,8 @@ function addParkApproaches(world){
       const [x,z]=points[j],[a,b]=points[(j+1)%points.length];
       const len=Math.hypot(a-x,b-z);
       if(len<.01)continue;
+      const steps=Math.ceil(len/.8);
+      for(let k=0;k<steps;k++)damage.anchor(owner,x+(a-x)*k/steps,z+(b-z)*k/steps,.41);
       const dx=(a-x)/len,dz=(b-z)/len;
       const columns=Math.max(1,Math.round(len/3.65)),start=Math.floor(rng()*4)*.25;
       quad(walls);
@@ -5769,6 +5898,7 @@ function addParkApproaches(world){
       g.setAttribute(key,new Qe(new Float32Array(values),size));
     g.setIndex(b.idx);g.computeVertexNormals();g.computeBoundingSphere();
     const mesh=new de(g,j?trim:wall);
+    b.spans.forEach(({owner,start},i)=>owner.parts.push({mesh,start,end:b.spans[i+1]?.start??b.idx.length}));
     mesh.castShadow=mesh.receiveShadow=true;
     world.add(mesh);
   });
@@ -5911,18 +6041,23 @@ function addLakeBirds(park){
 }
 
 // Ahad HaAm entrance. Keep the paved walk between the flower beds open.
-function addParkEntry(world,obstacles){
+function addParkEntry(world,obstacles,damage){
   const plaza=be(world,0,0,0),rand=seededRandom(391603385),half=Math.PI/2;
   plaza.name="National Park · Ahad HaAm entrance";
   const pose=new Be(),batches=new Map(),leaf=new Pi(1,6,4),round=new fn(1,1,1,12);
   const brass=0xeab05a,steel=0x293d3c,cream=0xf1e7d1,stone=0xb9ab90,cedar=0xae7042;
+  let owner;
   function item(g,color,x,y,z,w,h,d,yaw=0,tilt=0){
     pose.position.set(x,y,z);pose.rotation.set(tilt,yaw,0,"YXZ");pose.scale.set(w,h,d);pose.updateMatrix();
     if(!batches.has(g))batches.set(g,[]);
-    batches.get(g).push([pose.matrix.clone(),color]);
+    batches.get(g).push([pose.matrix.clone(),color,owner]);
   }
-  const box=(...p)=>item(Dx,...p),stop=(x,z,radius)=>obstacles.push({x,z,radius});
+  const box=(...p)=>item(Dx,...p),stop=(x,z,radius)=>{
+    const post={x,z,radius};obstacles.push(post);
+    damage.anchor(owner,x,z,radius,post);
+  };
   function bed(x,z,length,side=false,pink=false){
+    owner=damage.group("planter");
     function pos(u,v){return side?[x+v,z+u]:[x+u,z+v];}
     function edge(u,v,y,w,d,h,c){
       const [a,b]=pos(u,v);box(c,a,y,b,side?d:w,h,side?w:d);
@@ -5944,6 +6079,7 @@ function addParkEntry(world,obstacles){
   bed(-520.13,1051.82,6);bed(-524.88,1041,5,false,true);
   bed(-514.6,1037.75,11);bed(-537,1040.1,5);bed(-546,1037,6,false,true);
   // Backlit green enamel panel set into a screen of vertical cedar fins.
+  owner=damage.group("sign",2);
   for(let j=-17;j<=17;j++){
     const z=1050.94+j*.143;
     box(j%3?cedar:0x98552f,-515.44,1.522,z,.214,2.88,.115);
@@ -5964,7 +6100,8 @@ function addParkEntry(world,obstacles){
     c.fillStyle="#efbf72";c.font="bold 46px Arial";c.fillText("רמת גן",185,371);
     c.fillRect(340,351,843,4);
   });
-  ol(plaza,-515.707,1.936,1050.94,4.48,1.568,plaque,-half);
+  owner.parts.push({mesh:ol(plaza,-515.707,1.936,1050.94,4.48,1.568,plaque,-half)});
+  owner=damage.group("pergola",3);
   // Three benches under a deep timber pergola.
   for(const x of [-519.63,-516.25,-512.89,-509.56])for(const z of [1038.57,1040.56]){
     stop(x,z,.154);
@@ -5975,6 +6112,7 @@ function addParkEntry(world,obstacles){
   for(const z of [1038.57,1040.56])box(steel,-514.6,2.821,z,10.76,.204,.156);
   for(let i=0;i<48;i++)box(i%3?cedar:0x91532f,-520+i*.23,3.065,1039.55,.148,.188,3.23);
   for(const x of [-518,-514.6,-511.2]){
+    owner=damage.group("bench");
     for(const side of [-1,1]){
       const a=x+.879*side;
       box(steel,a,.299,1039.2,.094,.423,.462);
@@ -5986,6 +6124,7 @@ function addParkEntry(world,obstacles){
     for(let j=0;j<4;j++)box(cedar,x,.678+j*.121,1038.994-j*.017,2.28,.105,.051,0,-.14);
     for(const j of [-1,0,1])stop(x+j*.773,1039.2,.389);
   }
+  owner=damage.group("building",5);
   // Golda counter, facing the arrival walk.
   box(0x25423b,-504,1.742,1053,7.85,3.31,6.14);
   box(cream,-504,3.484,1053,9.47,.215,7.78);
@@ -6003,9 +6142,10 @@ function addParkEntry(world,obstacles){
     c.fillStyle="#25423b";c.fillRect(0,0,640,128);c.fillStyle="#fff1d5";c.textAlign="center";
     c.font="bold 82px Georgia";c.fillText("G O L D A",320,94);
   });
-  ol(plaza,-507.952,3.074,1053,2.64,.528,shop,-half);
+  owner.parts.push({mesh:ol(plaza,-507.952,3.074,1053,2.64,.528,shop,-half)});
   for(const x of [-528,-520,-510,-540,-548]){
     const z=x<-530?1035.2:x===-520?1051:1041.68;
+    owner=damage.group("lamp");
     stop(x,z,.161);
     item(round,steel,x,2.213,z,.071,4.29,.071);
     item(round,steel,x,.362,z,.142,.549,.142);
@@ -6015,12 +6155,12 @@ function addParkEntry(world,obstacles){
   const mat=Qt(0xffffff),color=new Zt();
   for(const [g,rows] of batches){
     const mesh=new lr(g,mat,rows.length);
-    rows.forEach(([matrix,hue],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.setHex(hue));});
+    rows.forEach(([matrix,hue],i)=>{damage.instance(rows[i][2],mesh,i);mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.setHex(hue));});
     mesh.castShadow=mesh.receiveShadow=true;plaza.add(mesh);
   }
 }
 
-function addLakeSeats(world,obstacles){
+function addLakeSeats(world,obstacles,damage){
   const benches=[[-191.1,1034.6,-2.59],[-199.5,1041.4,-2.59],[-376.51,1217.12,3.987],[-338.52,1177.39,3.893],[-316.37,1157.46,3.844],[-293.48,1138.07,3.844],[-277.64,1114.85,3.477],[-254.97,1094.94,3.984],[-236.24,1071.65,3.981],[-187.0,1006.0,5.104],[-201.94,982.27,5.118],[-220.82,958.1,5.716],[-248.74,946.27,5.885],[-275.6,934.34,5.812],[-304.42,918.72,0.066],[-331.85,933.62,0.587],[-352.11,952.51,0.268],[-380.89,953.94,0.252],[-408.4,950.34,5.996],[-437.77,942.96,6.085],[-470.47,1023.94,2.925],[-440.54,1028.69,3.025],[-410.74,1032.17,3.025],[-383.59,1036.69,2.361],[-407.55,1060.86,0.844],[-427.54,1083.2,0.837]];
   const lamps=[[-193.8,1037.7],[-172.26,1034.46],[-343.55,1193.27],[-362.17,1212.0],[-134.77,1030.83],[-109.24,1027.4],[-84.71,1029.5],[-36.07,1047.31],[-13.41,1058.57],[7.25,1073.32],[43.41,1109.8],[76.73,1178.38],[81.43,1200.45],[-398.06,1264.88],[-412.69,1285.99],[-429.41,1305.15],[-448.34,1322.98],[-467.6,1340.15],[-487.58,1356.79],[-546.02,1408.64],[-564.43,1427.23],[-582.53,1446.04],[-598.73,1466.89],[-611.02,1490.26],[-659.1,1469.58],[-684.92,1466.55],[-710.74,1463.53],[-735.49,1457.93],[-760.41,1450.49],[-785.32,1443.04],[-810.23,1435.6],[-835.98,1429.73],[-861.76,1426.39],[-886.62,1420.38],[-444.58,936.67],[-420.41,936.38],[-393.75,937.5],[-369.02,927.62],[-347.78,912.06],[-326.8,899.22],[-303.74,897.6],[-490.44,975.65],[-495.8,1001.72],[-442.12,1056.86],[-863.57,1402.97],[-932.24,1432.41],[-837.34,1397.89],[-811.42,1395.83],[-785.51,1393.77],[-759.31,1388.38],[-735.32,1374.64],[-724.59,1350.95],[-711.41,1334.39],[-686.17,1328.17],[-663.34,1314.04],[-642.72,1298.2],[-622.1,1282.37],[-601.48,1266.53],[-578.81,1257.68],[-554.82,1251.06],[-530.28,1260.16],[-504.53,1256.55],[-480.44,1260.65],[-454.22,1265.21],[-222.22,925.7],[-197.81,916.37],[-173.53,907.63],[-148.88,898.41],[-124.85,892.37],[-100.28,895.51],[-80.86,909.14],[-71.61,932.03],[-63.09,956.52],[-54.81,981.16],[-459.35,1140.87],[-458.67,1166.86],[-429.64,1240.21],[-449.7,1104.56],[28.88,1096.97],[20.5,1121.1],[9.48,1144.25],[-3.33,1166.24],[-19.11,1185.87],[-40.42,1200.45],[-62.55,1213.88],[-85.04,1226.92],[-107.59,1239.82],[-130.19,1252.68],[-152.78,1265.54],[-174.07,1281.39],[-193.9,1298.46],[-212.77,1316.35],[-230.57,1335.91],[-245.99,1356.67],[-262.18,1377.02],[-278.29,1397.02],[-297.29,1412.19],[-322.2,1417.15],[-347.82,1421.56],[-513.49,1520.93],[-257.13,928.07],[-233.85,940.27],[-211.59,952.69],[-194.37,970.57],[-182.0,992.54],[-277.14,912.06],[-366.28,1243.8],[-390.77,1234.79]];
   const beds=[[-200.4,1045.6],[-188.31,1032.88],[-196.71,1039.68],[-374.33,1214.67],[-378.69,1219.57],[-336.12,1175.15],[-313.87,1155.34],[-318.87,1159.58],[-290.98,1135.95],[-274.54,1113.77],[-280.74,1115.93],[-257.15,1097.39],[-234.05,1069.21],[-185.75,1009.03],[-203.23,979.26],[-200.65,985.28],[-223.59,956.34],[-218.05,959.86],[-251.76,945.0],[-245.72,947.54],[-272.68,935.83],[-301.15,918.5],[-334.58,935.44],[-329.12,931.8],[-355.27,953.38],[-348.95,951.64],[-384.07,954.76],[-377.71,953.12],[-411.55,949.41],[-405.25,951.27],[-440.99,942.31],[-434.55,943.61],[-443.8,1028.31],[-407.48,1032.55],[-414.0,1031.79],[-381.26,1039.0],[-385.92,1034.38],[-405.37,1058.41],[-425.34,1080.76]];
@@ -6029,10 +6169,13 @@ function addLakeSeats(world,obstacles){
   const metal=new fn(1,1,1,10),bulb=new Pi(1,9,5),shade=new fn(.32,1,1,14);
   const rand=seededRandom(55848038),{sin,cos}=Math;
   const material=Qt(0xffffff,{vertexColors:true});
+  for(const seat of benches)seat.owner=damage.item("bench",seat[0],seat[1],.43);
+  for(const light of lamps)light.owner=damage.item("lamp",light[0],light[1],.17);
   function repeat(list,build){
     const {part,finish}=coloredParts();build(part);
     const mesh=new lr(finish(),material,list.length),pose=new Be();
     list.forEach(([x,z,yaw=0],i)=>{
+      damage.instance(list[i].owner||damage.item("shrub",x,z,.38),mesh,i);
       pose.position.set(x,.082,z);pose.rotation.y=yaw;pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
     });
     mesh.castShadow=mesh.receiveShadow=true;world.add(mesh);
@@ -6062,9 +6205,13 @@ function addLakeSeats(world,obstacles){
     part(shade,frame,0,4.161,0,.331,.142,.331);
     part(metal,0x586258,0,4.088,0,.331,.027,.331);
   });
-  for(const [x,z] of lamps)obstacles.push({x,z,radius:.15});
-  for(const [x,z,yaw] of benches)for(const d of [-.71,-.36,0,.36,.71]){
-    obstacles.push({x:x+cos(yaw)*d,z:z-sin(yaw)*d,radius:.264});
+  for(const lamp of lamps){
+    const post={x:lamp[0],z:lamp[1],radius:.15};
+    obstacles.push(post);lamp.owner.obstacles.push(post);
+  }
+  for(const seat of benches)for(const d of [-.71,-.36,0,.36,.71]){
+    const [x,z,yaw]=seat,post={x:x+cos(yaw)*d,z:z-sin(yaw)*d,radius:.264};
+    obstacles.push(post);damage.anchor(seat.owner,post.x,post.z,post.radius,post);
   }
   const bud=new Pi(1,5,3);
   for(let k=0;k<3;k++)repeat(beds.filter((_,j)=>j%3===k).map(([x,z])=>[x,z,rand()*6.28]),part=>{
@@ -6080,50 +6227,49 @@ function addLakeSeats(world,obstacles){
   return benches.map(([x,z,yaw])=>[x,z,.566,yaw,.955,.255]);
 }
 
-function addNationalVerges(world){
+function addNationalVerges(world,damage,forms,trunkMat,shade){
   const rng=seededRandom(3761267571),{sin,cos,PI}=Math,tiles=new Map();
-  const pose=new Be(),tint=new Zt(),card=new ti(1,1),shaft=new fn(.61,1,1,7);
-  const bark=Qt(0xffffff,{roughness:1});
-  const lawn=parkTurf;
-  function foliage(hedge){
-    return Qt(0xffffff,{side:en,roughness:1,alphaTest:.44,map:sn(384,384,c=>{
-      const rand=seededRandom(hedge?93:127),palette=['#465632','#526634','#5e773f','#728842','#819750','#9ba857'];
-      for(let j=0;j<150;j++){
-        const a=rand()*PI*2,r=Math.sqrt(rand())*143;
-        const x=hedge?26+rand()*332:192+r*cos(a),y=hedge?56+rand()*312:192+r*sin(a);
-        const k=Math.floor((1-y/384)*2+rand()*2);
-        c.fillStyle=palette[k];c.beginPath();c.arc(x,y,hedge?35:26,0,PI*2);c.fill();
-        for(let l=0;l<48;l++){
-          const b=rand()*PI*2,d=rand()*45;
-          c.fillStyle=palette[Math.min(5,k+Math.floor(rand()*3))];
-          c.beginPath();c.ellipse(x+cos(b)*d,y+sin(b)*d,4+rand()*5,2+rand()*3,b,0,PI*2);c.fill();
-        }
-      }
-    })});
+  const pose=new Be(),tint=new Zt(),card=new ti(1,1),areas=new Map(),close=[];
+  const {mass,tips}=hedgeGeometry(seededRandom(655373));
+  const map=sn(512,512,(ctx,w,h)=>hedgeTexture(ctx,w,h,seededRandom(141388)));
+  map.wrapS=map.wrapT=os;
+  const hedge=Qt(0xffffff,{vertexColors:true,map,bumpMap:map,bumpScale:.016,roughness:.93});
+  const leaf=Qt(0x93a856,{vertexColors:true,side:en,roughness:.83});
+  shadeLeaves(hedge);
+  const materials=new Map([[card,parkTurf],[mass,hedge],[tips,leaf],[pawShadowPlane,shade]]);
+  for(const form of forms){
+    materials.set(form.trunk,trunkMat);materials.set(form.crown,form.material);
   }
-  const crown=foliage(false),shrub=foliage(true);
-  function add(mat,col,x,y,z,w,h,d,yaw,pitch=0,roll=0){
-    const key=Math.floor(x/165)*1024+Math.floor(z/165);
+  function add(geo,col,x,y,z,w,h,d,yaw,pitch=0,owner){
+    const size=geo===tips?18:112;
+    const key=Math.floor(x/size)*4096+Math.floor(z/size);
     if(!tiles.has(key))tiles.set(key,new Map());
     const tile=tiles.get(key);
-    if(!tile.has(mat))tile.set(mat,[]);
-    pose.position.set(x,y,z);pose.rotation.set(pitch,yaw,roll,'YXZ');pose.scale.set(w,h,d);pose.updateMatrix();
-    tile.get(mat).push([pose.matrix.clone(),col]);
+    if(!tile.has(geo))tile.set(geo,[]);
+    pose.position.set(x,y,z);pose.rotation.set(pitch,yaw,0,'YXZ');pose.scale.set(w,h,d);pose.updateMatrix();
+    tile.get(geo).push([pose.matrix.clone(),col,owner]);
+    if(geo===card){
+      const a=cos(yaw),b=sin(yaw),extent=Math.hypot(w,h)*.5;
+      const area={x,y,z,a,b,w:w*.5-.075,h:h*.5};
+      for(let i=Math.floor((x-extent)/3);i<=Math.floor((x+extent)/3);i++)
+        for(let j=Math.floor((z-extent)/3);j<=Math.floor((z+extent)/3);j++){
+          const k=i*4096+j;
+          if(!areas.has(k))areas.set(k,[]);
+          areas.get(k).push(area);
+        }
+    }
   }
   function clear(x,z,r){
     if(z<398||parkBayContains(x,z)||nationalStreetContains(x,z,null,r+2.76)||insideBuilding(x,z,r)||nationalContains(x,z))return false;
     return z<770||!(nationalContains(x+r,z)||nationalContains(x-r,z)||nationalContains(x,z+r)||nationalContains(x,z-r));
   }
   function grove(x,z,size){
-    const a=rng()*PI,high=rng()<.17,h=(high?8.3:4.55)*size,w=(high?2.5:5.7)*size;
+    const a=rng()*PI*2,form=forms[rng()<.18?2:rng()<.2?1:0],s=size*(.68+rng()*.26);
+    const owner=damage.item("tree",x,z,.29*s,2);
     const col=[0xc4ddc3,0xe6eda6,0xf6f8df,0xcbd0b5,0xc9dfa8][Math.floor(rng()*5)];
-    add(bark,0x705d47,x,h*.5,z,.21*size,h,.21*size,a);
-    for(let i=0;i<3;i++){
-      const b=a+i*PI/1.5;
-      if(!high)add(bark,0x76604e,x+cos(b)*.64*size,h*.78,z-sin(b)*.64*size,.105,h*.56,.105,b,0,-.61);
-      const dx=high?0:cos(b)*size,dz=high?0:-sin(b)*size;
-      for(let j=0;j<2;j++)add(crown,col,x+dx,h*(high?.83:1.13)+rng()*.7,z+dz,w,h*(high?1.49:1.04),1,b+j*1.42,.34-j*.68,.12*rng());
-    }
+    add(form.trunk,0xffffff,x,0,z,s,s,s,a,0,owner);
+    add(form.crown,col,x,0,z,s,s,s,a,0,owner);
+    add(pawShadowPlane,0xffffff,x,.008,z,4*s,1,4*s,a,0,owner);
   }
   for(const [road,{segments,closed}] of nationalNetwork.routes){
     if(closed)continue;
@@ -6135,15 +6281,17 @@ function addNationalVerges(world){
         if(z<398)continue;
         const u=x+nx*(r+5.73),w=z+nz*(r+5.73);
         if(clear(u,w,2.42)){
-          add(lawn,0xf9f6da,u,.002+side*.001,w,5.93,step+.025,1,s.yaw,-PI/2);
+          add(card,0xf9f6da,u,.002+side*.001,w,5.93,step+.025,1,s.yaw,-PI/2);
           if(rng()<.79){
             const h=.77+rng()*.71;
             for(let k=-1;k<=1;k++){
               const bx=u-nx*1.48+s.dx*step*.295*k,bz=w-nz*1.48+s.dz*step*.295*k;
-              const color=rng()<.53?0xb8cfb5:0xe9eeaf;
-              add(shrub,color,bx,h*.47,bz,step*.49,h,1,s.yaw+PI/2,.02);
-              add(shrub,color,bx,h*.4,bz,1.94,h*.92,1,s.yaw+.48,-.13);
-              add(crown,color,bx,h*.77,bz,1.88,step*.56,1,s.yaw,-1.24);
+              const color=[0xadc589,0xdce7a8,0xaabe92,0xe0dca9,0xd0dfa5][Math.floor(rng()*5)];
+              const size=h*(.83+.25*rng()),angle=s.yaw+PI/2+(rng()-.5)*.37;
+              const length=step*(.19+.061*rng()),depth=.58+rng()*.33;
+              const owner=damage.item("hedge",bx,bz,.74);
+              for(const geo of [mass,tips])add(geo,color,bx,.004,bz,length,size,depth,angle,0,owner);
+              add(pawShadowPlane,0xffffff,bx,.009,bz,length*3.1,1,depth*3.4,angle,0,owner);
             }
           }
         }
@@ -6151,17 +6299,28 @@ function addNationalVerges(world){
           const offset=r+[10.6,21,39][layer]+rng()*[1.2,4,10][layer];
           const a=x+nx*offset,b=z+nz*offset,size=.81+rng()*.76;
           if(!clear(a,b,3.6*size))continue;
-          add(lawn,[0xd7d7b8,0xe3e1c8,0xe5e8c8][layer],a,-.003-layer*.003+side*.0007,b,[9,15,25][layer],step+.05,1,s.yaw,-PI/2);
+          add(card,[0xd7d7b8,0xe3e1c8,0xe5e8c8][layer],a,-.003-layer*.003+side*.0007,b,[9,15,25][layer],step+.05,1,s.yaw,-PI/2);
           if(rng()<[.28,.39,.51][layer])grove(a,b,size);
         }
       }
     }
   }
-  for(const tile of tiles.values())for(const [mat,data] of tile){
-    const mesh=new lr(mat===bark?shaft:card,mat,data.length);
-    data.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.setHex(c))});
-    mesh.castShadow=mat!==lawn;mesh.receiveShadow=true;mesh.computeBoundingSphere();world.add(mesh);
+  for(const tile of tiles.values())for(const [geo,data] of tile){
+    const mesh=new lr(geo,materials.get(geo),data.length);
+    data.forEach(([m,c,owner],i)=>{
+      mesh.setMatrixAt(i,m);mesh.setColorAt(i,tint.setHex(c));
+      damage.instance(owner,mesh,i);
+    });
+    mesh.castShadow=geo!==card&&geo!==tips&&geo!==pawShadowPlane;
+    mesh.receiveShadow=true;mesh.computeBoundingSphere();world.add(mesh);
+    if(geo===tips)close.push(mesh);
   }
+  return {areas,update(p){
+    for(const mesh of close){
+      const {center,radius}=mesh.boundingSphere;
+      mesh.visible=(center.x-p.x)**2+(center.z-p.z)**2<(radius+20)**2;
+    }
+  }};
 }
 
 const playableBounds = [-713, 1632];
@@ -6775,17 +6934,20 @@ function nearbyObstacles(posts, x, z, padding) {
 function ri(i, t, e = 0.35, overSeat = false) {
   if(t<playableBounds[0] || t>playableBounds[1] || nationalWater(i,t,e))return false;
   const plaza = t>=-229.75 && t<=-220.85;
-  if ((t < -710 || t > 365 || i < je(-1,t)-(plaza ? 19.5 : 9) || i > je(1,t)+10) && !onCrossStreet(i,t)) return false;
+  // A demolished facade opens the lot even beyond the old sidewalk limit.
+  if ((t < -710 || t > 365 || i < je(-1,t)-(plaza ? 19.5 : 9) || i > je(1,t)+10) &&
+      !onCrossStreet(i,t) && !insideBuilding(i,t,.65,true)) return false;
   if(!overSeat)for (const post of nearbyObstacles(roadsidePosts,i,t,e)) {
+    if (post.razed || post.mobile?.hit) continue;
     if (Math.abs(t-post.z) < e+post.radius && (post.x-i)**2 + (post.z-t)**2 < (e+post.radius)**2) return false;
   }
   return !insideBuilding(i, t, e);
 }
-function insideBuilding(i, t, e) {
+function insideBuilding(i, t, e, razed = false) {
   const minZ = t - e, maxZ = t + e;
   for (let row = Math.floor(minZ / collisionRowSize); row <= Math.floor(maxZ / collisionRowSize); row++) {
     for (const { points: r, left, right, near, far } of collisionRows.get(row) || emptyCollisionRow) {
-      if (i < left - e || i > right + e || maxZ < near || minZ > far) continue;
+      if (!!r.razed !== razed || i < left - e || i > right + e || maxZ < near || minZ > far) continue;
       let a = !1;
       for (let o = 0, l = r.length - 1; o < r.length; l = o++) {
         let [c, h] = r[l],
@@ -7290,8 +7452,8 @@ function projectStreetShade(direction) {
   // Repaint only G. Preserve curb contact and wheel wear in R.
   const data = groundField.image.data;
   for (let k = 1; k < data.length; k += 2) data[k] = 128;
-  for (const { points, height } of blockCasters) shadeBlock(points, height, direction);
-  for (const { center, r } of crownCasters) shadeCrown(center, r, direction);
+  for (const { points, height, razed } of blockCasters) if (!razed) shadeBlock(points, height, direction);
+  for (const { center, r, razed } of crownCasters) if (!razed) shadeCrown(center, r, direction);
   groundField.needsUpdate = true;
 }
 function markStreetEdges(world) {
@@ -7300,7 +7462,7 @@ function markStreetEdges(world) {
     if (mesh.userData.leafCenter) {
       const center = mesh.userData.leafCenter.clone().applyMatrix4(mesh.matrixWorld);
       const r = 8 * mesh.matrixWorld.elements[5];
-      crownCasters.push({ center, r });
+      crownCasters.push({ center, r, owner:mesh.damageId });
       shadeCrown(center, r);
     }
     if (mesh.geometry !== Dx || !curbs.has(mesh.material)) return;
@@ -10121,7 +10283,8 @@ function addStripFacade(face, edge, width, rows) {
   }
 }
 function ty(world, shopfronts) {
-  for (const building of qc) {
+  for (const [index,building] of qc.entries()) {
+    const firstPart = world.children.length;
     const points = building.points;
     const x = points.reduce((sum, [value]) => sum + value, 0) / points.length;
     const z = points.reduce((sum, [, value]) => sum + value, 0) / points.length;
@@ -10189,6 +10352,7 @@ function ty(world, shopfronts) {
       if (building.address && edge === addressEdge(building)) addAddressPlaque(face, width, building.address);
     }
     if (!hipped && (near || style.form)) addRoofEquipment(world, points, height, random, x, z, style);
+    for (let i = firstPart; i < world.children.length; i++) world.children[i].buildingId = index+1;
   }
 }
 function barkFinish(palm) {
@@ -10499,6 +10663,7 @@ function ey(world, x, z, scale, palm) {
 function streetTree(world, x, z, scale, palm, heading, base) {
   const random = seededRandom(Math.floor(heading * 4294967296));
   const tree = be(world, x, base, z, heading * Math.PI);
+  tree.trunkRadius = .25*scale;
   tree.scale.setScalar(scale);
   if (!palm) {
     tree.scale.x *= .89 + .35*heading;
@@ -12263,6 +12428,7 @@ function My(world, footObstacles, shopfronts) {
 function collectStatics(world, props) {
   const moving = new Set(props.map(({ object }) => object)), statics = [];
   world.updateMatrixWorld(true);
+  const targets = labelTargets(world,moving,qc,foliageCard);
   markStreetEdges(world);
   function visit(object) {
     if (object.userData.chaseCover) return batchPropMeshes(object);
@@ -12280,7 +12446,7 @@ function collectStatics(world, props) {
     if (object !== world && !object.isMesh && !object.children.length) object.removeFromParent();
   }
   prune(world);
-  return statics;
+  return {statics,targets};
 }
 
 // Wait for all paving and play surfaces to register in Yr. Keep clumps
@@ -12694,11 +12860,14 @@ function buildScooter(scooter,type,moving) {
     Re(scooter,redLens,0,.871,-.853,.173,.037,.026);
   }
   if (!moving) return;
-  addScooterRider(scooter,type);
+  // Keep the rider separate so only the machine tips over on dismount.
+  const rider=be(scooter,0,0,0);
+  addScooterRider(rider,type);
+  batchPropMeshes(rider);
   batchPropMeshes(scooter);
-  return { wheels,brakeLights:[brakeLamp],wheelRadius:tire };
+  return { wheels,brakeLights:[brakeLamp],wheelRadius:tire,rider,type };
 }
-function addScooterRider(scooter,type) {
+function addScooterRider(scooter,type,standing=false) {
   const jacket=riderJackets[type], helmet=type%2 ? riderHelmet : deliveryWhite;
   const body=be(scooter,0,.877,-.144);
   body.rotation.x=.224;
@@ -12720,16 +12889,18 @@ function addScooterRider(scooter,type) {
       const mesh=al(scooter,shape,material,...a,width,delta.length()/length,width);
       mesh.quaternion.setFromUnitVectors(new P(0,-1,0),delta.normalize());
     };
-    const shoulder=[s*.178,1.213,-.067], elbow=[s*.241,1.052,.139], wrist=[s*.244,.964,.377];
+    const shoulder=[s*.178,1.213,-.067], elbow=standing?[s*.251,.948,-.089]:[s*.241,1.052,.139];
+    const wrist=standing?[s*.22,.705,.018]:[s*.244,.964,.377];
     limb(sleeveShape,jacket,shoulder,elbow,.276,1.094);
     limb(forearmShape,jacket,elbow,wrist,.248,1.27);
     Re(scooter,jacket,...elbow,.052,.057,.054);
-    Re(scooter,darkCarTrim,s*.248,.951,.402,.042,.038,.058);
-    const knee=[s*.182,.638,.246];
+    Re(scooter,darkCarTrim,...wrist,.042,.038,.058);
+    const knee=standing?[s*.147,.414,-.078]:[s*.182,.638,.246];
+    const ankle=standing?[s*.173,.067,-.16]:[s*.136,.383,.112];
     limb(thighShape,riderDenim,[s*.098,.784,-.154],knee,.437,1.05);
-    limb(trouserShape,riderDenim,knee,[s*.136,.383,.112],.421,1.021);
-    Re(scooter,windowRubber,s*.137,.372,.162,.058,.049,.131);
-    Re(scooter,paleAluminum,s*.137,.337,.162,.058,.013,.131);
+    limb(trouserShape,riderDenim,knee,ankle,.421,1.021);
+    Re(scooter,windowRubber,ankle[0],ankle[1]-.011,ankle[2]+.05,.058,.049,.131);
+    Re(scooter,paleAluminum,ankle[0],ankle[1]-.046,ankle[2]+.05,.058,.013,.131);
   }
   batchPropMeshes(body);
   batchPropMeshes(head);
@@ -15738,7 +15909,7 @@ function promenade(world,footObstacles,props) {
 }
 
 // Add the rigs after static scenery has been batched. Local +Z faces out of the seat.
-function seatedNeighbours(world) {
+function seatedNeighbours(world, bystanders) {
   const people = [];
   for (const {x,y,z,yaw,pair} of world.userData.occupiedBenches) {
     const phase = Math.abs(x)*.731;
@@ -15767,18 +15938,21 @@ function seatedNeighbours(world) {
         footShades[+(side>0)].position.set(joints[thigh].position.x+reach*Math.sin(spread),
           .006,hips.position.z+reach*Math.cos(spread));
       }
-      people.push({rig,toward,phase,index});
+      people.push({rig,toward,phase,index,seed:Math.abs(Math.sin(index+phase))});
     }
   }
+  bystanders?.push(...people);
   let clock = 0;
   return (dt,camera,reduced)=>{
     if (!reduced) clock += dt;
-    for (const {rig,toward,phase,index} of people) {
+    for (const person of people) {
+      const {rig,toward,phase,index,alarm} = person;
       const {mesh,style,joints} = rig;
       const distance = (mesh.position.x-camera.x)**2+(mesh.position.z-camera.z)**2;
       const wasVisible = mesh.visible;
       mesh.visible = distance < 72**2;
-      if (!mesh.visible || (wasVisible && (reduced || distance>32**2))) continue;
+      if (!mesh.visible || (wasVisible && !alarm && !person.guarded && (reduced || distance>32**2))) continue;
+      person.guarded = !!alarm;
       // Stagger the turns in a conversation. A small hand movement is
       // followed by a nod from the listener, with pauses between exchanges.
       const a = clock*(.63+.054*Math.cos(phase))+phase;
@@ -15798,6 +15972,12 @@ function seatedNeighbours(world) {
         joints[arm].rotation.set(-reach-lean-.06*lift,-side*.18-twist,side*.077,"YXZ");
         joints[elbow].rotation.x = reach-1.19-.49*lift;
         joints[hand].rotation.set(-.06-.13*lift,-side*(1.17-.89*lift),0);
+      }
+      if (alarm) {
+        const cover=alarm.cover;
+        joints[style.torso].rotation.x += .56*cover;
+        joints[style.head].rotation.x += .31*cover;
+        shieldFace(rig,cover);
       }
       rig.invalidatePose();
     }
@@ -17783,8 +17963,8 @@ function Zd(i) {
   addFootballPitch(t,footObstacles);
   addStreetTargets(t,footObstacles,e);
   addGroundFlora(t);
-  const statics = collectStatics(t, e);
-  return { statics, street: { world: t, props: e, shopfronts, footObstacles } };
+  const {statics,targets} = collectStatics(t, e);
+  return { statics, targets, street: { world: t, props: e, shopfronts, footObstacles } };
 }
 function trafficRoute(axis, direction, bounds, center, offset, limits, crossings) {
   const start = bounds[direction > 0 ? 0 : 1], end = bounds[direction > 0 ? 1 : 0];
@@ -17839,16 +18019,17 @@ function trafficMaterial(material, route, cache) {
   variant.onBeforeCompile = shader => {
     if (finish) finish.onBeforeCompile(shader);
     shader.uniforms.routeEnds = {value:ends};
+    shader.uniforms.trafficCoverage = route.coverage ?? {value:1};
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying float trafficCoord;")
       .replace("#include <begin_vertex>",
         `#include <begin_vertex>\ntrafficCoord = (modelMatrix * vec4(transformed, 1.0)).${axis};`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec2 routeEnds; varying float trafficCoord;")
+      .replace("#include <common>", "#include <common>\nuniform vec2 routeEnds; uniform float trafficCoverage; varying float trafficCoord;")
       .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
         float edge = min(trafficCoord - routeEnds.x, routeEnds.y - trafficCoord);
         float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        if (smoothstep(0.0, 9.0, edge) <= dither) discard;`);
+        if (min(trafficCoverage,smoothstep(0.0, 9.0, edge)) <= dither) discard;`);
   };
   const suffix = finish ? "-" + finish.customProgramCacheKey() : "";
   variant.customProgramCacheKey = () => `traffic-${axis}${suffix}`;
@@ -17961,9 +18142,10 @@ function createTraffic(world, sound) {
     const route = routes[i], axis = route.axis==="z" ? 0 : 1;
     for (const [at, style] of spawn[i]) {
       const bus = style === "bus", scooter = !bus && typeof style === "string";
-      const cache = bus ? new Map() : materials[i >> 1];
+      const cache = bus || scooter ? new Map() : materials[i >> 1];
       // Fade the entire long body before the center wraps at the route boundary.
-      const fadeRoute = bus ? {axis:route.axis,bounds:[route.bounds[0]+5,route.bounds[1]-5]} : route;
+      const fadeRoute = bus || scooter ? {axis:route.axis,coverage:{value:1},
+        bounds:bus?[route.bounds[0]+5,route.bounds[1]-5]:route.bounds} : route;
       const model = bus ? movingCityBus(world) : scooter ? movingScooter(world, Number(style[1])) : movingCar(world, style);
       model.object.traverse(mesh => {
         if (mesh.isMesh) mesh.material = trafficMaterial(mesh.material, fadeRoute, cache);
@@ -17978,6 +18160,17 @@ function createTraffic(world, sound) {
         voice: vehicles.length, laneShift: 0, swerve: 0, swerveSide: 0, swerveReach: 0, dropped: false,
         jamFor: 0, lead: null, leadGap: Infinity, hazardTime: 0,
         horn: scooter ? "hornScooter" : "hornCar" };
+      if(bus||scooter) {
+        vehicle.wear=0;
+        vehicle.coverage=fadeRoute.coverage;
+        vehicle.makeDriver=()=>{
+          const driver=be(vehicle.object,0,0,0);
+          addScooterRider(driver,vehicle.type,true);
+          batchPropMeshes(driver);
+          driver.traverse(m=>{if(m.isMesh)m.material=trafficMaterial(m.material,fadeRoute,cache)});
+          return driver;
+        };
+      }
       route.vehicles.push(vehicle);
       vehicles.push(vehicle);
       place(vehicle);
@@ -18015,8 +18208,94 @@ function createTraffic(world, sound) {
     return false;
   }
 
+  // Passenger cars have their own panel damage. Measure attacks on the
+  // remaining traffic against each oriented footprint, including bus ends.
+  const specials=vehicles.filter(v=>v.coverage);
+  function hit(x,z,radius,force,onBreak,onChip) {
+    let count=0;
+    for(const v of specials) {
+      if(v.wrecked)continue;
+      const {pose:p,halfLength:l,halfWidth:w}=v;
+      const dx=x-p.x,dz=z-p.z;
+      const u=dx*p.dz-dz*p.dx,t=dx*p.dx+dz*p.dz;
+      const side=pn.clamp(u,-w,w),along=pn.clamp(t,-l,l);
+      if((u-side)**2+(t-along)**2>radius*radius)continue;
+      count++;
+      v.wear+=force;
+      v.lean=side<0?-1:1;
+      v.wrecked=v.wear>=(v.scooter?2:4);
+      v.speed=Math.min(v.speed,v.wrecked?0:1.45);
+      if(v.wrecked) {
+        v.cleanup=0;
+        if(v.scooter){
+          v.driver??=v.makeDriver();
+          v.driver.visible=true;
+          v.rider.visible=false;
+        }
+      }
+      (v.wrecked?onBreak:onChip)(p.x+side*p.dz+along*p.dx,p.z-side*p.dx+along*p.dz,v.scooter?"scooter":"bus");
+    }
+    return count;
+  }
+  function settle(v,dt,reduced) {
+    const body=v.suspension;
+    if(v.wrecked) {
+      v.cleanup+=dt;
+      v.coverage.value=1-pn.smoothstep(v.cleanup,1.85,2.55);
+      if(v.cleanup>=2.55) {
+        v.object.visible=false;
+        vehicles.splice(vehicles.indexOf(v),1);
+        v.route.vehicles.splice(v.route.vehicles.indexOf(v),1);
+        return;
+      }
+    }
+    if(v.scooter){
+      if(!v.wrecked)return;
+      const off=pn.smoothstep(v.cleanup,0,.34),fall=pn.smoothstep(v.cleanup,.17,.61);
+      v.driver.position.x=v.lean*.64*off;
+      v.driver.rotation.y=-v.lean*off*1.25;
+      body.rotation.z=v.lean*fall*1.36;
+      body.position.y=.18*fall;
+      v.wheels[1].rotation.y=-v.lean*.78*fall;
+    }else{
+      // The bus kneels on a failed suspension, with a buckled front axle.
+      const sag=Math.min(1,v.wear/4);
+      body.position.y=pn.damp(body.position.y,-.142*sag,9,dt);
+      body.rotation.z=pn.damp(body.rotation.z,-v.lean*.076*sag,9,dt);
+      for(const wheel of v.wheels)if(wheel.position.z>0){
+        wheel.rotation.order="YZX";
+        wheel.rotation.y=v.lean*sag*.37;
+        wheel.rotation.z=v.lean*sag*.31;
+      }
+    }
+  }
   const mayhem = { queued: 0, blocked: 0, swerving: 0, boxesDropped: 0 };
   function reset() {
+    for(const v of specials)if(v.wear){
+      if(!v.object.visible){
+        // Its old slot may now be occupied. Respawn in the largest free gap.
+        const {vehicles:lane,length}=v.route;
+        const sorted=lane.slice().sort((a,b)=>a.distance-b.distance);
+        let best=-Infinity;
+        sorted.forEach((car,i)=>{
+          const next=sorted[(i+1)%sorted.length];
+          const gap=next.distance+(i===sorted.length-1?length:0)-next.halfLength-car.distance-car.halfLength;
+          if(gap>best){best=gap;v.distance=(car.distance+car.halfLength+gap*.5)%length}
+        });
+        vehicles.push(v);lane.push(v);
+      }
+      v.object.visible=true;
+      v.coverage.value=1;
+      v.wrecked=false;
+      v.wear=v.cleanup=0;
+      v.speed=v.nextSpeed=v.cruise;
+      v.nextDistance=v.distance;
+      v.suspension.rotation.set(0,0,0);
+      v.suspension.position.y=0;
+      for(const wheel of v.wheels)wheel.rotation.set(v.spin,0,0,"XYZ");
+      if(v.rider)v.rider.visible=true;
+      if(v.driver)v.driver.visible=false;
+    }
     Object.assign(mayhem, { queued: 0, blocked: 0, swerving: 0, boxesDropped: 0 });
     for (const vehicle of vehicles) {
       vehicle.jamFor = vehicle.swerve = vehicle.honkLeft = vehicle.hazardTime = vehicle.laneShift = 0;
@@ -18028,6 +18307,7 @@ function createTraffic(world, sound) {
 
   function tick(dt, dog, vx, vz, playing, roadDebris = [], wave = null, dashing = false, reduced = false, onDrop = null) {
     if (dt <= 0) return;
+    for(const v of specials)if(v.wear&&v.object.visible)settle(v,dt,reduced);
     occupied.clear();
     if (query) for (const crossing of crossings) if (query(crossing)) occupied.add(crossing);
     for (const [index,clock] of clocks.entries()) {
@@ -18120,7 +18400,7 @@ function createTraffic(world, sound) {
       }
       vehicle.dogAhead = dogAhead;
 
-      if (vehicle.scooter) {
+      if (vehicle.scooter && !vehicle.wrecked) {
         const bark = playing && waveReaches(wave, pose.x, pose.z, 0.38);
         const startled = playing && (bark || debrisAhead && speed > 1.9 && debrisGap < 8.5 ||
           dashing && dx * dx + dz * dz < 20.25);
@@ -18146,6 +18426,10 @@ function createTraffic(world, sound) {
       // the wreck's footprint, brake lights and queue spacing.
       if(vehicle.stage){
         target=Math.min(target,vehicle.stage===1?3.6:vehicle.stage===2?1.25:0);
+        emergency=true;
+      }
+      if(vehicle.wear){
+        target=Math.min(target,vehicle.wrecked?0:1.45);
         emergency=true;
       }
       const brakingRate = emergency ? 10.6 : 4.3;
@@ -18206,7 +18490,7 @@ function createTraffic(world, sound) {
         }
       } else vehicle.jamFor = 0;
       if (vehicle.lights) {
-        const hazards = vehicle.stage>0 || queued && vehicle.jamDepth === 0;
+        const hazards = vehicle.stage>0 || vehicle.wear>0 || queued && vehicle.jamDepth === 0;
         vehicle.hazardTime = hazards ? vehicle.hazardTime + dt : 0;
         for (const lamp of vehicle.lights) {
           lamp.visible = hazards && (reduced || vehicle.hazardTime % 0.40 < 0.18);
@@ -18242,7 +18526,7 @@ function createTraffic(world, sound) {
     return true;
   }
 
-  return { tick, reset, mayhem, vehicles, blocksDog, crossings, canUseCrosswalk, setCrosswalkQuery(callback) { query = callback; } };
+  return { tick, hit, reset, mayhem, vehicles, blocksDog, crossings, canUseCrosswalk, setCrosswalkQuery(callback) { query = callback; } };
 }
 
 const pedestrianFabric = Qt(0xffffff, { vertexColors: true, roughness: 0.91 });
@@ -18886,9 +19170,23 @@ function pedestrianItems() {
   return { pedBag: bag.finish(), pedCup: cup.finish() };
 }
 
+// Curl the forearms up on either side of the face. Blend from the current
+// pose so that seated neighbours can duck without leaving their bench.
+function shieldFace({joints,style}, cover) {
+  for (const {arm,elbow,hand,side} of style.arms) {
+    const a=joints[arm].rotation;
+    a.x=pn.lerp(a.x,-1.33+side*.08,cover);
+    a.y=pn.lerp(a.y,-side*.28,cover);
+    a.z=pn.lerp(a.z,side*.13,cover);
+    joints[elbow].rotation.x=pn.lerp(joints[elbow].rotation.x,-2.18,cover);
+    joints[hand].rotation.x=pn.lerp(joints[hand].rotation.x,.31,cover);
+  }
+}
 function posePedestrian(actor, time, speed, recoil, look, dt, updateJoints = true) {
   const gait = actor.gait = pn.damp(actor.gait, Math.min(1, speed / 1.28), 10, dt);
-  const stride = (1.12 + .22*actor.seed) * actor.rig.style.height/1.705;
+  const cover=actor.alarm?.cover || 0;
+  const sprint=pn.smoothstep(speed,1.85,3.4);
+  const stride = (1.12 + .22*actor.seed + .83*sprint) * actor.rig.style.height/1.705;
   actor.phase = (actor.phase + speed * dt / stride) % 1;
   if (!updateJoints) return;
   const { joints, style } = actor.rig;
@@ -18898,18 +19196,18 @@ function posePedestrian(actor, time, speed, recoil, look, dt, updateJoints = tru
   const idle=(1-gait)*(1-recoil)*Math.sin(time*.91+actor.seed*7);
   const hips = joints[style.hips], torso = joints[style.torso], head = joints[style.head];
   hips.position.x=.028*idle+.026*gait*Math.sin(angle);
-  hips.position.y=.905-gait*(.045+.033*Math.cos(2*angle-.52))+breath*.002-recoil*.042;
+  hips.position.y=.905-gait*(.045+.033*Math.cos(2*angle-.52))+breath*.002-recoil*.042-.161*cover;
   hips.rotation.set(0,-.085*wave*gait,.036*gait*Math.sin(angle)+.04*idle);
-  torso.rotation.set(.021+gait*.048-recoil*.21, wave*gait*.185+.054*idle, -hips.rotation.z*.83);
-  head.rotation.set(.024+breath*.027+recoil*.31+(actor.mode==="browse"?.144:0),
+  torso.rotation.set(.021+gait*.048-recoil*.21+.52*cover+.19*sprint, wave*gait*.185+.054*idle, -hips.rotation.z*.83);
+  head.rotation.set(.024+breath*.027+recoil*.31+(actor.mode==="browse"?.144:0)+.23*cover-.16*sprint,
     (actor.glance=pn.damp(actor.glance??0,look,7,dt))*.87-wave*gait*.082, -.04*Math.sin(time*1.13+actor.seed*5));
   for (const { thigh, shin, foot, side } of style.legs) {
     const phase = (actor.phase + (side > 0 ? 0.5 : 0)) % 1;
     const swing = phase >= 0.61 ? (phase - 0.61) / 0.39 : 0;
-    const reach=(1.12+.22*actor.seed)*.305;
+    const reach=(1.12+.22*actor.seed+.19*sprint)*.305;
     const z = (phase < .61 ? .5-phase/.61 : pn.smoothstep(swing,0,1)-.5)*reach*2*gait
       + side*(.034+.017*actor.seed)*(1-gait);
-    const h = 0.054 + gait * .103 * Math.sin(swing * Math.PI) ** 1.35;
+    const h = 0.054 + gait * (.103+.15*sprint) * Math.sin(swing * Math.PI) ** 1.35;
     const shade=actor.rig.footShades[side>0?1:0];
     shade.position.x=hips.position.x+side*.095;
     shade.position.z=z+.047;
@@ -18931,14 +19229,19 @@ function posePedestrian(actor, time, speed, recoil, look, dt, updateJoints = tru
     joints[arm].rotation.set((cup ? -0.22 : .127 - side * wave * gait * (holding ? .105 : .345)) - recoil * 0.78,
       side * recoil * 0.27, side * (.104 + recoil * .55 + .033 * breath + (holding ? .045 : 0)));
     joints[elbow].rotation.x = (cup ? -1.02 : -0.14 - 0.11 * gait) - recoil * (cup ? 0.08 : 0.86);
+    if (!holding) {
+      joints[arm].rotation.x += (.28-side*wave*.4)*sprint;
+      joints[elbow].rotation.x -= .96*sprint;
+    }
     joints[hand].rotation.x = holding ? -joints[arm].rotation.x - joints[elbow].rotation.x - torso.rotation.x : 0;
   }
+  if (cover) shieldFace(actor.rig,cover);
 }
 
 function footSpace(x, z, obstacles, padding = 0.29, actor = null) {
   if (!ri(x, z, padding)) return false;
   for (const obstacle of nearbyObstacles(obstacles,x,z,padding)) {
-    if (actor && obstacle.browser === actor) continue;
+    if (obstacle.razed || obstacle.mobile?.hit || actor && obstacle.browser === actor) continue;
     const clearance = obstacle.radius + padding;
     const dz = z - obstacle.z, dx = x - obstacle.x;
     if (Math.abs(dz) < clearance && dx * dx + dz * dz < clearance * clearance) return false;
@@ -19016,7 +19319,7 @@ function bakedSidewalk(side, from, to, preferred, obstacles) {
   };
 }
 
-function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
+function createPedestrians(world, shopfronts, obstacles, traffic, sound, bystanders=[]) {
   const actors = [], drops = [], crossers = [], reserved = new Set();
   const styles = [], items = pedestrianItems();
   const rng = seededRandom(783824);
@@ -19154,7 +19457,7 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
     let startled = false;
     const dx = endX - x, dz = endZ - z, length = dx * dx + dz * dz;
     for (const actor of actors) {
-      if (actor.ready > 0 || actor.reaction > 0) continue;
+      if (actor.alarm || actor.ready > 0 || actor.reaction > 0) continue;
       const at = length > 0.0001 ?
         pn.clamp(((actor.x - x) * dx + (actor.z - z) * dz) / length, 0, 1) : 0;
       const fromX = x + dx * at, fromZ = z + dz * at;
@@ -19182,6 +19485,86 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
       startled = true;
     }
     if (startled) sound.play("pedStartle");
+  }
+
+  // An attack can interrupt a dash startle. A nearby miss makes people
+  // take cover, but only those in the impact zone drop anything for score.
+  function reactToAttack(x,z,radius,force=1) {
+    const power=pn.clamp(force,.4,2);
+    const reach=radius+3.2+2.6*power;
+    let hits=0, startled=false;
+    for (const crowd of [actors,bystanders]) for (const actor of crowd) {
+      const at=actor.rig.mesh.position;
+      let dx=at.x-x, dz=at.z-z;
+      if (Math.abs(dx)>reach || Math.abs(dz)>reach) continue;
+      const gap=Math.hypot(dx,dz), direct=gap<=radius+.23;
+      if (gap>reach || (actor.alarm && (!direct || actor.alarm.direct && actor.alarm.age<.38))) continue;
+      let blocked=false;
+      for (let d=.4; d<gap-.15; d+=.48) {
+        if (insideBuilding(x+dx*d/gap,z+dz*d/gap,.02)) { blocked=true; break; }
+      }
+      if (blocked) continue;
+      const strength=direct ? 1 : .38+.41*(1-(gap-radius)/(reach-radius));
+      if (direct) hits++;
+      if (gap>.01) { dx/=gap; dz/=gap; }
+      else { dx=-Math.sin(actor.yaw??0); dz=-Math.cos(actor.yaw??0); }
+      const delay=direct ? 0 : .075+actor.seed*.16+gap*.019;
+      const alarm=actor.alarm={
+        x,z,direct,strength,cover:0,age:-delay,
+        runAt:.44+.2*actor.seed, end:1.35+strength*(1.1+actor.seed+power*.5),
+        flee:direct || strength>.54
+      };
+      if (crowd===actors) {
+        actor.reaction=0;
+        actor.fromX=x; actor.fromZ=z;
+        actor.hasDropped=false;
+        const shove=direct ? .22+.22*power : .16;
+        actor.awayX=dx*shove; actor.awayZ=dz*shove;
+        if (actor.mode==="browse") {
+          // Shoppers have no patrol lane. Retreat along an open stretch
+          // of pavement then return to the same place at the window.
+          const sign=Math.sign(dz)||1;
+          for (let d=.16;d<strength*2.65;d+=.16) {
+            const pz=actor.z+sign*d;
+            if (je(-1,pz)-actor.x<3.62 || !footSpace(actor.x,pz,obstacles,.22,actor)) break;
+            alarm.retreat=sign*d;
+          }
+        }
+      }
+      startled=true;
+    }
+    if (startled) sound.play("pedStartle");
+    return hits;
+  }
+
+  function advanceAlarm(actor,dt,reduced) {
+    const a=actor.alarm;
+    if (!a) return;
+    a.age+=dt;
+    if (a.age>=a.end) { actor.alarm=null; return; }
+    const lowerArms=a.flee ? a.runAt+.32 : a.end;
+    a.cover=a.strength*(reduced ? .54 : 1)*pn.smoothstep(a.age,.07,.26)*
+      (1-pn.smoothstep(a.age,a.runAt-.1,lowerArms));
+    return a;
+  }
+
+  // Keep escape routes on validated sidewalks and preserve traffic's
+  // crossing reservation until the runner actually reaches a curb.
+  function chooseEscape(actor,alarm) {
+    if (actor.mode==="cross") {
+      const c=actor.crossing;
+      const dot=(c.toX-c.fromX)*(actor.x-alarm.x)+(c.toZ-c.fromZ)*(actor.z-alarm.z);
+      if (actor.progress>.01 && actor.progress<.99) actor.direction=Math.sign(dot)||actor.direction;
+    } else {
+      const alongX=actor.mode==="side"&&!actor.vertical;
+      const at=alongX?actor.x:actor.z;
+      const lane=actor.mode==="side"?actor:actor.line;
+      const delta=at-(alongX?alarm.x:alarm.z);
+      actor.direction=Math.abs(delta)>.35 ? Math.sign(delta) : at-lane.from>lane.to-at ? -1 : 1;
+      actor.turnWait=0;
+      actor.turnLine=null;
+    }
+    alarm.running=true;
   }
 
   function entersDog(x, z, actor, dog) {
@@ -19241,16 +19624,45 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
     return Math.atan2((crossing.toX - crossing.fromX) * direction, (crossing.toZ - crossing.fromZ) * direction);
   }
 
-  function tick(dt, dog, playing, onDrop, camera) {
+  function tick(dt, dog, playing, onDrop, camera, reduced=false) {
     if (!(dt > 0)) return;
     time += dt;
+    for (const person of bystanders) advanceAlarm(person,dt,reduced);
     const halfHeight = Math.tan(camera.fov * Math.PI / 360);
     for (const actor of actors) {
       const { mesh } = actor.rig;
       const oldX = mesh.position.x, oldZ = mesh.position.z;
       let desired = actor.yaw, recoil = 0, head = 0;
       actor.ready = Math.max(0, actor.ready - dt);
-      if (actor.reaction > 0) {
+      const alarm=advanceAlarm(actor,dt,reduced);
+      const guard=alarm && alarm.age>=0 && (alarm.age<alarm.runAt || !alarm.flee ||
+        actor.mode==="browse" || actor.mode==="cross"&&!actor.crossingNow || alarm.atEnd);
+      let stepTime=dt;
+      if (alarm?.atEnd) {
+        actor.effectX=pn.damp(actor.effectX,0,8,dt);
+        actor.effectZ=pn.damp(actor.effectZ,0,8,dt);
+      } else if (alarm && alarm.age>=alarm.runAt && !guard) {
+        if (!alarm.running) chooseEscape(actor,alarm);
+        const run=pn.smoothstep(alarm.age,alarm.runAt,alarm.runAt+.28)*
+          (1-pn.smoothstep(alarm.age,alarm.end-.85,alarm.end));
+        stepTime*=1+run*(1.15+.76*alarm.strength);
+        actor.effectX=pn.damp(actor.effectX,0,5,dt);
+        actor.effectZ=pn.damp(actor.effectZ,0,5,dt);
+      }
+      if (guard) {
+        const {age,runAt,end,retreat}=alarm;
+        desired=Math.atan2(alarm.x-actor.x,alarm.z-actor.z);
+        head=pn.clamp(wrapAngle(desired-actor.yaw),-.8,.8);
+        recoil=alarm.strength*pn.smoothstep(age,0,.09)*(1-pn.smoothstep(age,.14,.47));
+        const step=pn.smoothstep(age,0,.19)*(1-pn.smoothstep(age,runAt,end-.24));
+        const back=retreat ? pn.smoothstep(age,.15,1.04)*(1-pn.smoothstep(age,end-1.36,end)) : 0;
+        const x=retreat?0:actor.awayX*step, z=retreat?retreat*back:actor.awayZ*step;
+        if (actor.mode!=="cross" && !alarm.atEnd && footSpace(actor.x+x,actor.z+z,obstacles,.18,actor) &&
+            (actor.mode==="side" ? Zx(actor.x+x,actor.z+z)>.075 : (actor.x+x-je(actor.side,actor.z+z))*actor.side>3.62)) {
+          actor.effectX=x;
+          actor.effectZ=z;
+        }
+      } else if (actor.reaction > 0) {
         actor.reaction = Math.max(0, actor.reaction - dt);
         const elapsed = actor.duration - actor.reaction;
         desired = Math.atan2(actor.fromX - actor.x, actor.fromZ - actor.z);
@@ -19276,7 +19688,7 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
         if(!actor.turnWait) {
           const at=actor.vertical?actor.z:actor.x;
           const slope=actor.line(at+.5)-actor.line(at-.5);
-          const step=actor.speed*dt*actor.direction/Math.hypot(1,slope);
+          const step=actor.speed*stepTime*actor.direction/Math.hypot(1,slope);
           const along=pn.clamp(at+step,actor.from,actor.to);
           const x=actor.vertical?actor.line(along):along, z=actor.vertical?along:actor.line(along);
           if (!playing || !entersDog(x,z,actor,dog)) { actor.x=x; actor.z=z; }
@@ -19289,25 +19701,31 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
         const lateral=(actor.line(at+.5)-actor.line(at-.5))*actor.direction;
         desired=actor.vertical ? Math.atan2(lateral,actor.direction) : Math.atan2(actor.direction,lateral);
       } else if (actor.mode === "walk") {
-        desired = stepWalk(actor, dt, playing ? dog : null);
+        desired = stepWalk(actor, stepTime, playing ? dog : null);
         const distance=Math.hypot(actor.x-dog.x,actor.z-dog.z);
         const bearing=wrapAngle(Math.atan2(dog.x-actor.x,dog.z-actor.z)-actor.yaw);
         head = playing && distance<3.6 && Math.abs(bearing)<1.31 ?
           pn.clamp(bearing,-.71,.71) : .18*Math.sin(time*.83+actor.seed*11);
       } else if (actor.mode === "cross") {
-        desired = stepCross(actor, dt, playing ? dog : null);
+        desired = stepCross(actor, stepTime, playing ? dog : null);
         head = actor.crossingNow ? Math.sin(time * 0.78 + actor.seed * 6) * 0.20 :
           Math.sin(time * 2 + actor.seed * 4) * 0.48;
       } else {
         desired = actor.mark.yaw + Math.sin(time * 0.48 + actor.seed * 7) * 0.098;
         head = Math.sin(time * 0.91 + actor.seed * 7) * 0.37;
       }
-      actor.yaw += wrapAngle(desired - actor.yaw) * (1 - Math.exp(-dt * (actor.reaction ? 8.15 : 5.9)));
+      if (alarm?.running && !guard) {
+        if (actor.turnWait) alarm.atEnd=true;
+        const glance=wrapAngle(Math.atan2(alarm.x-actor.x,alarm.z-actor.z)-desired);
+        head=pn.clamp(glance,-1.16,1.16)*pn.smoothstep(alarm.age,alarm.end-1.28,alarm.end-.61);
+      }
+      if (!alarm && !actor.reaction) actor.effectX=actor.effectZ=0;
+      actor.yaw += wrapAngle(desired - actor.yaw) * (1 - Math.exp(-dt * (alarm?11:actor.reaction ? 8.15 : 5.9)));
       place(actor);
-      const stride = Math.min(1.83, Math.hypot(mesh.position.x - oldX, mesh.position.z - oldZ) / dt);
+      const stride = Math.min(alarm?.running?4.1:1.83, Math.hypot(mesh.position.x - oldX, mesh.position.z - oldZ) / dt);
       if (actor.held) {
         actor.refill = Math.max(0, actor.refill - dt);
-        if (!actor.held.visible && !actor.reaction && actor.refill === 0 &&
+        if (!actor.held.visible && !actor.reaction && !alarm && actor.refill === 0 &&
             (!playing || Math.hypot(actor.x - dog.x, actor.z - dog.z) > 5.5)) {
           actor.held.visible = true;
           actor.carryScale = 0.04;
@@ -19315,7 +19733,7 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
         actor.carryScale = pn.damp(actor.carryScale, 1, 10, dt);
         actor.held.scale.setScalar(actor.carryScale);
       }
-      const dropping = playing && actor.reaction > 0 && actor.duration - actor.reaction >= 0.26 &&
+      const dropping = playing && (alarm?.direct ? alarm.age>=.12 : actor.reaction>0 && actor.duration-actor.reaction>=.26) &&
         !actor.hasDropped && actor.held?.visible;
       const distanceSq = camera.position.distanceToSquared(mesh.position);
       inView.copy(mesh.position).applyMatrix4(camera.matrixWorldInverse);
@@ -19348,7 +19766,9 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
   }
 
   function reset() {
+    for (const actor of bystanders) actor.alarm=null;
     for (const actor of actors) {
+      actor.alarm=null;
       actor.reaction = actor.ready = actor.refill = actor.effectX = actor.effectZ = 0;
       if (actor.held) {
         actor.held.visible = true;
@@ -19357,7 +19777,7 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
       }
     }
   }
-  return { tick, react, blocksDog, drops, reset, meshes: actors.map(actor => actor.rig.mesh) };
+  return { tick, react, reactToAttack, blocksDog, drops, reset, meshes: actors.map(actor => actor.rig.mesh) };
 }
 
 function startTrafficBed(context, output) {
@@ -19744,7 +20164,7 @@ function createPigeons(world, shopfronts, obstacles, sound) {
   return { tick, reset, meshes, flocks, get airborne() { return airborne; } };
 }
 
-function createShopkeepers(world, shopfronts, obstacles, sound) {
+function createShopkeepers(world, shopfronts, obstacles, sound, bystanders) {
   const crew = [];
   const profiles = [
     [2, 0xd5c7af, 0x555d60], [8, 0x78816a, 0x343a37], [5, 0xaab1a6, 0x51473e]
@@ -19770,6 +20190,7 @@ function createShopkeepers(world, shopfronts, obstacles, sound) {
     crew.push({ rig, shops: shops[j], home: mark, x: mark.x, z: mark.z, yaw: Math.PI / 2,
       gait: 0, phase: j / 3, seed: j * 0.59, mode: "home", time: 0, cooldown: 0, pace: 0 });
   }
+  bystanders?.push(...crew);
   let clock = 0, chasing = 0;
   function react(prop, dog) {
     const at = prop.start;
@@ -19791,11 +20212,15 @@ function createShopkeepers(world, shopfronts, obstacles, sound) {
     chasing = 0;
     for (const a of crew) {
       a.cooldown = Math.max(0, a.cooldown - dt);
-      a.time -= dt;
+      const startled=a.alarm && a.alarm.age>=0 && a.alarm.age<.75;
+      if (!startled) a.time -= dt;
       let target = a.home, stride = 0, reaction = 0;
       const dogGap = Math.hypot(dog.x - a.x, dog.z - a.z);
       if (!playing && a.mode !== "home") a.mode = "return";
-      if (a.mode === "warn" || a.mode === "scold") {
+      if (startled) {
+        target=a.alarm;
+        reaction=pn.smoothstep(a.alarm.age,0,.08)*(1-pn.smoothstep(a.alarm.age,.13,.39));
+      } else if (a.mode === "warn" || a.mode === "scold") {
         reaction = a.mode === "warn" ? 0.63 : 0.75;
         target = dog;
         if (a.time <= 0) {
@@ -19823,7 +20248,7 @@ function createShopkeepers(world, shopfronts, obstacles, sound) {
           a.cooldown = Math.max(a.cooldown, 2.7);
         } else stride = 2.04;
       }
-      const desired = a.mode === "home" ? Math.PI / 2 : Math.atan2(target.x - a.x, target.z - a.z);
+      const desired = a.mode === "home" && !startled ? Math.PI / 2 : Math.atan2(target.x - a.x, target.z - a.z);
       const diff = Math.atan2(Math.sin(desired - a.yaw), Math.cos(desired - a.yaw));
       a.yaw += diff * (1 - Math.exp(-dt * (stride ? 4.4 : 7)));
       a.pace = pn.damp(a.pace, stride * (1 - Math.min(0.77, Math.abs(diff) * 0.25)), 6, dt);
@@ -19841,7 +20266,7 @@ function createShopkeepers(world, shopfronts, obstacles, sound) {
       mesh.position.set(a.x, Xn(a.x, a.z), a.z);
       mesh.rotation.y = a.yaw;
       posePedestrian(a, clock, footSpeed, reaction * (reduced ? 0.65 : 1), 0, dt);
-      if (reaction) {
+      if (reaction && !startled) {
         const { arm, elbow } = a.rig.style.arms[1];
         a.rig.joints[arm].rotation.x -= reaction * 0.74;
         a.rig.joints[elbow].rotation.x -= 0.14 + (reduced ? 0.08 : 0.26) * Math.sin(clock * 15);
@@ -20401,6 +20826,18 @@ function Kd(i, t) {
     for (const kind in amounts)
       for (let j = 0; j < amounts[kind]; j++) m(kind, prop, dx, dz, speed);
   }
+  function splinters(x,z,kind,dx,dz,broken) {
+    const green=["tree","hedge","shrub","planter"].includes(kind);
+    const solid=kind==="building"||kind==="pavilion";
+    const origin={x,z,cascade:12};
+    const count=broken?(solid?22:10):3;
+    for(let j=0;j<count;j++){
+      const angle=2.4*j;
+      m(green?(j%3?"stem":"earth"):solid||j%2?"tile":"can",origin,
+        dx*.4+Math.sin(angle),dz*.4+Math.cos(angle),broken?3.45:1.35,origin);
+    }
+    u(x,Xn(x,z)+.28,z,dx,dz,broken?(solid?3.7:1.5):.8);
+  }
   function dropTakeout(pose, velocity) {
     if (l.takeout[0].mesh.count >= l.takeout.length) return false;
     const speed = pn.clamp(velocity * 0.40, 0.85, 4.8);
@@ -20500,7 +20937,7 @@ function Kd(i, t) {
     for (let v of h) ((v.left = 0), (v.sprite.visible = !1));
     d = 0;
   }
-  return { prepare, launch: M, dropTakeout, puff: u, advance: p, air: g, reset: S };
+  return { prepare, launch: M, dropTakeout, splinters, puff: u, advance: p, air: g, reset: S };
 }
 function createHydrantSpray(scene, hydrant) {
   const count = 80;
@@ -21352,12 +21789,47 @@ function createStreetBikes(scene,obstacles=[],traffic,pedestrians) {
     }
     rider.invalidatePose();
   }
-  return function tick(dt,dog,playing,wave,reduced){
+  function dismount(c,dt,reduced){
+    c.offTime+=dt;
+    const {body,bike,rider,style,direction}=c;
+    const hop=pn.smoothstep(c.offTime,0,.38),fall=pn.smoothstep(c.offTime,.12,.6);
+    body.rotation.z=pn.damp(body.rotation.z,0,12,dt);
+    bike.mesh.rotation.z=direction*fall*1.38;
+    bike.mesh.position.y=.13*fall;
+    bike.joints[style.bike.front].rotation.y=-direction*.93*fall;
+    bike.invalidatePose();
+    // Blend from the actual crank position into a planted stance, keeping
+    // the cyclist upright on the side opposite the falling frame.
+    pose(c,reduced);
+    rider.mesh.position.x=direction*.57*hop;
+    rider.mesh.rotation.y=-direction*hop*1.19;
+    const j=rider.joints,{hips,torso,head,arms,legs}=style.rider;
+    j[hips].position.set(0,.963-.059*hop+(reduced?0:.074*Math.sin(hop*pi)),-.199*(1-hop));
+    j[torso].rotation.x=pn.lerp(j[torso].rotation.x,.14,hop);
+    j[head].rotation.x=pn.lerp(j[head].rotation.x,.48,hop);
+    for(const {arm,elbow,hand} of arms){
+      j[arm].rotation.x=pn.lerp(j[arm].rotation.x,.11,hop);
+      j[elbow].rotation.x=pn.lerp(j[elbow].rotation.x,-.43,hop);
+      j[hand].rotation.x*=1-hop;
+      j[hand].scale.y=.55+.45*hop;
+    }
+    for(const {thigh,shin,foot} of legs){
+      j[thigh].rotation.x=pn.lerp(j[thigh].rotation.x,-.131,hop);
+      j[shin].rotation.x=pn.lerp(j[shin].rotation.x,.262,hop);
+      j[foot].rotation.x=pn.lerp(j[foot].rotation.x,-.131,hop);
+    }
+  }
+  function tick(dt,dog,playing,wave,reduced){
     for(const c of riders) {
       const {route,root,body}=c;
       const [x,z]=route.sample(c.at), dx=dog.x-x,dz=dog.z-z;
       const dist2=dx*dx+dz*dz;
       root.visible=dist2<74*74;
+      if(c.broken){
+        if(c.offTime<3)dismount(c,dt,reduced);
+        else root.visible=false;
+        continue;
+      }
       const t=c.at%route.half;
       const bend=1-pn.smoothstep(Math.min(t,route.span-t),0,3.5);
       let target=pn.lerp(c.cruise,.99,bend);
@@ -21396,7 +21868,7 @@ function createStreetBikes(scene,obstacles=[],traffic,pedestrians) {
         // Only the two promenade riders share a circuit. Match the pace
         // of the leader if they slow to pass a walker or react to a bark.
         for(const other of riders){
-          if(other===c||other.route!==route)continue;
+          if(other===c||other.broken||other.route!==route)continue;
           const gap=(other.at-c.at+route.length)%route.length;
           if(gap<7)target=Math.min(target,Math.max(0,other.speed+.94*(gap-3.4)));
         }
@@ -21421,7 +21893,37 @@ function createStreetBikes(scene,obstacles=[],traffic,pedestrians) {
       c.spin=(c.spin+travel/(body.scale.x*tireRadius))%tau;
       c.crankPhase=(c.crankPhase+travel*1.17)%tau;
     }
+  }
+  tick.hit=(x,z,radius,force,onBreak,onChip)=>{
+    let count=0;
+    for(const c of riders){
+      if(!c.root.visible||c.broken)continue;
+      const p=c.root.position,yaw=c.root.rotation.y;
+      const dx=x-p.x,dz=z-p.z;
+      const across=dx*Math.cos(yaw)-dz*Math.sin(yaw);
+      const along=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+      if(Math.hypot(across,Math.max(0,Math.abs(along)-.66))>radius+.235)continue;
+      count++;
+      c.wear=(c.wear||0)+force;
+      c.broken=c.wear>=1;
+      c.direction=across<0?-1:1;
+      c.offTime=0;
+      c.react=1.15;
+      (c.broken?onBreak:onChip)(p.x,p.z,"bicycle");
+    }
+    return count;
   };
+  tick.reset=()=>{
+    for(const c of riders)if(c.wear){
+      c.broken=false;c.wear=c.offTime=c.react=c.glance=0;
+      c.root.visible=false;
+      c.bike.mesh.rotation.z=c.bike.mesh.position.y=0;
+      c.rider.mesh.position.x=c.rider.mesh.rotation.y=0;
+      c.bike.joints[c.style.bike.front].rotation.y=0;
+      pose(c,true);
+    }
+  };
+  return tick;
 }
 
 // Keep progress local. Browsers can disable storage for offline files.
@@ -30908,6 +31410,14 @@ function createBreakables(scene,places,canWalk){
     if(flying.length)animate(dt);
     if(dirty||(p.x-focusX)**2+(p.z-focusZ)**2>25)refresh(p.x,p.z);
   }
+  function strike(x,z,radius,p,impact){
+    let hits=0;
+    for(const q of displays){
+      if(q.broken||(q.x-x)**2+(q.z-z)**2>(radius+.32)**2)continue;
+      smash(q,p,impact);hits++;
+    }
+    return hits;
+  }
   function bite(p,dx,dz,impact){
     for(const q of displays){
       const u=q.x-p.x,v=q.z-p.z;
@@ -30928,13 +31438,101 @@ function createBreakables(scene,places,canWalk){
   function blocksView(x,z,u,v){
     return displays.some(q=>!q.broken&&af(q.x,q.z,x,z,u,v,.88));
   }
-  return {tick,bite,reset,blocksView};
+  return {tick,bite,strike,reset,blocksView};
 }
 
-// The north lawn. Decorations sit outside the playable circle.
+// The three fictional hunting grounds sit in gaps beyond the street frontage.
+// Local -Z leads back to the sidewalk. A clear apron behind the combat ring
+// leaves enough room for the portrait camera even against the boundary.
+function districtCourt(root,site,index){
+  const {x,z,r,street}=site,outer=r+6.5,walk=1.85;
+  const yaw=bossArrival(site,0)[3],length=Math.hypot(street[0]-x,street[1]-z);
+  const {sin,cos,PI}=Math,tau=PI*2,rand=seededRandom(4430+index);
+  root.rotation.y=yaw;
+  const local=([a,b])=>[x+cos(yaw)*a+sin(yaw)*b,z-sin(yaw)*a+cos(yaw)*b];
+  const disk=Array.from({length:72},(_,i)=>[sin(i*tau/72)*outer,cos(i*tau/72)*outer]);
+  const path=[[-walk,-length],[walk,-length],[walk,-outer+1],[-walk,-outer+1]];
+  ll(root,disk,0,[null,asphalt,pavers,parkTurf][index],index===1?3.6:1.56);
+  ll(root,path,-.004,pavers,1.56);
+  const center=[x,z];
+  for(let i=0;i<disk.length;i+=2)
+    Yr.quad([center,local(disk[i]),local(disk[i+1]),local(disk[(i+2)%disk.length])],.08);
+  Yr.quad(path.map(local),.076);
+  connectPath([center,center],outer-.5);
+  connectPath([center,street],walk-.2);
+
+  // Batch each backdrop into one draw. Leave the street entrance open.
+  const {part,finish}=coloredParts(),column=new fn(.9,1,1,6),tip=new fn(.01,.9,1,6);
+  const green=0x404f3a,stone=0xb88161,gilt=0xe5ae51;
+  const leaves=[];
+  for(let i=-23;i<24;i++){
+    const a=tau*i/48,u=sin(a),v=cos(a),d=outer+.36;
+    const h=1.1+rand()*1.5;
+    part(Dx,index===3?green:0x534841,d*u,.14,d*v,3,.47,1,0,a);
+    if(index===1){
+      // Split basalt faces and clusters of green glass in the rock.
+      const height=h*(1.25+rand()*2.35);
+      part(column,rand()<.5?0x504d4e:0x484145,(d+2)*u,height*.5-.28,(d+2)*v,2.12,height,2,0,a,.13-rand()*.26);
+      part(column,0x6c6059,(d+.43)*u,h*.32,(d+.43)*v,1.59,h*.91,1.08,0,a,.16);
+      if(i%3===0)continue;
+      for(let j=-1;j<=1;j++){
+        const crystal=h*(j?1.15:2.28),cx=(d-.36)*u+j*.78*v,cz=(d-.36)*v-j*.78*u;
+        const color=j===0?0x8eecc6:0x419689;
+        part(column,color,cx,crystal*.5,cz,.42,crystal,.42,0,a,-j*.24);
+        part(tip,0xa7ead9,cx+j*v*crystal*.12,crystal+.31,cz-j*u*crystal*.12,.42,.72,.42,0,a,-j*.24);
+      }
+    }else if(index===2){
+      // Broken colonnade with a stepped terracotta base and a sun disk.
+      const intact=i%5!==0;
+      const height=intact?5.8:h;
+      for(let j=0;j<3;j++)part(Dx,j===1?0x87594c:stone,(d+.67*j)*u,.28+j*.54,(d+.67*j)*v,
+        3.04+j*.09,.56,1.1,0,a);
+      for(const [y,w,t,color] of [[1.04,.64,.33,gilt],[height/2+1,.46,height,stone],[height+1,.63,.37,gilt]])
+        part(column,color,(d+.72)*u,y,(d+.72)*v,w,t,w,0,a);
+      if(intact){
+        part(Dx,0xa46947,(d+.72)*u,height+1.6,(d+.72)*v,3.14,1.01,1.26,0,a);
+        part(Dx,gilt,(d+.72)*u,height+2.16,(d+.72)*v,3.18,.16,1.55,0,a);
+      }
+      if(!i){
+        part(Fx,gilt,0,6.35,d+.7,2.58,.38,2.58,PI/2);
+        part(Fx,0xc66434,0,6.35,d+.47,2.26,.15,2.26,PI/2);
+        part(Fx,gilt,0,6.35,d+.32,1.82,.15,1.82,PI/2);
+        for(let j=0;j<24;j++)part(tip,gilt,3*sin(j*tau/24),6.35+3*cos(j*tau/24),d+.7,.28,1.21,.28,0,0,-j*tau/24);
+      }
+    }else{
+      // Honeycomb terraces with a belt of trees and staggered hive boxes.
+      for(let j=-1;j<=1;j++){
+        const y=h*(.27+rand()*.37);
+        part(column,j?0xbe7630:gilt,d*u+.97*j*v,y*.5,d*v-.97*j*u,.68,y,.68,0,a);
+      }
+      if(i%2===0){
+        part(Fx,0x684933,(d+.88)*u,2.45,(d+.88)*v,.28,5,.28);
+        for(let j=0;j<9;j++)leaves.push([(d+.88)*u+rand()*4-2,4.4+rand()*2.94,(d+.88)*v+rand()*4-2]);
+      }else{
+        part(Dx,0x694c3c,d*u,h*.5,d*v,1.22,h,1.08,0,a);
+        for(let j=0;j<4;j++)
+          part(Dx,j===3?0x795338:j%2?0xefd891:0xf6bd48,d*u,h+j*.42,d*v,1.43,j===3?.15:.4,1.28,0,a);
+      }
+      for(let j=0;j<4;j++)leaves.push([(d+2.4)*u+rand()*2-1,1.2+rand()*.65,(d+2.4)*v+rand()*2-1]);
+    }
+  }
+  const wall=new de(finish(),Qt(0xffffff,{vertexColors:true,flatShading:true}));
+  wall.castShadow=wall.receiveShadow=true;root.add(wall);
+  if(leaves.length){
+    const tree=new lr(foliageCard,foliage[0],leaves.length),pose=new Be();
+    leaves.forEach(([u,y,v],i)=>{
+      pose.position.set(u,y,v);pose.rotation.set(rand()-.5,i*2.4,rand()-.5);pose.scale.set(5.7,4.9,1);
+      pose.updateMatrix();tree.setMatrixAt(i,pose.matrix);
+    });
+    tree.castShadow=tree.receiveShadow=true;root.add(tree);
+  }
+}
+
+// Decorations sit outside the playable circle.
 function createBossCourt(scene,x,z,radius,index){
   const root=be(scene,x,.08,z),{PI,sin,cos}=Math,tau=PI*2,rand=seededRandom(48858);
   root.name=parkBosses[index].site;
+  if(parkBosses[index].street)districtCourt(root,parkBosses[index],index);
   root.visible=false;
   function plume(c,x,y,size,angle,ink){
     c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
@@ -34414,20 +35012,25 @@ function createLoadout(){
 }
 
 const parkBosses=[
-  {id:"goose",name:"Mother Goose",site:"North lawn",x:-413,z:906,r:16,hp:860,model:createMotherGoose,
+  {id:"goose",name:"Mother Goose",site:"National Park",x:-413,z:906,r:16,hp:860,model:createMotherGoose,
     title:"The lake is yours",cry:"honk",tip:"Jump the wing sweep. Dodge across her charge.",
     phases:[["charge","peck","sweep","peck"],["slam","charge","sweep","peck","slam","sweep"]]},
-  {id:"scorpion",name:"Glass Scorpion",site:"East meadow",x:-148,z:1188,r:16,hp:930,model:createScorpion,
+  {id:"scorpion",name:"Glass Scorpion",site:"HaRoe quarry",x:-376,z:-486,street:[-405,-471.7],r:16,hp:930,model:createScorpion,
     title:"Glass shattered",cry:"rattle",tip:"Leave the venom circles. Bite after a tail strike.",
     phases:[["slam","peck","sweep","charge"],["slam","peck","charge","slam","sweep","peck"]]},
-  {id:"jackal",name:"Sunset Jackal",site:"South lawn",x:-288,z:1272,r:16,hp:990,model:createJackal,
+  {id:"jackal",name:"Sunset Jackal",site:"Aluf David ruins",x:-584,z:96,street:[-573.2,123.4],r:16,hp:990,model:createJackal,
     title:"The sun sets",cry:"howl",tip:"Jump the sun rings and dodge the second rush.",
     phases:[["charge","sweep","peck","slam"],["slam","charge","peck","sweep","charge"]]},
-  {id:"queen",name:"Amber Queen",site:"West grove",x:-696,z:1384,r:16,hp:1060,model:createAmberQueen,
+  {id:"queen",name:"Amber Queen",site:"Ben Zvi apiary",x:136,z:296,street:[130,322.5],r:16,hp:1060,model:createAmberQueen,
     title:"The hive falls",cry:"buzz",tip:"Leave the amber traps and dodge a twin sting.",
     phases:[["charge","peck","slam","sweep"],["slam","sweep","charge","peck","slam"]]}
 ];
-const bossGates=parkBosses.map(b=>[b.name,b.x,b.z-b.r-2,0]);
+// Keep the map pin, challenge gate, dog and resting boss on the same axis.
+function bossArrival(b,distance){
+  const yaw=b.street?Math.atan2(b.x-b.street[0],b.z-b.street[1]):0;
+  return [b.name,b.x-distance*Math.sin(yaw),b.z-distance*Math.cos(yaw),yaw];
+}
+const bossGates=parkBosses.map(b=>bossArrival(b,b.r+2));
 const patrols=[
   ["Feral Rat","Bite before the rush"],
   ["Hooded Crow","Sidestep the dive"],
@@ -34477,9 +35080,13 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   const player=dog.position,journal=huntJournal(),loadout=createLoadout();
   const wildlife=createWildlife(scene,canStand,parkBosses),elites=createElitePack(scene,canStand,parkBosses);
   const courts=parkBosses.map((b,j)=>createBossCourt(scene,b.x,b.z,b.r,j));
+  function idlePose(model,site){
+    const [,u,v,yaw]=bossArrival(site,-2);
+    model.position.set(u,.08,v);model.rotation.y=yaw+Math.PI;
+  }
   const actors=parkBosses.map(b=>{
     const actor=b.model(scene);
-    actor.root.position.set(b.x,.08,b.z+2);actor.root.rotation.y=Math.PI;actor.root.visible=false;
+    idlePose(actor.root,b);actor.root.visible=false;
     return actor;
   });
   let tracked=null,index=0,near=0,spec=parkBosses[0],actor=actors[0],boss=actor.root.position;
@@ -34652,7 +35259,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     roll=flash=healing=0;
     actor.root.visible=ring.visible=false;clearZones();sound.score(0);
     rush=advanceRun=returning=null;primed=false;chain=block=parried=evaded=frozen=0;
-    boss.set(x,.08,z+2);actor.root.rotation.y=Math.PI;
+    idlePose(actor.root,spec);
     enter("idle",1);next=null;
     document.body.classList.remove("duel");
     challenge.hidden=panel.hidden=nearby.hidden=life.hidden=dodge.hidden=true;
@@ -34680,7 +35287,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     if(rush){hp=Math.min(loadout.hpMax,rush.hp);food=rush.food;}
     text(Te("boss-name"),spec.name);panel.dataset.boss=spec.id;
     text(Te("gauntlet-step"),rush?(index+1)+" / "+parkBosses.length:"");
-    sound.score(1);
+    sound.score(1,spec.id);
     dueling=true;phase="intro";enter("idle",2.2);document.body.classList.add("duel");
     state.bark=0;state.refund=false;
     active=true;notice("");sound.play(spec.cry);
@@ -34958,7 +35565,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   };
 }
 
-function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
+function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, sceneryDamage) {
   let a = {
     phase: "title",
     time: tf,
@@ -35059,7 +35666,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     a.wrecked=wreckedProps.size;
     scorePopup.add(points,a.combo,kind.toUpperCase()+" SMASH");
     s.play("pedDrop",1);
-    pedestrians.react(x,z,2.2);
+    pedestrians.reactToAttack(x,z,.8);
   }
   function biteCar(x,z,dx,dz){
     let target=null,best=Infinity;
@@ -35131,6 +35738,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
   addStreetPerches((x,z,y,yaw,width,depth)=>furniture.push({x,z,y,dx:Math.sin(yaw),dz:Math.cos(yaw),width,depth}));
   function seatAt(x,z,margin) {
     for(const seat of furniture){
+      if(seat.broken)continue;
       const a=x-seat.x,b=z-seat.z;
       if(Math.abs(a)>2||Math.abs(b)>2)continue;
       if(Math.abs(a*seat.dz-b*seat.dx)<=seat.width+margin &&
@@ -35233,6 +35841,10 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     if(landed){
       a.jumps++;
       combat.strike("stomp",Math.sin(S),Math.cos(S));
+      if(!combat.arena){
+        pedestrians.reactToAttack(pos.x,pos.z,1.05,.8);
+        if(!support)hitScenery(pos.x,pos.z,.73,1);
+      }
       b=0;
       s.play("step",1.25);
       if(!N){
@@ -35251,16 +35863,93 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     biteButton.style.setProperty("--bite-ready",1);
     biteButton.dataset.hit=biteButton.dataset.wait="false";
   }
+  let nextRam=0;
+  // One score notification per impact even if a bark clears an entire bed.
+  function hitScenery(x,z,radius,force){
+    let count=0,chips=0,primary="",points=0;
+    const fragments=(u,v,kind,broken)=>{
+      if(N||count+chips>7)return;
+      const angle=Math.atan2(u-e.position.x,v-e.position.z);
+      d.splinters(u,v,kind,Math.sin(angle),Math.cos(angle),broken);
+    };
+    const cracked=(u,v,kind)=>{
+      if(!primary)primary=kind;
+      chips++;
+      fragments(u,v,kind,false);
+    };
+    const broken=(u,v,kind)=>{
+      if(!count||kind==="building")primary=kind;
+      count++;
+      points+=kind==="building"?360:kind==="tree"?140:65;
+      wreckedProps.add({x:u,z:v});
+      fragments(u,v,kind,true);
+      if(kind==="bench"||kind==="prop"||kind==="table"){
+        const seat=seatAt(u,v,.5);
+        if(seat)seat.broken=true;
+      }
+    };
+    for(const system of sceneryDamage)system.hit(x,z,radius,force,broken,cracked);
+    if(!count&&!chips)return false;
+    const effect={building:"car",bus:"car",tree:"crate",bench:"chair",post:"scooter",lamp:"scooter",
+      bicycle:"scooter",scooter:"scooter",railing:"scooter",sign:"scooter",table:"table"};
+    s.play(effect[primary]||"plant",count?9:4);
+    if(count){
+      const previous=a.combo;
+      a.combo=a.comboLeft>0?Math.min(a.combo+count,10):1;
+      a.comboLeft=Ly;a.maxCombo=Math.max(a.maxCombo,a.combo);
+      a.wrecked=wreckedProps.size;
+      noteTier(previous);
+      points*=a.combo;a.score+=points;
+      scorePopup.add(points,a.combo,count>1?"SMASH ×"+count:primary.toUpperCase()+" SMASH");
+    }else if(!objectives.active)notice(primary==="building"?"Wall cracked · keep hitting":"Cracked · hit again",.75);
+    return true;
+  }
+  // Resolve equipment in the same direction as the attack. Sweeps act on a
+  // disk, thrusts and projectiles stop at the first occupied section of a ray.
+  function weaponImpact(weapon,x,z,dx,dz){
+    const {reach,arc,damage}=weapon;
+    const sweep=arc<0||reach<=3;
+    const force=damage>=50?3:damage>=34?2:1;
+    const radius=sweep?(arc===-1?reach:reach*.61):.4;
+    const start=sweep?reach-radius:.45, end=sweep?start:reach;
+    for(let dist=start;dist<=end+.001;dist+=.55){
+      const u=x+dx*dist,v=z+dz*dist;
+      let hit=false;
+      c(u,v,radius+1.1,prop=>{
+        if(prop.kind==="car"||Math.hypot(prop.start.x-u,prop.start.z-v)>radius+prop.radius)return;
+        at(prop,9.3,x,z,"bite");hit=true;
+      });
+      for(const car of cars){
+        if(car.hit||Math.abs(car.start.z-v)>radius+3||carGap(car,u,v)>radius)continue;
+        at(car,9.3,x,z,"bite");hit=true;
+      }
+      if(breakables?.strike(u,v,radius,e.position,smashDisplay))hit=true;
+      if(hitScenery(u,v,radius,force))hit=true;
+      if(pedestrians.reactToAttack(u,v,radius,force))hit=true;
+      if(hit)return true;
+      if(!ri(u,v,.02))break;
+    }
+    return false;
+  }
   // Resolve one target at jaw closure. A bite can break a multi-stage
   // stand in one hit, but cannot reach through a wall or parked car.
   function snap() {
     const {x,z}=e.position, dx=Math.sin(S),dz=Math.cos(S);
-    if(combat.strike("bite",dx,dz)){
+    const enemyHit=combat.strike("bite",dx,dz);
+    if(!combat.arena && combat.ready && combat.loadout.weapon!=="fangs"){
+      const weapon=armory.find(w=>w.id===combat.loadout.weapon);
+      const hit=weaponImpact(weapon,x,z,dx,dz)||enemyHit;
+      if(!enemyHit)s.play("swoop");
+      if(hit){biteButton.dataset.hit="true";a.bites++;}
+      return;
+    }
+    if(!combat.arena)pedestrians.reactToAttack(x+dx*.67,z+dz*.67,.68);
+    if(enemyHit){
       s.bite(true);biteButton.dataset.hit="true";a.bites++;return;
     }
     let target=null, nearest=Infinity;
     if(!flight && !support)c(x,z,2.7,prop=>{
-      if(prop.kind==="car" || prop.kind==="hydrant")return;
+      if(prop.kind==="car")return;
       const u=prop.object.position.x-x, v=prop.object.position.z-z;
       const forward=u*dx+v*dz, side=Math.abs(u*dz-v*dx);
       const radius=Math.min(.55,prop.radius);
@@ -35284,13 +35973,13 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       if(!support)target=biteCar(x,z,dx,dz);
       else if(support.kind==="car" && !support.hit)target=support;
     }
-    s.bite(!!target || !!display);
-    if(target || display) {
+    const structure=!target&&!display&&!flight&&!combat.arena&&hitScenery(x+dx*.76,z+dz*.76,.54,1);
+    s.bite(!!target || !!display || structure);
+    if(target || display || structure) {
       if(target)at(target,9.3,x,z,"bite");
       biteButton.dataset.hit="true";
       a.bites++;
     } else {
-      pedestrians.react(x+dx*.47,z+dz*.47,1.25);
       if(!N)d.puff(x+dx*.47,e.position.y+.41,z+dz*.47,dx*.45,dz*.45,.21);
     }
   }
@@ -35333,7 +36022,9 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     resetJump();
     a.jumps=a.displays=a.rooftops=a.seats=a.totaled=a.trafficHits=0;
     damage.reset();
+    nextRam=0;
     breakables?.reset();
+    for(const seat of furniture)seat.broken=false;
     for(const car of cars){
       car.hit=false;car.stage=car.lastDash=0;
       car.lastImpact=null;car.lastDamage=car.ramContact=-Infinity;
@@ -35354,7 +36045,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     shownPunch = 0;
     activeRoadDebris.length = 0;
     pedestrians.reset();
-    traffic.reset?.();
+    for(const system of sceneryDamage)system.reset();
     pigeons?.reset();
     shopkeepers?.reset();
     silenceAlarms();
@@ -35523,7 +36214,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     (scorePopup.add(F, a.combo, he),
       !dropped && !Y.moving && d.launch(Y, qt, Xt, et, before, stage),
       N || dropped || d.puff(Nt.x, Nt.y, Nt.z, qt * 0.45, Xt * 0.45, le ? 1.35 : 0.8));
-    if (!dropped) pedestrians.react(Nt.x, Nt.z, le ? 4.0 : 2.75);
+    if (!dropped) pedestrians.reactToAttack(Nt.x, Nt.z, le ? 1.65 : .82, le ? 1.6 : 1);
     if (!dropped && !le) shopkeepers?.react(Y, e.position);
   }
   function celebrateGoal() {
@@ -35572,7 +36263,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       (u.visible = !0),
       secondRing.position.set(w.x, e.position.y + 0.052, w.z),
       u.position.set(w.x, e.position.y + 0.042, w.z));
-    pedestrians.react(w.x, w.z, Uy);
+    pedestrians.reactToAttack(w.x,w.z,Uy,1.6);
     if(objectives.bowling||combat.arena)return; // Bowl from a standing start and stay at the line.
     let Y = Math.sin(S),
       et = Math.cos(S);
@@ -35604,6 +36295,11 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     for(const car of cars){
       if(Math.abs(w.z-car.start.z)>radius+3 || carGap(car,w.x,w.z)>radius)continue;
       at(car,10,w.x,w.z,"wave",w);
+    }
+    // One structural impact per bark, independent of frame rate.
+    if (!w.impacted && progress>=.56 && !combat.arena && !objectives.bowling) {
+      w.impacted=true;
+      hitScenery(w.x,w.z,Uy,1);
     }
     if (progress >= 1) {
       w = null;
@@ -35844,6 +36540,10 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
         at(car,$r(Rt*.86,2.4,10.2),fe,F,"ram",p>0?{dashID:x.id}:null);
     }
     if (p > 0 && Rt > 5) pedestrians.react(fe, F, 2.15, Ae, ce);
+    if(grounded && Rt>7.4 && he<Rt*Y*.52 && g>=nextRam && !combat.arena){
+      nextRam=g+.38;
+      hitScenery(fe+re*.45,F+Nt*.45,.39,1);
+    }
     return (
       grounded && he>0 &&
         (c(nt.x, nt.z, 3.1, (ct) => {
@@ -36114,7 +36814,8 @@ function createStreetMap(game,places,clearInput,view) {
   const roads=[...cl,...nationalRoads,...nationalMap.paths.map(path=>({...path,kind:"path"}))]
     .filter(way=>way.points.length>1);
   const foot=way=>["path","steps","pedestrian","footway","cycleway"].includes(way.kind);
-  const spots=places.slice(1).map(([name,x,z],index)=>({name,x,z,index:index+1}));
+  const spots=places.slice(1).map(([name,x,z],index)=>({name,x,z,index:index+1,
+    boss:parkBosses.find(b=>b.name===name)}));
   const items=game.hunt.items;
   const showTreats=()=>game.state.freeRoam&&!game.objectives.dedicatedField;
   const parks=[nationalMap.boundary,nationalMap.plaza,...localGardens,ganHaEmOutline,ganHaEmPlay,[[-188,-71],[-78,-71],[-79,-17],[-183,-14]],
@@ -36131,6 +36832,13 @@ function createStreetMap(game,places,clearInput,view) {
     pen.lineJoin=pen.lineCap="round";
     for(const points of parks) {
       line(points,true);pen.fillStyle="#39664e";pen.fill();
+    }
+    for(const {x,z,r,street} of parkBosses){
+      if(street){
+        line([[x,z],street]);pen.strokeStyle="#92ac8f";pen.lineWidth=3.7;pen.stroke();
+      }
+      pen.beginPath();pen.arc(x,z,r,0,Math.PI*2);
+      pen.fillStyle="#664631";pen.fill();pen.strokeStyle=gold;pen.lineWidth=2;pen.stroke();
     }
     line(nationalMap.lake,true);pen.fillStyle="#3a859d";pen.fill();
     for(const island of nationalMap.islands){
@@ -36156,6 +36864,14 @@ function createStreetMap(game,places,clearInput,view) {
     ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle=ink;ctx.lineWidth=Math.max(2,r*.32);ctx.stroke();
   }
+  function placeMark(ctx,spot,x,y,r,color){
+    if(!spot.boss)return dot(ctx,x,y,r,color);
+    ctx.save();ctx.translate(x,y);ctx.scale(r,r);ctx.beginPath();
+    ctx.moveTo(-1.2,.9);ctx.lineTo(-1.6,-.88);ctx.lineTo(-.65,-.21);
+    ctx.lineTo(0,-1.35);ctx.lineTo(.65,-.21);ctx.lineTo(1.6,-.88);ctx.lineTo(1.2,.9);
+    ctx.closePath();ctx.lineJoin="round";ctx.lineWidth=.65;ctx.strokeStyle=ink;ctx.stroke();
+    ctx.fillStyle=gold;ctx.fill();ctx.restore();
+  }
   function biscuit(ctx,x,y,r) {
     ctx.save();ctx.translate(x,y);ctx.rotate(-.6);ctx.fillStyle=coral;ctx.strokeStyle=ink;
     ctx.lineWidth=r*.36;ctx.beginPath();ctx.roundRect(-1.17*r,-.61*r,2.34*r,1.22*r,.56*r);
@@ -36174,6 +36890,7 @@ function createStreetMap(game,places,clearInput,view) {
     ctx.fill();ctx.stroke();dot(ctx,0,-21,4,ink);ctx.restore();
   }
   function closestStreet(x,z) {
+    for(const b of parkBosses)if((x-b.x)**2+(z-b.z)**2<(b.r+1)**2)return b.site;
     let best=35**2,title=nationalContains(x,z)?"National Park":"Ramat Gan";
     for(const road of roads) {
       if(!road.name || road.name==="Stop") continue;
@@ -36211,7 +36928,7 @@ function createStreetMap(game,places,clearInput,view) {
       mini.fillRect(-v.halfLength*zoom,-3,2*v.halfLength*zoom,6);mini.restore();
     }
     for(const site of spots) if(Math.abs(site.x-x)<52 && Math.abs(site.z-z)<52)
-      dot(mini,px(site.x),py(site.z),7,paper);
+      placeMark(mini,site,px(site.x),py(site.z),7,paper);
     if(showTreats()) for(const item of items) {
       if(!item.found && Math.abs(item.x-x)<52 && Math.abs(item.z-z)<52)
         biscuit(mini,px(item.x),py(item.z),11);
@@ -36292,9 +37009,9 @@ function createStreetMap(game,places,clearInput,view) {
       });
       if(Y===undefined)continue;
       labels.push([X,Y,w]);full.strokeStyle=ink;full.strokeText(place.name,X,Y);
-      full.fillStyle=paper;full.fillText(place.name,X,Y);
+      full.fillStyle=place.boss?gold:paper;full.fillText(place.name,X,Y);
     }
-    for(const place of spots)dot(full,place.x+ox,place.z+oz,wide?8:11,game.guide.visited.has(place.name)?"#96b1c5":paper);
+    for(const place of spots)placeMark(full,place,place.x+ox,place.z+oz,wide?8:11,game.guide.visited.has(place.name)?"#96b1c5":paper);
     if(showTreats())for(const item of items)if(!item.found)biscuit(full,item.x+ox,item.z+oz,wide?12:16);
     arrow(full,x+ox,z+oz,wide?22:31);
     if(pin)waypoint(full,pin.x+ox,pin.z+oz,1.35);
@@ -36304,7 +37021,8 @@ function createStreetMap(game,places,clearInput,view) {
     Te("map-go").hidden=!(game.state.freeRoam && pin?.index);
     Te("map-go").textContent=game.combat.arena||game.races.active||game.objectives.active?"End & jump":"Jump here";
     Te("map-clear").hidden=!pin;Te("treat-key").hidden=!showTreats();
-    setText("map-hint",pin?pin.name+" · "+Math.round(Math.hypot(pin.x-x,pin.z-z))+" m away":gate?gate.name+" · "+Math.round(Math.hypot(gate.x-x,gate.z-z))+" m away":"Choose a place or tap the map to set a waypoint.");
+    const pinName=pin?.boss?pin.name+" · "+pin.boss.site:pin?.name;
+    setText("map-hint",pin?pinName+" · "+Math.round(Math.hypot(pin.x-x,pin.z-z))+" m away":gate?gate.name+" · "+Math.round(Math.hypot(gate.x-x,gate.z-z))+" m away":"Choose a place or tap the map to set a waypoint.");
   }
   select.add(new Option("Choose a place","0"));
   const unseen=new Option("Nearest unvisited place","new");
@@ -36485,7 +37203,7 @@ function df(i, t) {
   function duel(index,rush=null){
     const court=parkBosses[index];
     closeBoard();
-    if(t.visit(["Court",court.x,court.z-court.r+4,0]))combat.start(index,rush);
+    if(t.visit(bossArrival(court,court.r-4)))combat.start(index,rush);
     else t.notice("The arena entrance is blocked");
     i.focus({preventScroll:true});
   }
@@ -37069,10 +37787,11 @@ async function Hy() {
   r.shadow.radius = compact ? 1.3 : 2.4;
   i.add(r, r.target);
   const progress = document.getElementById("scene-progress");
-  const ask = startWorker("assets/worker.js");
+  const ask = startWorker("assets/worker.js?v=2");
   const sky = ask({ sky: skyColors(false) }).then(painted => addAfternoonSky(i, e, painted));
   const arriving = restoreStreet({
     base: "assets/", ask, sky, shared: bakedObjects(), scene: i, weatherStreet, setPalette,
+    buildings: qc, refreshShade: () => projectStreetShade(direction),
     setGround(data) {
       groundField.image.data.set(data);
       groundField.needsUpdate = true;
@@ -37089,17 +37808,17 @@ async function Hy() {
   const { world, props: a, shopfronts, footObstacles } = scenery.street;
   restoreState(scenery.state);
   const south=be(world,0,0,0);
-  addParkApproaches(south);
-  addNationalStreets(south);
+  const parkDamage=createParkDamage();
+  addParkApproaches(south,parkDamage);
+  addNationalStreets(south,parkDamage);
   parkParking(south,a);
-  addNationalVerges(south);
-  const park=addNationalTerrain(south,roadsidePosts);
+  const {park,verges}=addNationalTerrain(south,roadsidePosts,parkDamage);
   const lakeBirds=addLakeBirds(park);
-  const updateGrass=createGrass({scene:i,map:nationalMap,courts:parkBosses,ground:Yr.heightAt,plots:scenery.state.grassPlots,
+  const updateGrass=createGrass({scene:i,map:nationalMap,verges,courts:parkBosses,ground:Yr.heightAt,plots:scenery.state.grassPlots,
     noise:streetNoise,wind:breeze,dog:o.position,compact,seededRandom});
-  roadsidePosts.push(...addNationalLandmarks(south));
-  addParkEntry(south,roadsidePosts);
-  parkSeats=addLakeSeats(park,roadsidePosts);
+  roadsidePosts.push(...addNationalLandmarks(south,parkDamage));
+  addParkEntry(south,roadsidePosts,parkDamage);
+  parkSeats=addLakeSeats(park,roadsidePosts,parkDamage);
   obstacleBuckets.delete(roadsidePosts);
   south.visible=false;
   i.add(world);
@@ -37124,14 +37843,15 @@ async function Hy() {
   o.position.set(portraitX, Xn(portraitX, Qd), Qd);
   o.rotation.y = 1.84;
   const sound = Jd(), traffic = createTraffic(world, sound);
-  const pedestrians = createPedestrians(world, shopfronts, footObstacles, traffic, sound);
+  const bystanders=[];
+  const pedestrians = createPedestrians(world, shopfronts, footObstacles, traffic, sound, bystanders);
   const pigeons = createPigeons(world, shopfronts, footObstacles, sound);
   const gardenMynas = createGardenMynas(world, footObstacles);
   const streetCats=createStreetCats(i,footObstacles);
   const streetBikes=createStreetBikes(i,footObstacles,traffic,pedestrians);
-  const shopkeepers = createShopkeepers(world, shopfronts, footObstacles, sound);
+  const shopkeepers = createShopkeepers(world, shopfronts, footObstacles, sound, bystanders);
   const exerciseDogs = parkDogs(world);
-  const animateNeighbours = seatedNeighbours(world);
+  const animateNeighbours = seatedNeighbours(world,bystanders);
   // Traffic and asphalt repairs clone materials. Refresh both probes on GPU recovery.
   const skyLit = new Set([asphalt]);
   world.traverse(mesh => {
@@ -37142,6 +37862,7 @@ async function Hy() {
   const culled = [];
   const photograph = streetCamera(e, i, t, compact);
   function renderStreet(playing,focus=0) {
+    verges.update(t.position);
     updateGrass(t.position);
     {
       const { x, z } = t.position;
@@ -37181,7 +37902,7 @@ async function Hy() {
     }
   }
   let c = hf(),
-    h = of(i, t, o, a, sound, c, traffic, pedestrians, pigeons, shopkeepers),
+    h = of(i, t, o, a, sound, c, traffic, pedestrians, pigeons, shopkeepers, [parkDamage,scenery.demolition,traffic,streetBikes]),
     d = df(n, h),
     u = document.getElementById("scene-loading"),
     f = document.getElementById("play"),
@@ -37298,7 +38019,7 @@ async function Hy() {
       h.streetMap.update(x,o);
       h.guide.update(x,o.position);
       const playing = h.state.phase === "playing", dashing = b.lunge > 0;
-      pedestrians.tick(_, o.position, playing, h.dropPedestrianItem, t);
+      pedestrians.tick(_, o.position, playing, h.dropPedestrianItem, t, h.reduced);
       traffic.tick(_, o.position, h.velocity.x, h.velocity.y, playing,
         h.activeRoadDebris, h.wave, dashing, h.reduced, h.dropTakeout);
       sound.road(traffic.vehicles, o.position, t, playing);
@@ -37370,7 +38091,7 @@ if (BAKE) globalThis.bakeStreet = shared => {
   const scene = new rr(), environment = scene.environment = new tn();
   asphalt.envMap = environment;
   asphalt.envMapIntensity = .22;
-  const { statics, street } = Zd(scene);
+  const { statics, targets, street } = Zd(scene);
   for (const prop of street.props) bakeProp(prop);
   measureCovers(street.world);
   const stage = new on(), sound = Jd(), obstacles = [...street.footObstacles];
@@ -37381,7 +38102,7 @@ if (BAKE) globalThis.bakeStreet = shared => {
   createStreetBikes(stage, obstacles, traffic, pedestrians);
   createShopkeepers(stage, street.shopfronts, obstacles, sound);
   seatedNeighbours(stage);
-  return recordStreet(statics, { start: { x: je(-1, Qd) - 3.81, z: Qd }, street, graph: { street, state: captureState() },
+  return recordStreet(statics, { targets, start: { x: je(-1, Qd) - 3.81, z: Qd }, street, graph: { street, state: captureState() },
     propObjects: new Set(street.props.map(prop => prop.object)), paletteMaterials, environment, groundField,
     // These change while the game runs, so they cannot join the palette.
     distinct: new Set([...glossyMaterials(), tailRunning, zd, ...junctionLights.flat(3)]) }, shared);

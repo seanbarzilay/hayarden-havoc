@@ -18,7 +18,7 @@ npx http-server .
 | F or left click | Attack with your weapon or bite a prop or vehicle |
 | X or right click | Dodge in Free roam. Move to pick a direction or stand still to hop back. |
 | H | Eat a healing biscuit |
-| B | Challenge the nearby park boss |
+| B | Challenge the nearby boss |
 | I | Open stats and weapons |
 | M or tap the minimap | Pause and open the street map |
 | J | Jump onto cars and street furniture |
@@ -32,11 +32,13 @@ npx http-server .
 
 Touch controls are available on mobile. Use Mute and Reduce motion to adjust the experience.
 
-**Bite** works at close range. Face a flower bucket outside #94 and press **F**. A bite breaks one prop, even a stand that usually takes two hits, and adds 40 points times the combo. Watch the gold strip on the Bite button for its 0.64-second cooldown. You can still bark and dash while it refills. People and animals are never bite targets.
+**Bite** works at close range. Face a flower bucket outside #94 and press **F**. A bite breaks one prop, even a stand that usually takes two hits, and adds 40 points times the combo. Watch the gold strip on the Bite button for its 0.64-second cooldown. You can still bark and dash while it refills. Nearby pedestrians recoil, shield their heads or run. A startled shopper can drop a bag or drink. Witnesses react after a short delay.
 
 **Jump** toward a car from about two metres away. Press **J** while moving forward, then release forward as you approach the landing. Walk along the hood and roof, jump again or walk off the edge. You can also land on empty benches, picnic tables, bins, crates, café chairs and tables. Break the prop underneath you and you’ll drop to the ground.
 
-**Car damage** works on parked cars and cars in traffic. Ram, bark, bite or land on a car three times. Watch for dented panels, cracked windows, a broken light and steam. Traffic slows with each hit and stops when totaled. A stopped car can back up its lane. Buses and scooters are outside this damage system. Starting a new game repairs the cars.
+**Car damage** works on parked cars and cars in traffic. Ram, bark, bite or land on a car three times. Watch for dented panels, cracked windows, a broken light and steam. Traffic slows with each hit and stops when totaled. A stopped car can back up its lane. Buses, scooters and bicycles can also break. Riders dismount and wrecks clear from the road. Starting a new game repairs the damage.
+
+**Scenery damage** lasts until you start a new game, even when you jump between neighborhoods. Bite a hedge to clear a gap, bark to knock down nearby signs or use a heavy weapon to bring down a building. Trees usually take two ordinary hits and buildings take five. Destroying a bench removes its landing surface. Roads, walkable decks, water, arena boundaries and mission markers remain in place.
 
 **Street displays** of parcels, drums and barriers break apart on a sprint, bite or bark wave. Each display counts once toward the combo and Street Rush timer. Try the parcel stacks near the shops at #94.
 
@@ -185,22 +187,24 @@ The dog carries 18 weapons in his mouth. His jaw adjusts to each handle and his 
 
 ## Boss hunts and wildlife contracts
 
-Choose **Boss hunts** from the title, Play menu or Objectives. Pick a portrait for a duel. To approach on foot, follow the banners in Ramat Gan National Park, then press **B** or tap the challenge button. Each arena is also a **Jump to…** destination.
+Choose **Boss hunts** from the title, Play menu or Objectives. Pick a portrait for a duel. To approach on foot, follow a gold crown on the map, then press **B** or tap the challenge button. Each arena is also a **Jump to…** destination.
 
-| Boss | Arena | What to watch for |
-| --- | --- | --- |
-| Mother Goose | North lawn | Dodge charges sideways. Jump the wing sweep and the slam. |
-| Glass Scorpion | East meadow | Move out of venom circles after a sting. |
-| Sunset Jackal | South lawn | Jump the expanding sun ring and watch for a second rush. |
-| Amber Queen | West grove | Avoid the amber traps and dodge both stings. |
+| Boss | Arena | Soundtrack | What to watch for |
+| --- | --- | --- | --- |
+| Mother Goose | National Park | Court of Thorns | Dodge charges sideways. Jump the wing sweep and the slam. |
+| Glass Scorpion | HaRoe quarry | Glass chimes and frame drums | Move out of venom circles after a sting. |
+| Sunset Jackal | Aluf David ruins | Galloping strings and oud | Jump the expanding sun ring and watch for a second rush. |
+| Amber Queen | Ben Zvi apiary | Organ waltz | Avoid the amber traps and dodge both stings. |
+
+The quarry, ruins and apiary are fictional arenas connected to the neighborhood streets.
 
 The camera locks onto the boss. Use **A/D** to circle and **W/S** to close the gap or back off. The stick does both on touchscreens. Watch the red ground markings before the attack lands.
 
 - The red bar shows life. Each standalone duel starts with full life and two biscuits. **H** restores up to 45 life per biscuit.
 - The green bar shows stamina. Dodging costs 28. A well-timed dodge refunds 18. Pause between attacks to recover.
 - **Space** sends a bark pulse without moving you. Fill the gold bar under the boss’s life bar to stagger it. Attack during openings for extra damage.
-- Each boss changes attacks at half life. The original orchestral score *Court of Thorns* switches to its second movement. **Boss music** on the hunt screen controls it separately from the main mute button.
-- **Retry** restarts the fight. **Menu → Leave arena** returns you to the park. Defeat Mother Goose to unlock the Lake Gold collar. Each boss has a separate badge for winning without using a biscuit.
+- Each boss changes attacks at half life. Each fight has its own original music. The score changes at half life, with a second movement for Mother Goose and a faster reprise for each of the other bosses. **Boss music** on the hunt screen controls it separately from the main mute button.
+- **Retry** restarts the fight. **Menu → Leave arena** returns you to the arena entrance. Defeat Mother Goose to unlock the Lake Gold collar. Each boss has a separate badge for winning without using a biscuit.
 
 **Four Crowns** challenges you to win all four fights in order. Carry over your life and biscuits, recovering up to 25 life and one biscuit after each victory. Your total fight time is recorded after the fourth win. Defeat restarts the rush from the first boss.
 
@@ -235,7 +239,7 @@ The reachable streets and parks span about 1,230 m north to south and 1,085 m we
 
 The game combines scanned street surfaces with a procedural sky, foliage and fur. The sky lights the street, while glass and car paint reflect a filtered capture of the block made once the street has loaded. This keeps the cost of rendering six reflection views out of the game loop. Moving traffic won't appear in these reflections.
 
-The lawns combine a scanned surface with clusters of tapered blades. The dog parts the blades as he runs. They spring back along his trail. The renderer reuses small patches around the camera and reduces the blade count in the distance. Paths, water and play surfaces stay clear, and the grass is cut short over boss markings. **Reduce motion** stops the wind in the grass and leaves.
+The hedges along the park approaches use rounded, irregular crowns with individual leaves at close range. Their bases cast a soft shadow on the verge. The lawns combine a scanned surface with clusters of tapered blades. The dog parts the blades as he runs. They spring back along his trail. The renderer reuses small patches around the camera and reduces the blade count in the distance. Paths, water and play surfaces stay clear, and the grass is cut short over boss markings. **Reduce motion** stops the wind in the grass and leaves.
 
 The approach draws on [an instanced Three.js grass demo](https://al-ro.github.io/projects/grass/), [Eric Wohllaib’s GDC talk on procedural grass](https://www.gdcvault.com/play/1027033/Advanced-Graphics-Summit-Procedural-Grass) and [GPU Gems on vegetation animation and shading](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis).
 

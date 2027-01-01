@@ -1,8 +1,13 @@
-// Court of Thorns is two 12-bar loops at 120 BPM. Keep combat independent of
-// the download, and keep the playhead still while the game is paused.
+// The lake has two separate loops. The other scores each have a through-composed
+// loop with a dramatic entry point for the boss's second phase.
+const themes = {
+  goose: { file: "court-of-thorns", split: 24 },
+  scorpion: { file: "scorpion", accent: 31.4 },
+  jackal: { file: "jackal", accent: 23.5 },
+  queen: { file: "queen", accent: 19.5 }
+};
 export function createBattleScore(context, output) {
-  const period = 24;
-  let clip, loading, voice, phase = 0, elapsed = 0, muted = false;
+  let theme = themes.goose, clip, loading, voice, phase = 0, elapsed = 0, muted = false;
   const key = "hayarden.score.enabled";
   const toggle = document.getElementById("score-toggle");
   let enabled = true;
@@ -13,7 +18,8 @@ export function createBattleScore(context, output) {
     const { source, gain, started } = voice;
     voice = null;
     const now = context().currentTime;
-    elapsed = (elapsed + now - started) % period;
+    const period = source.loopEnd - source.loopStart;
+    elapsed = (elapsed + (now - started) * source.playbackRate.value) % period;
     gain.cancelScheduledValues(now);
     gain.setTargetAtTime(0, now, fade / 5);
     source.stop(now + fade);
@@ -27,17 +33,19 @@ export function createBattleScore(context, output) {
     }
     if (voice || loading) return;
     if (!clip) {
-      loading = fetch("music/court-of-thorns.mp3")
+      const request = loading = new AbortController();
+      fetch("music/" + theme.file + ".mp3", { signal: request.signal })
         .then(response => {
           if (!response.ok) throw Error(response.status);
           return response.arrayBuffer();
         })
         .then(data => ctx.decodeAudioData(data))
         .then(buffer => {
-          // Taper only the last few milliseconds at each loop seam.
-          for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+          // A gauntlet transition can happen while the previous track decodes.
+          if (loading !== request) return;
+          if (theme.split) for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
             const samples = buffer.getChannelData(ch);
-            for (const end of [period * buffer.sampleRate, buffer.length]) {
+            for (const end of [theme.split * buffer.sampleRate, buffer.length]) {
               for (let j = 0; j < 256; j++) samples[end - j - 1] *= j / 256;
             }
           }
@@ -45,14 +53,15 @@ export function createBattleScore(context, output) {
           loading = null;
           sync();
         })
-        .catch(() => { loading = null; });
+        .catch(() => { if (loading === request) loading = null; });
       return;
     }
     const source = ctx.createBufferSource(), volume = ctx.createGain();
     source.buffer = clip;
     source.loop = true;
-    source.loopStart = (phase - 1) * period;
-    source.loopEnd = Math.min(phase * period, clip.duration);
+    source.loopStart = theme.split && phase === 2 ? theme.split : 0;
+    source.loopEnd = theme.split && phase === 1 ? theme.split : clip.duration;
+    if (phase === 2 && !theme.split) source.playbackRate.value = 1.05;
     const started = ctx.currentTime, gain = volume.gain;
     gain.value = 0;
     gain.linearRampToValueAtTime(phase === 2 ? .71 : .59, started + .08);
@@ -75,11 +84,17 @@ export function createBattleScore(context, output) {
   document.addEventListener("visibilitychange", sync);
   return {
     mute(value) { muted = value; sync(); },
-    set(value) {
-      if (value === phase) return;
+    set(value, boss) {
+      const next = themes[boss] || theme;
+      if (value === phase && next === theme) return;
       stop(value ? .29 : .68);
+      if (next !== theme) {
+        loading?.abort();
+        clip = loading = null;
+        theme = next;
+      }
       phase = value;
-      elapsed = 0;
+      elapsed = value === 2 ? theme.accent || 0 : 0;
       sync();
     }
   };

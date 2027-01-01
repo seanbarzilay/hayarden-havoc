@@ -65,7 +65,7 @@ const received = new Map();
 const root = `/${randomUUID()}/`;
 const server = http.createServer(async (request, response) => {
   if (!request.url.startsWith(root)) { response.writeHead(404); return response.end(); }
-  const path = request.url.slice(root.length);
+  const path = request.url.slice(root.length).split("?")[0];
   if (request.method === "POST") {
     const parts = [];
     for await (const part of request) parts.push(part);
