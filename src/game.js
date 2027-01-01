@@ -19221,6 +19221,7 @@ function createGuide(game,places,clearInput,view,startRoam) {
       label.textContent="Start →";
       info.append(course.name,details);b.append(info,label);list.append(b);
       b.onclick=()=>{
+        if(!game.settled){Te("race-tip").textContent="The street is still loading. Try again in a moment.";return;}
         if(!state.freeRoam)startRoam();
         if(!game.visit(course.start)){
           Te("race-tip").textContent="The start is busy. Resume for a moment and try again.";return;
@@ -26325,6 +26326,7 @@ function createObjectives(scene,dog,canWalk,state,sound,notice,fetchGame) {
   function launch(job,run=null){
     const start=places.find(place=>place[0]===job.place);
     if(!start){Te("mission-warning").textContent="Start unavailable. Choose another mission.";return;}
+    if(!game.settled){Te("mission-warning").textContent="The street is still loading. Try again in a moment.";return;}
     const origin=run?4:page===3||page===4?0:page;
     if(!state.freeRoam)startRoam();
     if(!game.visit(start)){
@@ -27387,10 +27389,10 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       get reduced() { return N; },
       observeStreet,
       reset: W,records,
+      // Activities place their props at once, so they wait for distant ground to load.
       settled: false,
       visit([,px,pz,heading]) {
-        // Activities place their props on arrival, so the ground there must have loaded.
-        if (!this.settled || !a.freeRoam || a.phase !== "playing") return;
+        if (!a.freeRoam || a.phase !== "playing") return;
         // A walker may be occupying the landing when the player arrives.
         for (let j=0;j<72;j++) {
           const radius=.31*Math.sqrt(j), angle=2.4*j;
