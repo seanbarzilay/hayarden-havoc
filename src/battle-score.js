@@ -7,7 +7,9 @@ const themes = {
   queen: { file: "queen", accent: 19.5 },
   ibex: { file: "ibex", accent: 17.1 },
   hoopoe: { file: "hoopoe", accent: 13.8 },
-  catfish: { file: "catfish", accent: 13.95 }
+  catfish: { file: "catfish", accent: 13.95 },
+  cobra: { file: "cobra", accent: 15.98 },
+  stag: { file: "stag", accent: 11.98 }
 };
 export function createBattleScore(context, output) {
   let theme = themes.goose, clip, loading, voice, phase = 0, elapsed = 0, muted = false;

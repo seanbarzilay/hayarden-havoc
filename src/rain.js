@@ -48,6 +48,7 @@ export function reflections(compact) {
       vec3 direction = reflect(eye, viewUp);
       direction.xy += vec2(.048,.13)*wave;
       vec3 sky = eveningGrade ? vec3(.54,.34,.25) : vec3(.37,.45,.54);
+      if(moonlit) sky=vec3(.021,.036,.071);
       if(lake)sky=mix(base,sky,raining?.2:.12);
       vec3 reflected = sky;
       float stride = lake ? .21 : .105;

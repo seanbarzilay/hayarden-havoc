@@ -135,5 +135,5 @@ export function createDemolition(rows,{street,state},buildings,refreshShade) {
     gone.clear();
     if (shade) refreshShade();
   }
-  return { attach, detach:index=>loaded.delete(index), hit, reset };
+  return { attach, detach:index=>loaded.delete(index), hit, reset, destroyed: id=>gone.has(id) };
 }

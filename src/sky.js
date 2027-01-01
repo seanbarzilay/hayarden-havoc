@@ -25,13 +25,12 @@ export function latticeNoise(x, y) {
 }
 
 // Equirectangular pixels of the sky, plus linear radiance for reflections by day.
-export function paintSky({ evening, overcast = false, direction, low, high, glow, limestone, sunTint, cloudBase, cloudLight }) {
-  const width = 1024,
-    height = 512;
+export function paintSky({ evening, night = false, overcast = false, direction, low, high, glow, limestone, sunTint, cloudBase, cloudLight }) {
+  const width = night ? 2048 : 1024, height = width / 2;
   const mist = evening ? [.56,.41,.44] : [.42,.53,.62];
   const ceiling = evening ? [.155,.15,.23] : [.17,.23,.31];
   const visible = new Uint8Array(width * height * 4);
-  const radiance = evening || overcast ? null : new Float32Array(width * height * 4);
+  const radiance = evening || overcast || night ? null : new Float32Array(width * height * 4);
   const encode = value => value <= .0031308 ? value * 12.92 : 1.055 * Math.min(value, 1) ** (1 / 2.4) - .055;
   for (let y = 0; y < height; y++) {
     const altitude = Math.PI * ((y + 0.5) / height - 0.5);
@@ -47,7 +46,8 @@ export function paintSky({ evening, overcast = false, direction, low, high, glow
       const sunDistance = Math.acos(mu);
       const forwardLobe = (0.5 + 0.5 * mu) ** 4;
       const aureole = Math.exp(-sunDistance * 13);
-      const disc = evening ? 1 - smoothstep(sunDistance, .012, .019)
+      const disc = night ? 1 - smoothstep(sunDistance,.017,.021)
+                         : evening ? 1 - smoothstep(sunDistance, .012, .019)
                            : 1 - smoothstep(sunDistance, 0.004, 0.012);
       const scatter = 0.12 * Math.exp(-sunDistance * sunDistance * 11) * (1 - groundWeight);
       let cloud = 0, cloudSun = 0;
@@ -73,7 +73,15 @@ export function paintSky({ evening, overcast = false, direction, low, high, glow
         cloud = smoothstep(up, .015, .24) * (.6 + .4*cloud);
         cloudSun = .12 + .32 * cloudSun;
       }
-      const terrain = up < 0 ? (latticeNoise(dx * 9 + 4, dz * 9 - 8) - 0.5) * 0.065 * groundWeight : 0;
+      const terrain = up < 0 && !night ? (latticeNoise(dx * 9 + 4, dz * 9 - 8) - 0.5) * 0.065 * groundWeight : 0;
+      let stars = 0, moon = 0;
+      if (night && !overcast && up > 0) {
+        // Sparse pinpoints fade into the city glow. Cloud cover attenuates
+        // the stars and lunar surface, but scatters light around the moon.
+        const seed = latticeNoise(x,y);
+        stars = smoothstep(seed,.99928,1)*smoothstep(up,.06,.36)*radius*(1-cloud)*.48;
+        if (disc) moon = disc*(.68+.24*latticeNoise(dx*164,up*164)+.08*latticeNoise(dx*412,up*412))*(1-cloud*.7);
+      }
       const index = (y * width + x) * 4;
       for (let channel = 0; channel < 3; channel++) {
         const horizon = lerp(low[channel], glow[channel], forwardLobe);
@@ -86,6 +94,13 @@ export function paintSky({ evening, overcast = false, direction, low, high, glow
         if (overcast) {
           const skylight = ceiling[channel] * (.58 + 1.6*cloudSun);
           color = lerp(mist[channel], skylight, cloud) + forwardLobe*(evening ? .23 : .09)*sunTint[channel];
+        }
+        if (night) {
+          const halo = (.047 * aureole + .136 * Math.exp(-sunDistance*50))*(overcast?.09:1);
+          const vapour = lerp(cloudBase[channel],cloudLight[channel],cloudSun);
+          color = lerp(lerp(horizon,high[channel],blueWeight),vapour,cloud);
+          color = lerp(color,limestone[channel],groundWeight);
+          color += stars + (halo+moon)*sunTint[channel];
         }
         visible[index + channel] = Math.round(255 * encode(color));
         if (radiance) radiance[index + channel] = color + (aureole * 0.48 + disc * 8) * sunTint[channel];

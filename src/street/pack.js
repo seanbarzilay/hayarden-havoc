@@ -5,7 +5,7 @@ export async function download(url) {
   for (let pause = 500; ; pause *= 2) {
     try {
       // The second pack format pairs merged geometry with damage spans.
-      const response = await fetch(url + "?v=3");
+      const response = await fetch(url + "?v=4");
       if (!response.ok) throw Error(`${url}: ${response.status}`);
       return response;
     } catch (error) {

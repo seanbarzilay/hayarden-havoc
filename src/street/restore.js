@@ -181,10 +181,17 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
         chunk.mesh.geometry.dispose();
         chunk.mesh = null;
         chunk.state = 0;
-      } else if (!chunk.state && (!chunk.limit || away < chunk.limit + 30)) jobs.push([away, () => addChunk(chunk, compile)]);
+      } else if (!chunk.state && (!chunk.limit || away < chunk.limit + 30)) {
+        // A large batch of trim can span several blocks. Its bounding sphere
+        // used to outrank even the building the player was standing beside.
+        // Load nearby masonry and paving first when jumping across the map.
+        const surface = decode(chunk.group.material).userData.weather;
+        const priority = Math.max(-24,away) - (surface && !chunk.limit ? 88 : 0);
+        jobs.push([priority, () => addChunk(chunk, compile)]);
+      }
     }
     jobs.sort((a, b) => a[0] - b[0]);
-    for (const [, job] of jobs.slice(0, 6 - active)) { active++; job().finally(() => active--); }
+    for (const [, job] of jobs.slice(0, 12 - active)) { active++; job().finally(() => active--); }
     return jobs.length > 0 || active > 0;
   }
   function cull(x, z) {
