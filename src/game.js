@@ -27389,10 +27389,10 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       get reduced() { return N; },
       observeStreet,
       reset: W,records,
-      // Activities place their props at once, so they wait for distant ground to load.
+      // Activities and wrecked props elsewhere need ground and contact points that load after play starts.
       settled: false,
       visit([,px,pz,heading]) {
-        if (!a.freeRoam || a.phase !== "playing") return;
+        if (!this.settled || !a.freeRoam || a.phase !== "playing") return;
         // A walker may be occupying the landing when the player arrives.
         for (let j=0;j<72;j++) {
           const radius=.31*Math.sqrt(j), angle=2.4*j;
@@ -27878,6 +27878,7 @@ function df(i, t) {
     const choice=places[destination.selectedIndex];
     destination.selectedIndex=0;
     d();
+    if(!t.settled)t.notice("The street is still loading. Try again in a moment.",2.4);
     t.visit(choice);
     i.focus({preventScroll:true});
   });
