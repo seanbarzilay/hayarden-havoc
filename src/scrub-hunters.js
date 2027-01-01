@@ -69,7 +69,7 @@ export function createScrubHunter(parts,spec){
     paint.emissive.setHex(hit?0xff5130:spec.color);
     paint.emissiveIntensity=.43*hit+.13*wind;
     body.rotation.set(-.27*hit*motion,0,.029*step);
-    animate(strike,brace,step,breath,state==="idle"?.32*motion*sin(1.63*time):0);
+    animate(strike,brace,step,breath,state==="idle"?.32*motion*sin(1.63*time):0,time,motion);
   }};
 }
 
