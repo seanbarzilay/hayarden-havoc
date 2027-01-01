@@ -1,6 +1,7 @@
 // Bakes the street in Chrome, then bundles the game without its generators.
 // CHROME=/path/to/chrome npm run build
 import fs from "node:fs";
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 import { gzipSync } from "node:zlib";
 import * as acorn from "acorn";
@@ -60,22 +61,26 @@ for (const file of fs.readdirSync("src/textures")) {
 
 await bundle(source + `\nglobalThis.scope = { ${release.names.map(name => `${name}: () => ${name}`).join(", ")} };`, "assets/bake.js", { BAKE: "true" }, false);
 const received = new Map();
+// Only the page opened below knows this path, so nothing else can read files or post packs.
+const root = `/${randomUUID()}/`;
 const server = http.createServer(async (request, response) => {
+  if (!request.url.startsWith(root)) { response.writeHead(404); return response.end(); }
+  const path = request.url.slice(root.length);
   if (request.method === "POST") {
     const parts = [];
     for await (const part of request) parts.push(part);
-    received.set(request.url.slice(1), Buffer.concat(parts));
+    received.set(path, Buffer.concat(parts));
     return response.end();
   }
-  const page = request.url === "/";
-  if (!page && !fs.existsSync("." + request.url)) { response.writeHead(404); return response.end(); }
-  response.setHeader("content-type", page ? "text/html" : request.url.endsWith(".js") ? "text/javascript" : "image/webp");
-  response.end(page ? fs.readFileSync("index.html", "utf8").replaceAll("assets/game.js", "assets/bake.js") : fs.readFileSync("." + request.url));
-}).listen(0);
+  const page = !path;
+  if (!page && !fs.existsSync(path)) { response.writeHead(404); return response.end(); }
+  response.setHeader("content-type", page ? "text/html" : path.endsWith(".js") ? "text/javascript" : "image/webp");
+  response.end(page ? fs.readFileSync("index.html", "utf8").replaceAll("assets/game.js", "assets/bake.js") : fs.readFileSync(path));
+}).listen(0, "127.0.0.1");
 const browser = await chromium.launch({ executablePath: process.env.CHROME, channel: process.env.CHROME ? undefined : "chrome" });
 const page = await browser.newPage();
 page.on("pageerror", error => { console.error(error); process.exit(1); });
-await page.goto(`http://localhost:${server.address().port}/`);
+await page.goto(`http://127.0.0.1:${server.address().port}${root}`);
 await page.waitForFunction(() => globalThis.bakeStreet);
 const { index, paths, images } = await page.evaluate(async () => {
   await dressed;
@@ -90,7 +95,7 @@ const { index, paths, images } = await page.evaluate(async () => {
   }
   for (const name in scope) visit(scope[name](), name, 0);
   const result = bakeStreet(shared), castImages = [];
-  const post = (name, body) => fetch("/" + name, { method: "POST", body });
+  const post = (name, body) => fetch(name, { method: "POST", body });
   // Painted canvases are the only data textures with mipmaps, apart from the noise the game still computes.
   const slots = new Map(result.images.map(({ source }, id) => [source, id])), sharedImages = [];
   for (const { value, path } of shared) {
