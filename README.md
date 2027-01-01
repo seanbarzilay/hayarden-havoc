@@ -2,7 +2,13 @@
 
 A 3D browser game set around the real storefronts at #94 HaYarden Street in Ramat Gan. Play as a tan dog with folded ears, white paws and a curled tail. Topple scooters, scatter produce and set off car alarms to start chain reactions.
 
-Open `index.html` in a browser with WebGL 2. The game runs offline and needs no installation or external assets.
+Play it at [seanbarzilay.github.io/hayarden-havoc](https://seanbarzilay.github.io/hayarden-havoc/) in a browser with WebGL 2. It is a static site with no third-party requests.
+
+To run it locally, serve this folder and open the address it prints. Opening `index.html` directly from disk no longer works, because browsers block workers and downloads on `file://` pages.
+
+```sh
+npx http-server .
+```
 
 | Key | Action |
 | --- | --- |
@@ -162,7 +168,7 @@ The reachable streets and parks span about 1,230 m north to south and 1,085 m we
 
 ## Rendering
 
-The game combines scanned street surfaces with a procedural sky, foliage and fur. The sky lights the street, while glass and car paint reflect a filtered capture of the block made at startup. This keeps the cost of rendering six reflection views out of the game loop. Moving traffic won't appear in these reflections.
+The game combines scanned street surfaces with a procedural sky, foliage and fur. The sky lights the street, while glass and car paint reflect a filtered capture of the block made once the street has loaded. This keeps the cost of rendering six reflection views out of the game loop. Moving traffic won't appear in these reflections.
 
 The player dog uses a sculpted head with a separate animated jaw, folded ears and a curled tail. A small grid of coat colors sampled from a reference photo follows the contours of the face. The original photos are not bundled with the game. The body, ruff and tail each have a different fur length and direction. The legs use the same strand positions on each animation frame so the fur moves with the skin.
 
@@ -177,9 +183,24 @@ Golden hour lowers the sun and warms the sky, fog and direct light. The street r
 * Vehicle paint uses [a clear coat](https://threejs.org/docs/pages/MeshPhysicalMaterial.html) over the base color. The glass reflects more light at grazing angles, following the [Fresnel model in Filament](https://google.github.io/filament/main/filament.html). Shop displays, blinds, balcony laundry and recessed apartment entrances add depth behind the glazing.
 * Sunlight shines through leaf clusters, with shading based on [SpeedTree’s card normals](https://docs.unity.com/en-us/speedtree-modeler/10/card-generator-properties) and [GPU Gems 3 on vegetation](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis). Distant blocks fade into haze that varies with viewing direction and distance. The approximation draws on [Hillaire’s atmospheric rendering work](https://sebh.github.io/publications/egsr2020.pdf) and [PBRT on transmittance](https://pbr-book.org/4ed/Volume_Scattering/Transmittance).
 * The sun’s shadow projection moves in [whole shadow texels](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps) to reduce shimmer. The contact filter limits dark halos around thin objects and across depth changes using ideas from [Intel XeGTAO](https://github.com/GameTechDev/XeGTAO#thickness-heuristic) and [AMD CACAO](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/combined-adaptive-compute-ambient-occlusion/#edge-aware-blur).
-* The ground shader places dust near curbs and polished tire tracks along traffic routes. Static geometry is grouped into 96 m districts so [Three.js can skip groups outside the camera view](https://threejs.org/docs/pages/Frustum.html).
+* The ground shader places dust near curbs and polished tire tracks along traffic routes. Static geometry is grouped by material and area so [Three.js can skip groups outside the camera view](https://threejs.org/docs/pages/Frustum.html).
 * Beyond the nearby shadow map, a second channel in the road texture stores projected building and tree shade. The shader blends between both sources using the [sunlight direction](https://threejs.org/docs/pages/DirectionalLight.html) and distance from the shadow map border.
 * Apartment walls use the horizontal direction of each facade for plaster grain. Rain streaks and darker bases draw on [Dorsey, Pedersen and Hanrahan’s work on runoff](https://www.cs.jhu.edu/~misha/ReadingSeminar/Papers/Dorsey96b.pdf). The renderer skips distant batches of small details while retaining building silhouettes and road surfaces.
+
+### Loading and the build
+
+`index.html` loads `assets/game.js`. The street generator does not ship with it. `npm run build` runs the generator once in Chrome and stores the result in `assets`, which is committed so GitHub Pages can serve it as is. Run the build after changing anything in `src`:
+
+```sh
+npm ci
+CHROME=/path/to/chrome npm run build
+```
+
+* `src/game.js` holds the game and the generator, and `src/three.js` the parts of Three.js it uses. `build.mjs` drops code that only the generator reaches.
+* `src/street/record.js` writes the generated street into gzipped packs. Each pack stores a shape once, followed by its placements.
+* `src/street/worker.js` downloads packs and merges placements into vertex buffers away from the main thread. `src/street/restore.js` adds the nearest pieces first and releases small details once they are far behind.
+* Play unlocks when the area around the title view is ready. Distant buildings, full-size textures, baked ground shade and reflections follow in the background.
+* Opaque surfaces without textures share one material. Each vertex points to its color, finish and glow in a small palette texture.
 
 ## Street details and sources
 
