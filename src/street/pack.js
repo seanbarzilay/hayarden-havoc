@@ -10,3 +10,6 @@ export async function openPack(url) {
   const start = 8 + length + (-length & 7);
   return { head, view: ([type, at, count]) => new arrays[type](buffer, start + at, count) };
 }
+
+// Components per vertex in each geometry stream.
+export const strides = { wide: 3, position: 3, normal: 3, uv: 2, color: 3, palette: 1, joint: 4, weight: 4, index: 1, index32: 1 };

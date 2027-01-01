@@ -1,34 +1,44 @@
-import { P, Zt, on, de, or, tn, Le, Qe, Ar, On, _s, dt } from "../three.js";
+import { P, ui, Zt, on, de, or, tn, Le, Qe, Ar, On, _s, dt } from "../three.js";
 import { openPack } from "./pack.js";
 
 const textureFields = ["wrapS", "wrapT", "magFilter", "minFilter", "anisotropy", "colorSpace", "generateMipmaps", "mapping"];
 const materialClasses = { MeshStandardMaterial: Ar, MeshBasicMaterial: On, SpriteMaterial: _s };
-const empty = new Le();
-empty.setAttribute("position", new Qe(new Float32Array(0), 3));
 
-function build({ position, normal, uv, color, palette, index }) {
-  const geometry = new Le();
+function fill(geometry, { position, normal, uv, color, palette, joint, weight, sphere, index }) {
   geometry.setAttribute("position", new Qe(position, 3));
   geometry.setAttribute("normal", new Qe(normal, 4, true));
   if (uv) geometry.setAttribute("uv", new Qe(uv, 2));
   if (color) geometry.setAttribute("color", new Qe(color, 3));
   if (palette) geometry.setAttribute("palette", new Qe(palette, 1));
+  if (joint) {
+    geometry.setAttribute("skinIndex", new Qe(joint, 4));
+    geometry.setAttribute("skinWeight", new Qe(weight, 4, true));
+  }
   geometry.setIndex(new Qe(index, 1));
+  geometry.boundingSphere = sphere ? new ui(new P(...sphere), sphere[3]) : null;
   return geometry;
 }
 
 // Rebuilds the recorded street and streams its geometry and textures around the camera.
-export async function restoreStreet({ base, shared, materials: { weatherStreet, setPalette, environment }, onProgress }) {
-  const ground = openPack(base + "ground.bin.gz").then(({ head, view }) => view(head.field));
+export async function restoreStreet({ base, shared, scene, weatherStreet, setPalette, setGround, onProgress }) {
   const { head, view } = await openPack(base + "street.bin.gz");
-  const { nodes } = head, built = new Array(nodes.length), images = [], waiting = new Map();
+  const { nodes } = head, built = new Array(nodes.length), images = [];
   const worker = new Worker(base + "worker.js");
   const replies = new Map();
   let serial = 0;
   worker.onmessage = ({ data: { id, result } }) => { replies.get(id)(result); replies.delete(id); };
-  const ask = request => new Promise(resolve => { replies.set(++serial, resolve); worker.postMessage({ id: serial, ...request }); });
 
   setPalette(view(head.palette));
+  // Models exist at once, so clones share them. Their vertices follow with the pack.
+  const packs = head.packs.map(name => ({ name, models: [], loading: null }));
+  const cells = head.props.map(name => {
+    const [x, z] = name.split("_").map(part => part * 96);
+    return { name, x, z, packs: new Set(), materials: new Set(), state: 0 };
+  });
+  function model([cell, pack, shape]) {
+    cells[cell].packs.add(packs[pack]);
+    return packs[pack].models[shape] ??= new Le();
+  }
   function decode(value) {
     if (!Array.isArray(value)) return value;
     const id = value[0];
@@ -37,6 +47,10 @@ export async function restoreStreet({ base, shared, materials: { weatherStreet, 
   function make(node, id) {
     if (node.s !== undefined) return shared[node.s];
     if (node.b) return view(node.b);
+    if (node.mm) {
+      const columns = view(node.mm), n = columns.length / 3;
+      return Float32Array.from(columns, (_, j) => columns[j % 3 * n + Math.floor(j / 3)] / 1e3);
+    }
     if (node.a) return node.a.map(decode);
     if (node.rows) {
       const data = view(node.rows), width = node.keys.length, rows = [];
@@ -59,13 +73,16 @@ export async function restoreStreet({ base, shared, materials: { weatherStreet, 
         const value = node.p[key]?.xy ? new dt(...node.p[key].xy) : decode(node.p[key]);
         if (material[key]?.copy) material[key].copy(value); else material[key] = value;
       }
-      if (node.sky) material.envMap = environment;
+      if (node.sky) material.envMap = scene.environment;
       const { weather } = material.userData;
       if (weather) weatherStreet(material, weather.wall, weather.wearScale);
       return material;
     }
+    if (node.g && node.o === undefined) return model(node.g);
     if (node.o !== undefined) {
-      const object = node.o === 2 ? new or(decode(node.mat)) : node.o ? new de(empty, decode(node.mat)) : new on();
+      const material = node.o && decode(node.mat);
+      const object = node.o === 2 ? new or(material) : node.o ? new de(model(node.g), material) : new on();
+      if (node.g) cells[node.g[0]].materials.add(material);
       built[id] = object;
       if (node.p) object.position.fromArray(node.p);
       if (node.q) object.rotation.set(...node.q);
@@ -75,11 +92,6 @@ export async function restoreStreet({ base, shared, materials: { weatherStreet, 
       object.receiveShadow = !!node.rs;
       if (node.ro) object.renderOrder = node.ro;
       if (node.u) object.userData = decode(node.u);
-      if (node.g) {
-        const [cell, pack, shape] = node.g;
-        if (!waiting.has(cell)) waiting.set(cell, []);
-        waiting.get(cell).push({ object, pack, shape });
-      }
       if (node.ch) object.add(...node.ch.map(decode));
       return object;
     }
@@ -116,38 +128,38 @@ export async function restoreStreet({ base, shared, materials: { weatherStreet, 
 
   const { world } = graph.street;
   const chunks = head.chunks.map(([pack, run, group, x, y, z, radius, limit]) => ({ pack, run, group: head.groups[group], x, z, radius, limit, mesh: null, state: 0 }));
-  async function addChunk(chunk) {
+  const ask = (pack, request) => new Promise(resolve => {
+    replies.set(++serial, resolve);
+    worker.postMessage({ id: serial, pack: new URL(base + pack, document.baseURI).href, ...request });
+  });
+  async function addChunk(chunk, compile) {
     chunk.state = 1;
-    const material = decode(chunk.group.material);
-    const [[buffers]] = await Promise.all([
-      ask({ pack: new URL(base + chunk.pack, document.baseURI).href, run: chunk.run, group: { uv: chunk.group.uv, blended: chunk.group.blended } }), dress(material)]);
-    const mesh = chunk.mesh = new de(build(buffers), material);
-    mesh.castShadow = !!chunk.group.cast;
-    mesh.receiveShadow = !!chunk.group.receive;
+    const { group } = chunk, material = decode(group.material);
+    const [[buffers]] = await Promise.all([ask(chunk.pack, { run: chunk.run, group: { uv: group.uv, blended: group.blended } }), dress(material)]);
+    const mesh = chunk.mesh = new de(fill(new Le(), buffers), material);
+    mesh.castShadow = !!group.cast;
+    mesh.receiveShadow = !!group.receive;
     mesh.matrixAutoUpdate = false;
+    await compile?.([mesh]);
     world.add(mesh);
     chunk.state = 2;
   }
-  const models = [];
-  const loadModels = pack => models[pack] ??=
-    ask({ pack: new URL(base + head.packs[pack], document.baseURI).href }).then(shapes => shapes.map(build));
-  const cells = head.props.map((name, id) => {
-    const [i, j] = name.split("_").map(Number);
-    return { id, x: i * 96, z: j * 96, always: name === "always", state: 0 };
-  });
-  async function addProps(cell) {
+  async function loadPack({ name, models }) {
+    const shapes = await ask(name);
+    models.forEach((geometry, j) => fill(geometry, shapes[j]));
+  }
+  function addProps(cell) {
     cell.state = 1;
-    const list = waiting.get(cell.id);
-    await Promise.all([...list.map(async ({ object, pack, shape }) => { object.geometry = (await loadModels(pack))[shape]; }),
-      ...[...new Set(list.map(({ object }) => object.material))].map(dress)]);
+    return Promise.all([...[...cell.packs].map(pack => pack.loading ??= loadPack(pack)), ...[...cell.materials].map(dress)]);
   }
 
   let active = 0;
-  const gap = (item, x, z) => Math.hypot(item.x - x, item.z - z) - (item.radius ?? 68);
-  // Keep detail a little past its draw range. Release it once it is well behind the camera.
-  function stream(x, z, room = 6) {
+  // Cells without a place, such as the cast, are always wanted.
+  const gap = (item, x, z) => Number.isNaN(item.x) ? -Infinity : Math.hypot(item.x - x, item.z - z) - (item.radius ?? 68);
+  // Starts the nearest missing pieces. Detail is released once it is well behind the camera.
+  function stream(x, z, compile) {
     const jobs = [];
-    for (const cell of cells) if (!cell.state && (cell.always || gap(cell, x, z) < 120)) jobs.push([cell.always ? -1e3 : gap(cell, x, z), () => addProps(cell)]);
+    for (const cell of cells) if (!cell.state && gap(cell, x, z) < 120) jobs.push([gap(cell, x, z), () => addProps(cell)]);
     for (const chunk of chunks) {
       const away = gap(chunk, x, z);
       if (chunk.state === 2 && chunk.limit && away > chunk.limit + 90) {
@@ -155,10 +167,11 @@ export async function restoreStreet({ base, shared, materials: { weatherStreet, 
         chunk.mesh.geometry.dispose();
         chunk.mesh = null;
         chunk.state = 0;
-      } else if (!chunk.state && (!chunk.limit || away < chunk.limit + 30)) jobs.push([away, () => addChunk(chunk)]);
+      } else if (!chunk.state && (!chunk.limit || away < chunk.limit + 30)) jobs.push([away, () => addChunk(chunk, compile)]);
     }
     jobs.sort((a, b) => a[0] - b[0]);
-    return jobs.slice(0, Math.max(0, room - active)).map(([, job]) => { active++; return job().finally(() => active--); });
+    for (const [, job] of jobs.slice(0, 6 - active)) { active++; job().finally(() => active--); }
+    return jobs.length > 0 || active > 0;
   }
   function cull(x, z) {
     for (const { mesh, limit, x: cx, z: cz, radius } of chunks)
@@ -166,14 +179,19 @@ export async function restoreStreet({ base, shared, materials: { weatherStreet, 
   }
   // Everything close enough to read on the title screen arrives before play.
   async function surround(x, z, reach) {
-    const first = [...cells.filter(cell => cell.always || gap(cell, x, z) < reach).map(cell => () => addProps(cell)),
+    const first = [...cells.filter(cell => cell.name !== "cast" && gap(cell, x, z) < reach).map(cell => () => addProps(cell)),
       ...chunks.filter(chunk => gap(chunk, x, z) < reach).map(chunk => () => addChunk(chunk))];
     // The dog and other moving characters use these, so no street cell asks for them.
     for (const id of head.castImages) first.push(() => loadImage(id));
     let done = 0;
     await Promise.all(first.map(job => job().then(() => onProgress(++done / first.length))));
-    for (const [, id] of head.sharedImages) loadImage(id);
+  }
+  // Baked ground shade, and textures no nearby street piece asked for.
+  async function finish() {
+    const ground = await openPack(base + "ground.bin.gz");
+    setGround(ground.view(ground.head.field));
+    await Promise.all(head.sharedImages.map(([, id]) => loadImage(id)));
   }
   const materials = head.groups.map(group => decode(group.material));
-  return { ...graph, materials, ground, dress, surround, stream, cull };
+  return { ...graph, materials, surround, finish, stream, cull };
 }

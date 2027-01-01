@@ -1,17 +1,22 @@
 // Downloads street packs and expands placements into merged vertex buffers.
-import { openPack } from "./pack.js";
+import { openPack, strides } from "./pack.js";
 
 const packs = new Map();
 function load(name) {
   if (!packs.has(name)) packs.set(name, openPack(name + ".bin.gz").then(pack => {
     const { library } = pack.head, streams = {};
     for (const key in library) if (key !== "shapes") streams[key] = pack.view(library[key]);
-    const cursor = { wide: 0, position: 0, normal: 0, uv: 0, color: 0, palette: 0, index: 0, index32: 0 };
-    const take = (key, count) => streams[key].subarray(cursor[key], cursor[key] += count);
-    const shapes = library.shapes.map(({ n, i, wide, p, uv, c, palette, long }) => ({
-      n, p, uvRange: uv,
+    const cursor = Object.fromEntries(Object.keys(strides).map(key => [key, 0]));
+    const take = (key, count) => {
+      const array = streams[key].subarray(cursor[key], cursor[key] += count), stride = strides[key];
+      if (key !== "wide") for (let j = stride; j < count; j++) array[j] += array[j - stride];
+      return array;
+    };
+    const shapes = library.shapes.map(({ n, i, wide, p, uv, c, palette, sphere, long }) => ({
+      n, p, sphere, uvRange: uv,
       position: take(wide ? "wide" : "position", n * 3), normal: take("normal", n * 3),
       uv: uv && take("uv", n * 2), color: c && take("color", n * 3), palette: palette && take("palette", n),
+      joint: sphere && take("joint", n * 4), weight: sphere && take("weight", n * 4),
       index: take(long ? "index32" : "index", i)
     }));
     return { ...pack, shapes };
@@ -32,7 +37,7 @@ function single(shape) {
   }
   if (shape.uv) out.uv = Float32Array.from(shape.uv, (value, j) => shape.uvRange[j & 1] + value * shape.uvRange[2]);
   if (shape.color) out.color = Float32Array.from(shape.color, value => value / 32768);
-  if (shape.palette) out.palette = shape.palette.slice();
+  for (const key of ["palette", "joint", "weight"]) if (shape[key]) out[key] = shape[key].slice();
   return out;
 }
 
@@ -92,5 +97,7 @@ onmessage = async ({ data: { id, pack, run, group } }) => {
   const loaded = await load(pack);
   const result = group ? [merge(loaded, run, group)] : loaded.shapes.map(single);
   if (!group) packs.delete(pack);
-  postMessage({ id, result }, result.flatMap(shape => Object.values(shape).map(array => array.buffer)));
+  const buffers = result.flatMap(shape => Object.values(shape).map(array => array.buffer));
+  if (!group) loaded.shapes.forEach(({ sphere }, j) => { result[j].sphere = sphere; });
+  postMessage({ id, result }, buffers);
 };

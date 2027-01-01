@@ -1,6 +1,8 @@
 // Build-time half of restore.js: turns the generated street into binary packs.
 import { P, Zt, ne, on, de, or, tn, Le, Qe, Ar, On, _s, dt } from "../three.js";
 
+import { strides } from "./pack.js";
+
 const cellSize = 96;
 const classes = [[.2, 92], [.65, 160], [2.25, 260], [4.5, 400], [Infinity, Infinity]];
 const textureFields = ["wrapS", "wrapT", "magFilter", "minFilter", "anisotropy", "colorSpace", "generateMipmaps", "mapping"];
@@ -40,15 +42,19 @@ class GeometryLibrary {
     return id;
   }
   pack(packer) {
-    const streams = { wide: [], position: [], normal: [], uv: [], color: [], palette: [], index: [], index32: [] };
+    const streams = { wide: [], position: [], normal: [], uv: [], color: [], palette: [], joint: [], weight: [], index: [], index32: [] };
     const shapes = this.list.map(({ meta, data }) => {
-      for (const name in data) streams[name].push(data[name]);
+      for (const name in data) streams[name].push(name === "wide" ? data[name] : differences(data[name], strides[name] ?? 1));
       return meta;
     });
     const out = { shapes };
     for (const name in streams) if (streams[name].length) out[name] = packer.add(concat(streams[name]));
     return out;
   }
+}
+// Neighbouring values are close, so their differences compress far better.
+function differences(array, stride) {
+  return array.map((value, j) => j < stride ? value : value - array[j - stride]);
 }
 function concat(arrays) {
   const out = new arrays[0].constructor(arrays.reduce((sum, a) => sum + a.length, 0));
@@ -63,10 +69,9 @@ function hash(bytes, seed) {
 }
 const fixed = v => +v.toPrecision(7);
 function quantize(geometry) {
-  const { position, normal, uv, color, palette } = geometry.attributes, n = position.count;
+  const { position, normal, uv, color, palette, skinIndex, skinWeight } = geometry.attributes, n = position.count;
   const meta = { n, i: geometry.index?.count ?? n }, data = {};
   geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
   const { min, max } = geometry.boundingBox;
   const span = Math.max(max.x - min.x, max.y - min.y, max.z - min.z) || 1;
   const points = new Float32Array(n * 3);
@@ -91,6 +96,12 @@ function quantize(geometry) {
     for (let j = 0; j < n; j++) data.color.set([color.getX(j), color.getY(j), color.getZ(j)].map(v => Math.round(v * 32768)), j * 3);
   }
   if (palette) { meta.palette = 1; data.palette = palette.array; }
+  if (skinIndex) {
+    // Poses reach past the rest shape, so keep the sphere the generator chose.
+    meta.sphere = [...geometry.boundingSphere.center.toArray(), geometry.boundingSphere.radius].map(fixed);
+    data.joint = Uint8Array.from(skinIndex.array);
+    data.weight = Uint8Array.from(skinWeight.array, v => Math.round(v * 255));
+  }
   const index = geometry.index ? geometry.index.array : Uint32Array.from({ length: n }, (_, j) => j);
   if (n > 65535) { meta.long = 1; data.index32 = Uint32Array.from(index); } else data.index = Uint16Array.from(index);
   let h = 2166136261, g = 5381;
@@ -180,10 +191,24 @@ export function recordStreet(statics, root, shared) {
       object.add(mesh);
     }
   }
-  for (const { object } of root.street.props) blend(object);
+  for (const { object } of [...root.street.props, ...Object.values(root.graph.state.carTemplates)]) blend(object);
 
   let owner = null, ownerId = null;
+  function place(node, geometry, cell) {
+    const model = models.add(geometry);
+    modelUse[model] ??= { cells: new Set(), owner: ownerId };
+    modelUse[model].cells.add(cell);
+    placed.push({ node, cell, model });
+  }
   const numbers = a => a.map(v => +v.toFixed(6));
+  // Contact clouds repeat between props. The generator already rounds them to a millimetre.
+  const clouds = new Map();
+  function contacts(value) {
+    const n = value.length / 3, columns = Int16Array.from(value, (_, j) => Math.round(value[j % n * 3 + Math.floor(j / n)] * 1e3));
+    const key = hash(new Uint8Array(columns.buffer), 2166136261) + ":" + n;
+    if (!clouds.has(key)) { clouds.set(key, nodes.length); nodes.push({ mm: main.add(columns) }); }
+    return [clouds.get(key)];
+  }
   function encode(value) {
     if (value === undefined) return null;
     if (value === null || typeof value !== "object" && typeof value !== "function") return value;
@@ -204,7 +229,8 @@ export function recordStreet(statics, root, shared) {
         node.keys = keys;
         node.rows = main.add(Float64Array.from(value.flatMap(row => keys.map(k => row[k]))));
       } else node.a = value.map(encode);
-    } else if (value instanceof Map) node.m = [...value].map(([k, v]) => [encode(k), encode(v)]);
+    } else if (value.isBufferGeometry) place(node, value, "cast");
+    else if (value instanceof Map) node.m = [...value].map(([k, v]) => [encode(k), encode(v)]);
     else if (value instanceof P) node.v = value.toArray();
     else if (value instanceof Zt) node.c = value.toArray();
     else if (value.isTexture) {
@@ -254,16 +280,14 @@ export function recordStreet(statics, root, shared) {
       }
       if (value.isMesh) {
         const at = owner ?? world, cell = owner ? cellOf(at.x, at.z) : "always";
-        const model = models.add(value.geometry);
-        modelUse[model] ??= { cells: new Set(), owner: ownerId };
-        modelUse[model].cells.add(cell);
-        placed.push({ node, cell, model });
+        place(node, value.geometry, cell);
       }
       if (value.children.length) node.ch = value.children.map(encode);
       if (root.propObjects.has(value)) owner = null;
     } else if (Object.getPrototypeOf(value) === Object.prototype) {
       node.d = {};
-      for (const key in value) if (value[key] !== undefined) node.d[key] = encode(value[key]);
+      for (const key in value) if (value[key] !== undefined)
+        node.d[key] = key === "contacts" || key === "contactPoints" ? contacts(value[key]) : encode(value[key]);
     } else throw Error("cannot record " + (value.constructor?.name ?? value) + " " + String(value).slice(0, 80));
     return [id];
   }

@@ -3723,7 +3723,11 @@ function Pd(i) {
     }
     return c;
   }
-  const record = () => Float32Array.from([...new Set([...t.values()].flat())].flatMap(({ vertices, y }) => [...vertices.flat(), y]));
+  // Columns of tenths of a millimetre compress better than rows of floats.
+  function record() {
+    const rows = [...new Set([...t.values()].flat())].map(({ vertices, y }) => [...vertices.flat(), y]);
+    return Int32Array.from({ length: rows.length * 9 }, (_, j) => Math.round(rows[j % rows.length][Math.floor(j / rows.length)] * 1e4));
+  }
   return { quad: s, rectangle: r, heightAt: a, clear: () => t.clear(), record };
 }
 var qe = new P(),
@@ -5014,33 +5018,32 @@ function addLeafLitter(world) {
 // play offline. Only base color is sRGB. Normal and packed AO/roughness
 // channels stay linear, including during mip generation.
 const masonry = new tn();
-async function prepareStreetMaterials() {
-  async function load(key, color = false) {
-    const image = new Image();
-    image.src = `assets/${key}.webp`;
-    await image.decode();
-    const map = new tn(image);
+// The textures exist at once so the street can refer to them. Their pixels follow.
+function prepareStreetMaterials() {
+  const jobs = [];
+  function load(key, color = false, map = new tn()) {
     if (color) map.colorSpace = Je;
     map.wrapS = map.wrapT = os;
     map.anisotropy = 8;
-    map.needsUpdate = true;
+    jobs.push((async () => {
+      const image = new Image();
+      image.src = `assets/${key}.webp`;
+      await image.decode();
+      map.image = image;
+      map.needsUpdate = true;
+    })());
     return map;
   }
-  async function surface(material, name, repeat, strength) {
-    const [map, normalMap, arm] = await Promise.all([
-      load(name + "Color", true), load(name + "Normal"), load(name + "ARM")
-    ]);
+  function surface(material, name, repeat, strength) {
+    const map = load(name + "Color", true), normalMap = load(name + "Normal"), arm = load(name + "ARM");
     for (const texture of [map, normalMap, arm]) texture.repeat.setScalar(repeat);
     Object.assign(material, { map, normalMap, roughnessMap: arm, aoMap: arm });
     material.normalScale.setScalar(strength);
   }
-  await Promise.all([
-    surface(asphalt, "road", 7.3 / 4.4, .67),
-    surface(pavers, "brick", 1.56 / 2.12, .77),
-    load("plaster", true).then(map => masonry.copy(map))
-  ]);
-  Gx.map = masonry;
-  masonry.needsUpdate = true;
+  surface(asphalt, "road", 7.3 / 4.4, .67);
+  surface(pavers, "brick", 1.56 / 2.12, .77);
+  Gx.map = load("plaster", true, masonry);
+  return Promise.all(jobs);
 }
 
 // Linear RG8, neutral at 128. R holds contact (+) and polish (-), G distant shade (+).
@@ -10592,9 +10595,10 @@ function movingCityBus(world) {
   return {object,suspension:body,wheels,brakeLights,lights,wheelRadius:.435,halfWidth:1.22,halfLength:4.69};
 }
 
-function movingCar(world, templates, index) {
+let carTemplates = {};
+function movingCar(world, index) {
   const [family, color, taxi] = fleet[index];
-  const source = templates[family] ??= hy(new on(), 0, 0, 0, family);
+  const source = carTemplates[family] ??= hy(new on(), 0, 0, 0, family);
   const object = source.object.clone();
   world.add(object);
   const suspension = object.children[0], wheels = [], brakeLights = [], lights = [];
@@ -13468,16 +13472,17 @@ function seatedNeighbours(world) {
 // Exercise runs follow the long axis of the fenced turf. The two dogs
 // keep separate lines through the clear strip between the equipment.
 function parkDogs(world) {
-  const runners = [0,1].map(index=>{
+  const runners = [];
+  function add(index) {
     const {dog,animate}=Ad(world);
     dog.scale.setScalar(index ? .55 : .72);
     const color=coat.clone();
     color.color.setHex(index ? 0x494446 : 0xffd88e);
     dog.traverse(mesh=>{ if(mesh.material===coat) mesh.material=color; });
     dog.visible=false;
-    return {dog,animate,index,phase:index*2.71};
-  });
-  return (dt,player,wave,reduced)=>{
+    runners.push({dog,animate,index,phase:index*2.71});
+  }
+  function tick(dt,player,wave,reduced) {
     const near=(player.x+153)**2+(player.z+62)**2<55**2;
     for(const runner of runners) {
       const {dog,animate,index}=runner;
@@ -13494,7 +13499,8 @@ function parkDogs(world) {
       dog.rotation.y+=pn.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-dt*5.4,dt*5.4);
       animate(dt,{turn:0,speed:pace*10.4*Math.abs(Math.cos(a)),lunge:0,pet:0,reduced});
     }
-  };
+  }
+  return { add, tick };
 }
 
 // The two short residential streets leading south from Pinhas Rotenberg.
@@ -15606,7 +15612,7 @@ function createTraffic(world, sound) {
   local("z",[236,496],alufDavid,[[269,1],[358,0],[434,11]],[[315,4],[397,8],[478,2]],-1.51);
   local("z",[284,476],dakar,[[312,2],[394,8]],[[357,4],[440,0]],-1.32);
 
-  const templates = [], vehicles = [], materials = Array.from({length:routes.length/2},()=>new Map());
+  const vehicles = [], materials = Array.from({length:routes.length/2},()=>new Map());
   const candidate = { x: 0, z: 0, dx: 0, dz: 0 };
   const crossings = [...mainCrossings, ...sideCrossings];
   const occupied = new Set();
@@ -15619,7 +15625,7 @@ function createTraffic(world, sound) {
       const cache = bus ? new Map() : materials[i >> 1];
       // Fade the entire long body before the center wraps at the route boundary.
       const fadeRoute = bus ? {axis:route.axis,bounds:[route.bounds[0]+5,route.bounds[1]-5]} : route;
-      const model = bus ? movingCityBus(world) : scooter ? movingScooter(world, Number(style[1])) : movingCar(world, templates, style);
+      const model = bus ? movingCityBus(world) : scooter ? movingScooter(world, Number(style[1])) : movingCar(world, style);
       model.object.traverse(mesh => {
         if (mesh.isMesh) mesh.material = trafficMaterial(mesh.material, fadeRoute, cache);
       });
@@ -16236,7 +16242,14 @@ const dressPanel = clothingProfile([
   [-.302,.216,.156],[-.116,.187,.128],[.018,.175,.116],[.077,.165,.11]
 ],24);
 
-function pedestrianBlueprint(profile, apron) {
+// Results of slow deterministic setup for the opening cast. Missions build theirs on demand.
+let castings = new Map();
+function baked(key, build) {
+  if (BAKE) castings.set(key, build());
+  return castings.has(key) ? castings.get(key) : build();
+}
+const pedestrianBlueprint = (profile, apron) => baked("person " + JSON.stringify([profile, apron]), () => tailorPedestrian(profile, apron));
+function tailorPedestrian(profile, apron) {
   const [height,build,skin,hair,top,lower,sneaker,garment,haircut,accessory] = profile;
   const layout = [], { part, finish } = coloredParts();
   function joint(parent,x,y,z) {
@@ -16640,8 +16653,14 @@ function sidewalkLine(side, from, to, preferred, obstacles) {
     points[row] = je(side, z) + side * offsets[i];
     i = back[row * offsets.length + i];
   }
+  return { side, from, to, points };
+}
+function bakedSidewalk(side, from, to, preferred, obstacles) {
+  const line = baked(`walk ${side} ${from} ${preferred}`, () => sidewalkLine(side, from, to, preferred, obstacles));
+  if (!line) return null;
+  const { points } = line, count = points.length - 1, step = (line.to - from) / count;
   return {
-    side, from, to,
+    side, from, to: line.to,
     xAt(z) {
       const f = pn.clamp((z - from) / step, 0, count);
       const i = Math.min(count - 1, Math.floor(f));
@@ -16707,8 +16726,8 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound) {
   ];
   let walker = 0;
   for (const [side, from, to, starts] of walkStarts) {
-    const lanes = [sidewalkLine(side, from, to, sidewalkOffset - 0.48, obstacles),
-      sidewalkLine(side, from, to, sidewalkOffset + 0.48, obstacles)];
+    const lanes = [bakedSidewalk(side, from, to, sidewalkOffset - 0.48, obstacles),
+      bakedSidewalk(side, from, to, sidewalkOffset + 0.48, obstacles)];
     for (let i = 0; i < starts.length; i++) {
       const [z, direction] = starts[i];
       const line = lanes[+(direction < 0)] ?? lanes[+(direction > 0)];
@@ -28331,12 +28350,7 @@ async function Hy() {
   ((n.tabIndex = 0),
     n.setAttribute("aria-label", "HaYarden Havoc: game view"),
     document.body.prepend(e.domElement),
-    addAfternoonSky(i, e),
-    addDistantSkyline(i),
-    (i.environmentIntensity = 0.62),
     i.add(fill));
-  asphalt.envMap = i.environment;
-  asphalt.envMapIntensity = 0.22;
   let r = new Pr(0xffe1bb, 4.25);
   const compact = matchMedia("(pointer: coarse)").matches;
   const shadowSize = compact ? 1024 : 2048;
@@ -28362,21 +28376,27 @@ async function Hy() {
   r.shadow.radius = compact ? 1.3 : 2.4;
   i.add(r, r.target);
   const progress = document.getElementById("scene-progress");
-  const scenery = await restoreStreet({
-    base: "assets/", shared: bakedObjects(),
-    materials: { weatherStreet, setPalette, environment: i.environment },
+  const arriving = restoreStreet({
+    base: "assets/", shared: bakedObjects(), scene: i, weatherStreet, setPalette,
+    setGround(data) {
+      groundField.image.data.set(data);
+      groundField.needsUpdate = true;
+    },
     onProgress: value => { progress.value = value; }
   });
   painting = true;
+  addAfternoonSky(i, e);
+  addDistantSkyline(i);
+  i.environmentIntensity = .62;
+  asphalt.envMap = i.environment;
+  asphalt.envMapIntensity = .22;
+  const { dog: o, animate: l, portraitPose, gear } = Ad(i,true);
+  const scenery = await arriving;
   const { world, props: a, shopfronts, footObstacles } = scenery.street;
   restoreState(scenery.state);
-  scenery.ground.then(data => {
-    groundField.image.data.set(data);
-    groundField.needsUpdate = true;
-  });
   i.add(world);
   createParkFootball(i);
-  const around = scenery.surround(je(-1, Qd) - 3.81, Qd, 24);
+  const around = Promise.all([scenery.surround(je(-1, Qd) - 3.81, Qd, 24), dressed]);
   const reflective = new Set([...carPaint, carGlass, alloy, chromeReflector, shopGlass,
     caseGlass, displayPane, displaySteel, jarGlass, jarLid, mirrorGlass, railingGlass, ...windowGlass, eyeFilm, eyePupil, wetNose, brass]);
   for (const material of reflective) material.userData.glossy = true;
@@ -28392,7 +28412,6 @@ async function Hy() {
     for (const object of cast) object.visible = true;
     for (const material of reflective) material.envMap = reflections.texture;
   }
-  const { dog: o, animate: l, portraitPose, gear } = Ad(i,true);
   // The title portrait is staged at the curb. Reset restores the original spawn.
   const portraitX = je(-1, Qd) - 3.81;
   o.position.set(portraitX, Xn(portraitX, Qd), Qd);
@@ -28462,7 +28481,7 @@ async function Hy() {
     M = document.getElementById("again"),
     p = null,
     nextStream = 0,
-    probed = false,
+    resting = true,
     g = 0,
     v = null,
     warmed = false;
@@ -28530,7 +28549,21 @@ async function Hy() {
   }
   w();
   await around;
-  (e.compileAsync(i, t).then(() => { warmed = !s.isContextLost(); }),
+  // Compile what the title shows. The rest follows in the background.
+  const warm = new Set();
+  function compile(meshes) {
+    const fresh = new on();
+    fresh.children = meshes.filter(({ material }) => !warm.has(material) && warm.add(material));
+    return fresh.children.length ? e.compileAsync(fresh, t, i) : null;
+  }
+  const opening = [], remaining = [];
+  scenery.cull(t.position.x, t.position.z);
+  i.traverse(mesh => {
+    if (mesh.material) (mesh.getWorldPosition(new P()).distanceTo(t.position) < 40 || mesh.parent === world ? opening : remaining).push(mesh);
+  });
+  const later = [() => scenery.finish(), () => exerciseDogs.add(0), () => exerciseDogs.add(1), captureBlock];
+  while (remaining.length) { const meshes = remaining.splice(0, 400); later.push(() => compile(meshes)); }
+  (Promise.resolve(compile(opening)).then(() => { warmed = !s.isContextLost(); }),
     addEventListener("resize", w),
     document.addEventListener("visibilitychange", () => {
       p = null;
@@ -28554,7 +28587,7 @@ async function Hy() {
       streetBikes(_,o.position,playing,h.wave,h.reduced);
       h.buddy.tick(_,o.position,o.rotation.y,playing&&h.withBuddy,h.wave,h.reduced);
       shopkeepers.tick(_, o.position, playing, h.reduced, h.scoldNudge);
-      exerciseDogs(_,o.position,h.wave,h.reduced);
+      exerciseDogs.tick(_,o.position,h.wave,h.reduced);
       animateNeighbours(_,t.position,h.reduced);
       if (!h.reduced) breeze.value += _;
       h.observeStreet();
@@ -28569,27 +28602,49 @@ async function Hy() {
         !warmed || s.isContextLost() || ((v ??= x), !n.dataset.ready && x - v > 260 && y(!0)));
       if (n.dataset.ready && x > nextStream) {
         nextStream = x + 150;
-        const jobs = scenery.stream(t.position.x, t.position.z);
-        if (!jobs.length && !probed) { probed = true; captureBlock(); }
+        if (!scenery.stream(t.position.x, t.position.z, compile) && resting && later.length) {
+          resting = false;
+          Promise.resolve(later.shift()()).then(() => { resting = true; });
+        }
       }
     }));
 }
 // Module state that the street generator fills in besides its scene graph.
 function captureState() {
-  const sample = (line, from, to) => Float32Array.from({ length: Math.ceil((to - from) * 4) + 2 }, (_, j) => line(from + j / 4));
-  return { seed: Xc, roadsidePosts, blockCasters, crownCasters, turningGrills, neighborhoodRows,
-    surfaces: Yr.record(), walks: localWalks.map(([from, to, line, vertical = false]) => ({ from, to, vertical, line: sample(line, from, to) })) };
+  // Keep the corners of a walk. Points within 5 mm of the line between them are dropped.
+  function trace(line, from, to) {
+    const count = Math.ceil((to - from) * 4), at = j => from + j / count * (to - from), kept = [];
+    const xs = Float64Array.from({ length: count + 1 }, (_, j) => line(at(j)));
+    (function split(a, b) {
+      let worst = .005, corner = 0;
+      for (let j = a + 1; j < b; j++) {
+        const gap = Math.abs(xs[j] - pn.lerp(xs[a], xs[b], (j - a) / (b - a)));
+        if (gap > worst) { worst = gap; corner = j; }
+      }
+      if (corner) { split(a, corner); split(corner, b); } else kept.push([at(b), xs[b]]);
+    })(0, count);
+    return Float32Array.from([[from, xs[0]], ...kept].flat());
+  }
+  return { seed: Xc, carTemplates, castings, roadsidePosts, blockCasters, crownCasters, turningGrills, neighborhoodRows,
+    surfaces: Yr.record(), walks: localWalks.map(([from, to, line, vertical = false]) => ({ from, to, vertical, line: trace(line, from, to) })) };
 }
 function restoreState(state) {
   Xc = state.seed;
+  ({ carTemplates, castings } = state);
   for (const [list, items] of [[roadsidePosts, state.roadsidePosts], [blockCasters, state.blockCasters],
     [crownCasters, state.crownCasters], [turningGrills, state.turningGrills]]) for (const item of items) list.push(item);
   for (const [row, edges] of state.neighborhoodRows) neighborhoodRows.set(row, edges);
   const q = state.surfaces;
-  for (let j = 0; j < q.length; j += 9) Yr.quad([[q[j], q[j+1]], [q[j+2], q[j+3]], [q[j+4], q[j+5]], [q[j+6], q[j+7]]], q[j+8]);
+  for (let j = 0, n = q.length / 9, at = k => q[k * n + j] / 1e4; j < n; j++)
+    Yr.quad([[at(0), at(1)], [at(2), at(3)], [at(4), at(5)], [at(6), at(7)]], at(8));
   for (const { from, to, vertical, line } of state.walks) localWalks.push([from, to, x => {
-    const at = pn.clamp((x - from) * 4, 0, line.length - 1.001), j = Math.floor(at);
-    return pn.lerp(line[j], line[j + 1], at - j);
+    let low = 0, high = line.length / 2 - 1;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (line[2 * middle] <= x) low = middle; else high = middle;
+    }
+    const start = line[2 * low];
+    return pn.lerp(line[2 * low + 1], line[2 * high + 1], pn.clamp((x - start) / (line[2 * high] - start), 0, 1));
   }, vertical]);
 }
 if (BAKE) globalThis.bakeStreet = shared => {
@@ -28599,7 +28654,14 @@ if (BAKE) globalThis.bakeStreet = shared => {
   const { statics, street } = Zd(scene);
   for (const prop of street.props) bakeProp(prop);
   measureCovers(street.world);
-  markWheelWear(createTraffic(new on(), Jd()).vehicles);
+  const stage = new on(), sound = Jd(), obstacles = [...street.footObstacles];
+  stage.userData = street.world.userData;
+  const traffic = createTraffic(stage, sound);
+  markWheelWear(traffic.vehicles);
+  const pedestrians = createPedestrians(stage, street.shopfronts, obstacles, traffic, sound);
+  createStreetBikes(stage, obstacles, traffic, pedestrians);
+  createShopkeepers(stage, street.shopfronts, obstacles, sound);
+  seatedNeighbours(stage);
   return recordStreet(statics, { start: { x: je(-1, Qd) - 3.81, z: Qd }, street, graph: { street, state: captureState() },
     propObjects: new Set(street.props.map(prop => prop.object)), paletteMaterial, environment, groundField }, shared);
 };
