@@ -28529,7 +28529,7 @@ async function Hy() {
     const fresh = new on();
     fresh.children = meshes.filter(({ material }) => !warm.has(material) && warm.add(material));
     if (!fresh.children.length) return null;
-    e.setRenderTarget(photograph.frame);
+    e.setRenderTarget(photograph.frame ?? null);
     const ready = e.compileAsync(fresh, t, i);
     e.setRenderTarget(null);
     return ready;
