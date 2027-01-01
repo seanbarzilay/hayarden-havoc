@@ -1,12 +1,17 @@
 import { $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
 import { createCobra, createStag, createCourtHazard } from "./grove-bosses.js";
 import { moon, nightSky, streetLights } from "./night.js";
+import { createBaron, createAshenOwl, createWharfHazards } from "./wharf-bosses.js";
 import { createCatfish } from "./lake-boss.js";
 import { fieldHunters, createFieldHunter } from "./field-hunters.js";
+import { scrubHunters, createScrubHunter } from "./scrub-hunters.js";
 import { createLakeArena } from "./lake-arena.js";
 import { dressLake } from "./lake.js";
+import { marketArms, marketColors, marketIcons, marketHead, marketSkills } from "./market-arms.js";
 import { fieldArms, fieldIcons, fieldHead, fieldColors, fieldBurst, seedFuse, echoReach } from "./field-arms.js";
 import { createWake } from "./wake.js";
+import { createLeafFall } from "./leaf-fall.js";
+import { coatShake, createStreetWater } from "./street-water.js";
 import { hedgeGeometry, hedgeTexture } from "./hedge.js";
 import { createParkDamage } from "./park-damage.js";
 import { createGrass, dressLawn } from "./grass.js";
@@ -918,6 +923,8 @@ function poseDogLeg(dog, body, rig, phase, gait, sprint, dash, turn, jump, swim,
     paw.rotation.y += swim * side * (.12 + .19 * power);
   }
   paw.position.set(x, footY, z);
+  paw.userData.planted=!dog.userData.elevated && !dog.userData.airborne &&
+    !jump && swim<.04 && lift<.006;
   shadow.position.set(x, grade + 0.004, z + 0.024);
   shadow.material.opacity = dog.userData.airborne ? 0 : (1 - swim) * Math.max(0, 1 - (lift + (jump?.height ?? 0)) * 2.8);
 
@@ -2706,9 +2713,10 @@ function Ad(scene, personal=false) {
     part.material=fur.get(dry);
   });
   let moisture=0;
-  const heavyArms = new Set(["axe", "hammer", "greatsword", "flail", "maul"]);
-  const thrustArms = new Set(["spear", "trident", "rapier", "auger", "lance", "shield"]);
-  const spells = new Set(["bell", "lantern", "hourglass", "totem", "orb", "wand", "staff", "mine", "conch", "dial"]);
+  const shakeOff=coatShake();
+  const heavyArms = new Set(["axe", "hammer", "greatsword", "flail", "maul", "gyro"]);
+  const thrustArms = new Set(["spear", "trident", "rapier", "auger", "lance", "shield", "mosaic", "mirror"]);
+  const spells = new Set(["bell", "lantern", "hourglass", "totem", "orb", "wand", "staff", "mine", "conch", "dial", "censer"]);
   const offsets = [Math.PI, 0, 0, Math.PI];
   const sprintOffsets = [0, 0.67, 2.76, 3.43];
   let time = 0,
@@ -2724,8 +2732,11 @@ function Ad(scene, personal=false) {
     time += dt;
     const swim = motion.swim ?? 0;
     if(personal){
+      motion.shake=shakeOff(dt,motion);
+      motion.resetCoat=false;
       const wet=Math.max(swim,rain.value ? .51 : 0);
-      const next=damp(moisture,wet,wet>moisture?2.6:.13,dt);
+      const next=damp(moisture,wet,wet>moisture?2.6:motion.shake?.84:.13,dt);
+      motion.moisture=next;
       if(next!==moisture){
         moisture=next<.001?0:next;
         for(const [dry,material] of fur){
@@ -2937,10 +2948,30 @@ function Ad(scene, personal=false) {
         ear.rotation.z += side * (.44 * jump.flutter + .13 * jump.reach);
       }
     });
+    if (personal && motion.shake) {
+      // The neck leads. The chest twists about the spine while the paws
+      // stay planted, then the ear tips, tag and curled tail catch up.
+      const phase=motion.shake*Math.PI, envelope=Math.sin(phase);
+      const roll=lag=>envelope*Math.sin(phase*9-lag);
+      const shoulder=roll(.9);
+      body.rotation.z+=.19*shoulder;
+      body.position.x+=.12*shoulder;
+      body.position.y-=.025*envelope;
+      head.rotation.z+=.43*roll(0);
+      head.rotation.y+=.19*roll(.3);
+      head.rotation.x+=.11*envelope;
+      tail.rotation.y+=.31*roll(2.2);
+      pendant.rotation.z+=.51*roll(1.7);
+      ears.forEach((ear,i)=>{
+        ear.rotation.z+=.38*roll(1.47+i*.19);
+        ear.rotation.x+=.22*envelope;
+      });
+    }
     if (holding) fitGrip();
     const blinkPhase = time % 4.83;
     const blink = blinkPhase > 4.65 ? Math.sin(((blinkPhase - 4.65) / 0.18) * Math.PI) : 0;
-    for (const eye of eyes) eye.scale.y = (1 - blink * 0.91) * (1 - .32 * strength * strike);
+    const squint=personal ? .78*Math.sin(Math.PI*motion.shake) : 0;
+    for (const eye of eyes) eye.scale.y = (1 - Math.max(squint,blink*.91)) * (1 - .32 * strength * strike);
     legs.forEach((leg, i) =>
       poseDogLeg(
         dog,
@@ -2986,7 +3017,7 @@ function Ad(scene, personal=false) {
     };
   }
   if(personal)head.name="muzzle";
-  return { dog, animate, portraitPose, gear:personal?createDogGear(body,head):null };
+  return { dog, legs, animate, portraitPose, gear:personal?createDogGear(body,head):null };
 }
 
 function Ed(i, t = !1) {
@@ -5305,6 +5336,7 @@ function addNationalTerrain(world,obstacles,damage){
       g.addColorStop(0,"#fff");g.addColorStop(.44,"#ffffffb5");g.addColorStop(1,"#ffffff00");
       c.fillStyle=g;c.fillRect(0,0,128,128);
     })});
+  const parkCrowns=[];
   for(const [x,z] of nationalTrees){
     const a=Math.floor(x/142),b=Math.floor(z/142),key=a+":"+b;
     if(!tiles.has(key))tiles.set(key,{x:a*142+71,z:b*142+71,trees:[[],[],[]],shrubs:[],node:be(park,0,0,0)});
@@ -5321,6 +5353,7 @@ function addNationalTerrain(world,obstacles,damage){
       }
     }
     const post={x,z,radius:s*(type===2?.22:.29)};
+    parkCrowns.push({center:{x,y:4.1*s,z},get razed(){return post.razed;}});
     obstacles.push(post);
     tile.trees[type].at(-1).owner=damage.item("tree",x,z,post.radius,2,post);
   }
@@ -5352,7 +5385,7 @@ function addNationalTerrain(world,obstacles,damage){
     if(dog)for(const tile of tiles.values())tile.node.visible=(tile.x-dog.x)**2+(tile.z-dog.z)**2<465**2;
   };
   const verges=addNationalVerges(world,damage,forms,trunkMat,shade);
-  return {park,verges};
+  return {park,verges,parkCrowns};
 }
 
 // Lake House, shaded playground, Bustan orchard and lakeside restaurant.
@@ -20607,6 +20640,18 @@ function Jd() {
       for(let j=0;j<7;j++)o((2200+133*j)*m,3900-219*j,.054*j,.134,.07,"triangle",1.45);
       return;
     }
+    if(c==="clack"){
+      for(let j=0;j<3;j++){
+        o(380*m,97,.104*j,.074,.091,"triangle",.57);
+        o(966*m,283,.104*j,.032,.05,"square");
+      }
+      return;
+    }
+    if(c==="hoot"){
+      o(379*m,274,0,.29,.17,"sine",.08,0,.06);
+      o(282*m,253,.28,.44,.18,"sine",.08,0,.08);
+      return;
+    }
     if(c==="bugle"){
       o(176*m,521,0,.31,.17,"triangle",.17,0,.11);
       o(526,487,.25,.44,.16,"triangle");o(1024,684,.31,.33,.067,"sine");return;
@@ -20615,6 +20660,14 @@ function Jd() {
       o(97*m,43,0,.81,.32,"triangle",0,0,.13);
       o(187*m,58,.088,.67,.23,"sine",1.07,0,.12);
       o(590,110,.22,.44,.18,"triangle",.57);return;
+    }
+    if(c==="shake"){
+      for(let j=0;j<8;j++){
+        const intensity=Math.sin(Math.PI*(j+.5)/8);
+        o(1350*m,375,j*.093,.115,.079*intensity,"sine",.78,0,.015);
+        o(3800,2450*m,j*.093+.026,.13,.036*intensity,"sine",1.4);
+      }
+      return;
     }
     if(c==="splash"||c==="paddle"){
       const volume=c==="splash" ? .26 : .066*h;
@@ -20750,9 +20803,11 @@ function Jd() {
       o(215 * m, 164 * m, 0, 0.17, 0.085, "triangle");
       o(1120, 770, 0.011, 0.14, 0.047, "triangle", 2.4);
       o(292 * m, 183 * m, 0.16, 0.21, 0.055, "triangle");
-    } else if (c === "step")
-      (o(650 + h * 235, 125, 0, 0.074, 0.036 + Math.min(0.04, h * 0.035), "triangle", 0.61),
-        o(141 * m, 73, 0, 0.056, 0.024 + h * 0.023, "triangle"));
+    } else if (c === "step") {
+      o(650 + h * 235, 125, 0, 0.074, 0.036 + Math.min(0.04, h * 0.035), "triangle", 0.61);
+      o(141 * m, 73, 0, 0.056, 0.024 + h * 0.023, "triangle");
+      if(rain.value)o(3800*m,940,.008,.128,.07*h,"sine",.78);
+    }
     else if (c === "combo") {
       let p = [329.63, 349.23, 392, 440, 493.88, 523.25, 587.33, 659.25, 739.99],
         g = p[Math.min(p.length - 1, h - 2)];
@@ -22268,7 +22323,8 @@ function createGuide(game,places,clearInput,view,startRoam) {
     ["four-crowns","Four crowns","Win the first four fights in a rush",()=>game.combat.journal.four>0],
     ["six-crowns","Six crowns","Win the first six fights in a rush",()=>game.combat.journal.six>0],
     ["seven-crowns","Seven crowns","Win the first seven fights in a rush",()=>game.combat.journal.seven>0],
-    ["nine-crowns","Nine crowns","Defeat all nine bosses in one rush",()=>game.combat.journal.rush>0],
+    ["nine-crowns","Nine crowns","Win the first nine fights in a rush",()=>game.combat.journal.nine>0],
+    ["eleven-crowns","Eleven crowns","Defeat all eleven bosses in one rush",()=>game.combat.journal.rush>0],
     ["all-patrols","Park ranger","Complete all wildlife contracts",()=>game.combat.journal.cleared.every(Boolean)],
     ["all-arms","Master at arms","Unlock all "+armory.length+" weapons",()=>game.combat.loadout.level>=Math.max(...armory.map(w=>w.unlock))],
     ["clean","Clean sweep","Finish the first four trials",()=>races.routes.slice(0,4).every(r=>r.best)],
@@ -31763,7 +31819,7 @@ function districtCourt(root,site,index){
   const local=([a,b])=>[x+cos(yaw)*a+sin(yaw)*b,z-sin(yaw)*a+cos(yaw)*b];
   const disk=Array.from({length:72},(_,i)=>[sin(i*tau/72)*outer,cos(i*tau/72)*outer]);
   const path=[[-walk,-length],[walk,-length],[walk,-outer+1],[-walk,-outer+1]];
-  ll(root,disk,0,[null,asphalt,pavers,parkTurf,asphalt,pavers,null,pavers,parkTurf][index],index===1?3.6:1.56);
+  ll(root,disk,0,[null,asphalt,pavers,parkTurf,asphalt,pavers,null,pavers,parkTurf,pavers,asphalt][index],index===1?3.6:1.56);
   ll(root,path,-.004,pavers,1.56);
   const center=[x,z];
   for(let i=0;i<disk.length;i+=2)
@@ -31777,6 +31833,7 @@ function districtCourt(root,site,index){
   const green=0x404f3a,stone=0xb88161,gilt=0xe5ae51;
   const leaves=[];
   if(index===4)addRidge(root,outer+.36,seededRandom(6441));
+  const dome=site.id==="owl"?new Pi(1,14,8):null;
   const roofs=index===5?[-1,1].map(side=>Dx.clone().scale(3.31,.22,1.83).rotateX(side*.31)):null;
   for(let i=-23;i<24;i++){
     const a=tau*i/48,u=sin(a),v=cos(a),d=outer+.36;
@@ -31845,6 +31902,37 @@ function districtCourt(root,site,index){
         part(Fx,0x514545,(d+1)*u,6.29,(d+1)*v,.36,1.9,.36);
       }
       if(i%9!==1)for(const y of [4.09,4.61])part(Dx,0x815448,d*u,y,d*v,3.16,.21,.21,0,a);
+    }else if(site.id==="crab"){
+      // Mooring piles, rope wraps and a pair of striped harbour beacons.
+      const beacon=i===3||i===-3;
+      const height=beacon?8.7:h;
+      part(Fx,0x885337,d*u,height/2,d*v,.31,height,.31);
+      for(const y of [h-.38,h-.28,h-.18])part(Fx,0xc8a770,d*u,y,d*v,.37,.096,.37);
+      for(const y of [.61,.97])part(Dx,0x714531,d*u,y,d*v,3.03,.146,.142,0,a);
+      if(beacon){
+        for(let j=0;j<6;j++){
+          const width=1.36-j*.09;
+          part(column,j%2?0xe9dbb5:0xc43b26,d*u,.74+1.4*j,d*v,width,1.58,width,0,a);
+        }
+        part(Fx,0x263645,d*u,8.49,d*v,1.27,.27,1.27);
+        part(Fx,0xffce76,d*u,9.06,d*v,.704,1.18,.704);
+        part(tip,0x9d352a,d*u,10,d*v,1.12,.86,1.12);
+      }else if(i%4===0){
+        for(let j=0;j<3;j++)part(Dx,j===2?0x9b673e:0x9b805b,(d-1)*u+j*.24*v,.47+j*.96,(d-1)*v-j*.24*u,1.4,.94,1.14,0,a+.23*j);
+      }
+    }else if(site.id==="owl"){
+      // Meridian markers and copper telescope domes.
+      const high=i%4===0,height=high?4.8:2.4;
+      part(Dx,0x434558,d*u,height/2,d*v,3.16,height,1,0,a);
+      part(Dx,gilt,d*u,height,d*v,3.16,.124,1.1,0,a);
+      if(high){
+        part(Fx,0x696178,d*u,3.23,d*v,1.33,6.46,1.33);
+        part(Fx,gilt,d*u,6.55,d*v,1.48,.21,1.48);
+        part(dome,0x417781,d*u,6.55,d*v,1.34,1.65,1.34);
+        part(Fx,0xcfb283,(d-.92)*u,7.38,(d-.92)*v,.312,2.22,.312,-.93,a);
+      }else{
+        for(let j=-2;j<=2;j++)part(Dx,gilt,(d-.52)*u+j*.54*v,1.78,(d-.52)*v-j*.54*u,.064,j?.43:.96,.043,0,a);
+      }
     }else if(site.id==="stag"){
       // Silver trunks, paired forks and dark cypress crowns.
       const depth=d+1.17+rand(),height=h*1.8+1.4;
@@ -31910,6 +31998,20 @@ function createBossCourt(scene,x,z,radius,index){
         c.save();c.translate(0,.123);c.rotate(j*.39);c.beginPath();c.moveTo(0,0);
         c.lineTo(-.037,-.25);c.lineTo(.037,-.25);c.fill();
         c.beginPath();c.arc(0,-.305,.037,0,tau);c.fill();c.restore();
+      }
+      c.restore();return;
+    }
+    if(index===9||index===10){
+      for(const s of [-1,1]){
+        c.beginPath();
+        if(index===9){
+          c.ellipse(s*.153,.002,.128,.208,-.36*s,0,tau);
+          c.arc(s*.093,-.137,.079,0,tau);
+        }else{
+          c.ellipse(s*.129,.014,.149,.225,.51*s,0,tau);
+          c.arc(s*.13,-.031,.058,0,tau);
+        }
+        c.fill("evenodd");
       }
       c.restore();return;
     }
@@ -31979,7 +32081,7 @@ function createBossCourt(scene,x,z,radius,index){
     c.beginPath();c.moveTo(0,0);c.lineTo(w,0);c.lineTo(w,h-63);
     c.lineTo(w/2,h);c.lineTo(0,h-63);c.closePath();c.clip();
     const g=c.createLinearGradient(0,0,0,h);
-    g.addColorStop(0,"#072130");g.addColorStop(.6,["#0e6769","#a33619","#4e38a0","#c67a12","#a24a30","#286497",null,"#904428","#49427f"][index]);g.addColorStop(1,"#063947");
+    g.addColorStop(0,"#072130");g.addColorStop(.6,["#0e6769","#a33619","#4e38a0","#c67a12","#a24a30","#286497",null,"#904428","#49427f","#0a727d","#754678"][index]);g.addColorStop(1,"#063947");
     c.fillStyle=g;c.fillRect(0,0,w,h);
     c.strokeStyle="#f6bc53";c.lineWidth=16;c.stroke();
     c.strokeStyle="#ffde91";c.lineWidth=3;c.strokeRect(15,25,162,267);
@@ -32085,9 +32187,9 @@ function createBossCourt(scene,x,z,radius,index){
     const height=(rage?1.52:1.14)+.12*sin(3*t);
     veil.scale.y=height;veil.position.y=height*.5+.02;
     mist.offset.x=-t*wind*.58;
-    veil.material.color.setHex(rage?0xff8031:[0x53ffdf,0xc5fc3d,0x9d78ff,0xffcb40,0xffac61,0x76c8ff,null,0xff9a43,0x92dbff][index]);
+    veil.material.color.setHex(rage?0xff8031:[0x53ffdf,0xc5fc3d,0x9d78ff,0xffcb40,0xffac61,0x76c8ff,null,0xff9a43,0x92dbff,0x53e6ea,0xd193ff][index]);
     veil.material.opacity=.75+.065*cos(4*t);
-    fire.material.color.setHex(rage?0xff5828:live?[0x28ffd9,0xcbf84c,0x9470ff,0xffc34e,0xff9238,0x48caff,null,0xff752a,0x87cdff][index]:0xff9e23);
+    fire.material.color.setHex(rage?0xff5828:live?[0x28ffd9,0xcbf84c,0x9470ff,0xffc34e,0xff9238,0x48caff,null,0xff752a,0x87cdff,0x59edff,0xd992ff][index]:0xff9e23);
     const lit=phase!=="dead";
     fire.visible=cores.visible=lit;
     for(let i=0;i<8;i++){
@@ -33700,8 +33802,10 @@ function createElitePack(scene,canStand,courts=[]){
     if(pack.length===3*types.length)break;
   }
 
-  for(const spec of [...gardenHunters,...fieldHunters]){
-    const t={...spec,factory:spec.discs?(parent,id)=>createFieldHunter(parkRig(parent,id),id):createGardenHunter,pool:[]};
+  for(const spec of [...gardenHunters,...fieldHunters,...scrubHunters]){
+    const factory=spec.sculpt ? (parent,id)=>createScrubHunter(parkRig(parent,id),spec) :
+      spec.discs ? (parent,id)=>createFieldHunter(parkRig(parent,id),id) : createGardenHunter;
+    const t={...spec,factory,pool:[]};
     for(const [x,z] of t.sites){
       if(!open(x,z)||pack.some(e=>Math.hypot(x-e.x,z-e.z)<22))continue;
       pack.push({t,x,z,hx:x,hz:z,hp:t.hp,max:t.hp,offset:pack.length*1.7});
@@ -33739,6 +33843,11 @@ function createElitePack(scene,canStand,courts=[]){
     if(t.discs){
       for(const [x,z] of t.discs(t.reach)){
         mark(x,z);
+        if(t.flight){
+          const dart=mesh(zone,bead,edge,0,0,0,.091,.088,t.id==="peacock"?.29:.127);
+          if(t.id==="peacock")mesh(dart,bead,light,0,0,-.48,.26,.42,1.31);
+          blades.push(dart);
+        }
         if(t.id==="badger"||t.id==="polecat"){
           const mound=t.id==="badger";
           for(let i=0;i<5;i++){
@@ -33846,6 +33955,17 @@ function createElitePack(scene,canStand,courts=[]){
         const amount=wind?u/(1+start):Math.min(1,(1+u)/(1+start));
         m.progress.scale.set(t.r*amount,1,t.r*amount);
         m.progress.material=striking?light:danger;
+        if(t.flight){
+          const dart=blades[i],k=1+(u-start)/t.flight;
+          dart.visible=attack&&!e.spent&&k>=0&&k<1;
+          if(dart.visible){
+            const high=id==="peacock"?.91:.51;
+            dart.position.set(x*k,high*(1-k)+.89*Math.sin(Math.PI*k)+.079,z*k);
+            dart.rotation.order="YXZ";
+            dart.rotation.y=Math.atan2(x,z);
+            dart.rotation.x=Math.atan2(high-.89*Math.PI*Math.cos(Math.PI*k),Math.hypot(x,z));
+          }
+        }
         if(rocks.length)for(let j=0;j<5;j++){
           const rock=rocks[i*5+j];
           rock.visible=striking&&!reduced;
@@ -34743,7 +34863,9 @@ function createMouthCarry(dog){
     rapier:[.49,.068,0],hook:[.44,.068,0],parasol:[.44,.068,0],
     auger:[.43,.068,0],totem:[.46,.068,0],hourglass:[.45,.068,0],
     kite:[.48,.068,0],maul:[.48,.068,0],mine:[.47,.068,0],
-    conch:[.47,.068,0],prism:[.5,.068,0],dial:[.45,.068,0]
+    conch:[.47,.068,0],prism:[.5,.068,0],dial:[.45,.068,0],
+    skipper:[.52,.068,0],mosaic:[.51,.068,0],thistle:[.46,.068,0],
+    censer:[.47,.068,0],gyro:[.46,.068,0],mirror:[.45,.068,0]
   };
   const socket=be(dog.userData.weaponGrip,0,0,0),point=new P();
   socket.name="Mouth carry";socket.visible=false;
@@ -34752,7 +34874,7 @@ function createMouthCarry(dog){
     mesh.position.set(0,-center,id==="shield"?.29:0);
     // Carry the sickle's curved tip upwards, away from the pavement.
     if(id==="scythe")mesh.rotation.y=Math.PI;
-    if(id==="kite")mesh.rotation.y=-1.05;
+    if(id==="kite"||id==="skipper"||id==="mosaic")mesh.rotation.y=-1.05;
     mesh.name=id;
     mesh.traverse(part=>{if(part.isMesh)part.castShadow=true;});
     socket.add(mesh);
@@ -34765,7 +34887,7 @@ function createMouthCarry(dog){
     for(const child of socket.children)child.visible=child.name===id;
     socket.scale.setScalar(spec[0]);
     const hanging=id==="bell"||id==="lantern"||id==="shield";
-    const heavy=id==="hammer"||id==="axe"||id==="greatsword"||id==="maul";
+    const heavy=id==="hammer"||id==="axe"||id==="greatsword"||id==="maul"||id==="gyro";
     const draw=pn.smoothstep(u,0,.16)*(1-pn.smoothstep(u,.16,.36));
     const cut=pn.smoothstep(u,.16,.36)*(1-pn.smoothstep(u,.44,.97));
     const swing=draw*.68-cut;
@@ -35519,7 +35641,7 @@ function createWorkshopArms(scene,dog,mouth){
   const root=be(scene,0,0,0),cache=new Map(),{sin,cos,PI}=Math,half=PI/2;
   root.visible=false;root.name="Workshop weapons";
   const gold=0xefa94d,ivory=0xffe7aa,steel=0x475469,ink=0x232537;
-  const accents={...fieldColors,rapier:0x83eaff,hook:0x64e1ca,parasol:0xff7063,auger:0xffb542,totem:0x6ff3a9,hourglass:0xc391ff};
+  const accents={...marketColors,...fieldColors,rapier:0x83eaff,hook:0x64e1ca,parasol:0xff7063,auger:0xffb542,totem:0x6ff3a9,hourglass:0xc391ff};
   const metal=Qt(0xffffff,{vertexColors:true,roughness:.35,metalness:.31,side:en});
   const rod=new fn(1,1,1,12),bead=new Pi(1,12,8),tip=new dr(1,1,8),loop=new Sr(.76,1,24);
   function build(id){
@@ -35533,8 +35655,8 @@ function createWorkshopArms(scene,dog,mouth){
       band(hue,s*.129,.036,.012);
     }
     part(bead,gold,0,-.198,0,.054,.049,.054);
-    if(fieldColors[id]){
-      fieldHead(id,{part,wave,band,profile:clothingProfile,rod,bead,tip,hue,arc,reach,minReach});
+    if(marketColors[id]||fieldColors[id]){
+      (marketColors[id]?marketHead:fieldHead)(id,{part,wave,band,profile:clothingProfile,rod,bead,tip,hue,arc,reach,minReach});
     }else if(id==="rapier"){
       // Faceted blade, polished fuller, basket and paired quillons.
       part(clothingProfile([[.19,.056,.025],[.48,.034,.018],[.91,.001,.001]],4,false),hue,0,0,0,1,1,1);
@@ -35616,12 +35738,16 @@ function createWorkshopArms(scene,dog,mouth){
     root.position.copy(dog.position);root.rotation.y=Math.atan2(dx,dz);
     const {held,fx,reach}=next;
     // A landed hourglass pulse repeats at 82% of the attack animation.
-    const u=id==="prism"?(attack<.66?attack*.36/.66:.36+(attack-.66)*.64/.34):
+    const u=id==="prism"||id==="thistle"?(attack<.66?attack*.36/.66:.36+(attack-.66)*.64/.34):
       attack-(echo&&id==="hourglass"&&attack>.57?.46:0);
     const wave=pn.smoothstep(u,.12,.36),fade=wave*(1-pn.smoothstep(u,.39,id==="hourglass"?.56:.77));
     fx.visible=fade>.001;fx.material.opacity=fade*(reduced?.34:.76);
     const size=reach*wave*(id==="hook"?1-.65*pn.smoothstep(u,.36,.72):1);
-    fx.scale.set(id==="rapier"||id==="auger"||id==="prism"?1:size,1,size);
+    fx.scale.set(id==="rapier"||id==="auger"||id==="prism"||id==="thistle"||id==="mosaic"?1:size,1,size);
+    if(id==="gyro"||id==="censer"||id==="mirror"){
+      fx.rotation.y=reduced?0:wave*(id==="gyro"?PI:.35);
+      held.rotation.y=reduced?0:Math.sin(u*PI)*(id==="gyro"?2.9:id==="mirror"?1.3:.52);
+    }
     if(id==="dial"){
       fx.scale.set(reach,1,reach);
       fx.rotation.y=reduced?0:wave*half;
@@ -35666,7 +35792,7 @@ const armory=[
   {id:"auger",name:"Brass Auger",unlock:7,style:"Keep hitting within 1 s to drill up to twice as fast.",damage:26,reach:2.1,cost:9,cooldown:.6,arc:.59},
   {id:"totem",name:"Howl Totem",unlock:10,style:"Hits refresh bark. Strike during bark cooldown for double damage.",damage:29,reach:4.5,cost:21,cooldown:.89,arc:.35},
   {id:"hourglass",name:"Dusk Hourglass",unlock:12,style:"Land a pulse, then move. A stronger second blast follows you.",damage:33,reach:3.2,cost:29,cooldown:1.46,arc:-1},
-  ...fieldArms
+  ...fieldArms, ...marketArms
 ];
 
 function createLoadout(){
@@ -35706,7 +35832,7 @@ function createLoadout(){
     return level-old;
   }
   const icons={
-    ...fieldIcons,
+    ...fieldIcons,...marketIcons,
     bell:'<path fill="#ffbe73" d="M18 4h4v4Q31 9 31 21l6 9H3l6-9Q9 9 18 8Z"/><path stroke="#985539" stroke-width="3" d="M9 24h22"/><path fill="#ffe2bc" d="M15 32h10a5 5 0 0 1-10 0"/>',
     fan:'<path fill="#e9846f" d="M20 36 2 11Q20-3 38 11Z"/><path stroke="#ffcf83" stroke-width="2" fill="none" d="M2 11 20 36 11 6m9 0v30l9-30m-9 30 18-25"/>',
     lantern:'<path stroke="#dea467" stroke-width="3" fill="none" d="M14 12q6-20 12 0M9 12h22l-3 21H12Z"/><path fill="#ffbf4d" d="M21 14Q7 28 21 31Q32 26 21 14Z"/><path fill="#c68960" d="M5 14h30L20 6ZM10 37h20v-5H10Z"/>',
@@ -36016,7 +36142,15 @@ const parkBosses=[
   {id:"stag",name:"Moonlit Stag",site:"Moon Grove",x:210,z:571,street:[165.5,543.2],r:16,hp:1340,
     model:scene=>createStag(scene,courtSculpture()),title:"Dawn breaks",cry:"bugle",
     tip:"Reach the blue circle before moonfall. Sidestep the antlers.",
-    phases:[["charge","slam","peck","sweep"],["slam","peck","charge","slam","sweep"]]}
+    phases:[["charge","slam","peck","sweep"],["slam","peck","charge","slam","sweep"]]},
+  {id:"crab",name:"Breakwater Baron",site:"Salt Wharf",x:-595,z:-479,street:[-549.8,-441.1],r:16,hp:1410,
+    model:scene=>createBaron(scene,courtSculpture()),title:"Low tide",cry:"clack",
+    tip:"Jump the tide. Watch for a second crest below half life.",
+    phases:[["slam","peck","sweep","charge"],["slam","charge","sweep","peck","slam"]]},
+  {id:"owl",name:"Ashen Owl",site:"West Observatory",x:-604,z:325,street:[-565.5,362.2],r:16,hp:1480,
+    model:scene=>createAshenOwl(scene,courtSculpture()),title:"Watch ended",cry:"hoot",
+    tip:"Run to the green eye or weave between the moving beams.",
+    phases:[["charge","slam","sweep","peck"],["slam","sweep","charge","slam","peck"]]}
 ];
 // Keep the map pin, challenge gate, dog and resting boss on the same axis.
 function bossArrival(b,distance){
@@ -36038,7 +36172,8 @@ const patrols=[
   ["Jade Beetle","Sidestep the horn"],["Basalt Golem","Jump the slam"],
   ["Brass Wasp","Avoid the shot"],["Bastion Turtle","Keep clear of the spin"],
   ...gardenHunters.map(t=>[t.name,t.tip]),
-  ...fieldHunters.map(t=>[t.name,t.tip])
+  ...fieldHunters.map(t=>[t.name,t.tip]),
+  ...scrubHunters.map(t=>[t.name,t.tip])
 ];
 function huntJournal(){
   const key="hayarden.hunts.1";
@@ -36051,14 +36186,14 @@ function huntJournal(){
   const clean=parkBosses.map(b=>data[b.id+"Clean"]===true);
   // Keep the shorter rush records as splits when the roster grows.
   const rushKey="rush"+parkBosses.length;
-  let four=time(data.rush),six=time(data.rush6),seven=time(data.rush7),rush=time(data[rushKey]);
+  let four=time(data.rush),six=time(data.rush6),seven=time(data.rush7),nine=time(data.rush9),rush=time(data[rushKey]);
   function save(){
-    const out={rush:four,rush6:six,rush7:seven,[rushKey]:rush};
+    const out={rush:four,rush6:six,rush7:seven,rush9:nine,[rushKey]:rush};
     parkBosses.forEach((b,j)=>{out[b.id]=best[j];out[b.id+"Clean"]=clean[j];});
     patrols.forEach(([name],j)=>out[name]=cleared[j]);
     try{localStorage.setItem(key,JSON.stringify(out));}catch{}
   }
-  return {best,cleared,clean,get rush(){return rush;},get four(){return four;},get six(){return six;},get seven(){return seven;},
+  return {best,cleared,clean,get rush(){return rush;},get four(){return four;},get six(){return six;},get seven(){return seven;},get nine(){return nine;},
     wildlife(name){
       const j=patrols.findIndex(p=>p[0]===name);
       if(j<0||cleared[j])return false;
@@ -36070,6 +36205,7 @@ function huntJournal(){
       if(total&&index===3&&(!four||total<four))four=total;
       if(total&&index===5&&(!six||total<six))six=total;
       if(total&&index===6&&(!seven||total<seven))seven=total;
+      if(total&&index===8&&(!nine||total<nine))nine=total;
       if(total&&index===parkBosses.length-1&&(!rush||total<rush))rush=total;
       save();
     }
@@ -36172,9 +36308,10 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       c.warning.scale.z=c.length;c.spikes.scale.z=c.length/16;
     }
   }
-  const courtHazard=createCourtHazard(scene);
+  const groveHazard=createCourtHazard(scene),wharfHazard=createWharfHazards(scene);
+  let courtHazard=groveHazard;
   function burstHit(amount,x,z){hurt(amount,x,z,spec.name);}
-  function specialSlam(){return next==="slam"&&(spec.id==="cobra"||spec.id==="stag");}
+  function specialSlam(){return next==="slam"&&(spec.id==="cobra"||spec.id==="stag"||courtHazard===wharfHazard);}
   function dangerZones(dt){
     courtHazard.tick(dt,player,airborne,burstHit,reduced,dog.rotation.y);
     for(const c of cracks){
@@ -36218,9 +36355,10 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   let weapon=armory[0],chain=0,lastHit=-10,primed=false,block=0,evaded=0,parried=0;
   let returning=null,frozen=0,oldMax=loadout.hpMax;
   const burst=fieldBurst(scene,coloredParts,new dr(1,1,6));
+  const skills=marketSkills(scene),special=skills.state;
   let planted=null,echoes=0,wound=0,woundUntil=0;
   function clearField(){
-    planted=null;echoes=wound=woundUntil=0;burst.hide();
+    skills.clear();planted=null;echoes=wound=woundUntil=0;burst.hide();
   }
   function setWeapon(){
     const selected=armory.find(w=>w.id===loadout.weapon);
@@ -36239,12 +36377,13 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   let hourglassHit=false;
   function prepareAttack(){
     const {id,cooldown}=weapon;
-    const ranged=["bow","staff","sling","crossbow","orb","chakram","wand","prism"].includes(id);
+    const ranged=["bow","staff","sling","crossbow","orb","chakram","wand","prism","thistle"].includes(id);
 
     if(id==="shield")block=.56;
     if(id==="greatsword")block=.85;
     hourglassHit=false;
     if(id==="parasol")block=.32;
+    if(id==="mirror"&&energy>=weapon.cost)block=.26;
     const revs=id==="auger"&&time-lastHit<=1?Math.min(4,chain):0;
     const duration=cooldown/(loadout.haste*(1+.25*revs));
     return {duration,windup:duration*(ranged?.9:.73),point:ranged?.66:.36};
@@ -36254,7 +36393,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     const levels=loadout.earn(amount);
     return levels?"Level "+loadout.level+" · "+loadout.points+" stat points":"+"+amount+" XP";
   }
-  function combatHit(kind,dx,dz,back=false,origin=player){
+  function combatHit(kind,dx,dz,back=false,origin=player,reflected=0){
     if(!active||over()||phase==="intro")return false;
     const bite=kind==="bite",bark=kind==="bark",id=weapon.id;
     if((bark&&id==="staff")||(kind==="stomp"&&id==="trident"))primed=true;
@@ -36267,19 +36406,35 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       burst.show(player,time,true,weapon.reach);sound.play("swoop");
       return false;
     }
+    if(id==="thistle"){
+      if(bark&&special.shots<3){
+        special.shots=3;special.reload=0;notice("Thistle reloaded",.65);
+      }
+      if(bite){
+        if(!special.shots||!spend(weapon.cost))return false;
+        if(!--special.shots)special.reload=time+1.8;
+      }
+    }
     const release=bark&&id==="conch"?echoes:0;
     if(release){
       echoes=0;burst.show(player,time,false,echoReach);
     }
     const gap=dueling?Math.max(0,Math.hypot(origin.x-boss.x,origin.z-boss.z)-(spec.aquatic?1.45:.62)):0;
-    const reach=bite?weapon.reach:release?echoReach:bark?4.58:2.06;
+    const reach=reflected?6:bite?weapon.reach:release?echoReach:bark?4.58:2.06;
     if(dueling&&gap>reach)return false;
     if(dueling&&bite&&gap<(weapon.minReach??0)){notice("Back up · Inside the ring",.66);return false;}
     if(time-lastHit>(id==="auger"?1:2.3))chain=0;
     const free=id==="dagger"&&evaded>0||id==="wand"&&chain%4===3;
-    const cost=!bite||free||back?0:id==="prism"?pn.clamp(Math.floor(energy),weapon.cost,40):weapon.cost;
+    const cost=!bite||free||back||id==="thistle"?0:id==="prism"?pn.clamp(Math.floor(energy),weapon.cost,40):weapon.cost;
     if(cost>energy){if(dueling)notice("Low stamina",.6);return false;}
-    const finisher=weapon.minReach?d=>d<weapon.minReach?0:1:id==="axe"?(d,h)=>h<=1/3?1.95:1:
+    // Resolve the next spear stance from the nearest target in the fan.
+    // The previous stance applies to every enemy hit by this thrust.
+    const lastNear=special.near;
+    let nearest=Infinity;
+    const finisher=id==="mosaic"?d=>{
+      nearest=Math.min(nearest,d);
+      return lastNear!==null&&lastNear!==(d<=2.5)?2:1;
+    }:weapon.minReach?d=>d<weapon.minReach?0:1:id==="axe"?(d,h)=>h<=1/3?1.95:1:
       id==="hook"?d=>d<=2?2:1:
       id==="bow"||id==="spear"?d=>d>reach*.57?1.55:1:()=>1;
     const boost=id==="kite"&&airborne?2:id==="rapier"&&parried>0?3:id==="totem"&&state.bark>0?2:id==="hourglass"&&back?1.6:
@@ -36288,11 +36443,11 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       id==="flail"?1+Math.min(chain,3)*.23:id==="fan"&&energy>=loadout.energyMax*.94?1.8:
       id==="lantern"&&hp<loadout.hpMax/2?1.95:id==="lance"&&speed>4?2:id==="scythe"&&hp>3?1.4:1;
     const charge=id==="prism"?2*(cost-weapon.cost):0;
-    const damage=(bite?weapon.damage*boost+charge:bark?12+release*24:18)*loadout.power;
+    const damage=reflected||(bite?weapon.damage*boost+charge:bark?12+release*24:18)*loadout.power;
     const broken=action==="stagger",open=action==="recover"||action==="walk";
     if(!dueling){
       const options=release?{power:damage/14,reach,knockback:1.25}:{power:bite?damage/24:loadout.power};
-      if(bite)Object.assign(options,{reach,arc:weapon.arc,falloff:finisher,pierce:id!=="bow"&&id!=="dagger"&&id!=="rapier",pull:id==="hook"?2.9:0,
+      if(bite)Object.assign(options,{reach,arc:reflected?-1:weapon.arc,falloff:finisher,pierce:id!=="bow"&&id!=="dagger"&&id!=="rapier",pull:id==="hook"?2.9:0,
         knockback:id==="whip"||id==="fan"?1.45:id==="shield"?.9:0});
       const hit=wildlife.strike(kind,origin,dx,dz,options);
       const eliteHit=(!hit||options.pierce!==false)&&elites.strike(kind,origin,dx,dz,options);
@@ -36302,6 +36457,14 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     if(cost)delay=.38;
     if(bite&&!back){
       chain++;lastHit=time;
+      if(id==="skipper")special.skip=time+1.2;
+      if(id==="mosaic")special.near=(dueling?gap:nearest)<=2.5;
+      if(id==="censer"&&time>=special.ready){
+        skills.healCircle(player,time);notice("Stay in the circle to heal",1.3);
+      }
+      if(id==="gyro"){
+        special.spins=3;special.interval=.22/loadout.haste;special.nextSpin=time+special.interval;
+      }
       if(id==="kite"&&airborne){energy+=cost;delay=0;notice("Aerial cut · Stamina refunded",.7);}
       if(id==="maul"&&wound&&time<=woundUntil){
         const restored=Math.min(wound,loadout.hpMax-hp);
@@ -36326,7 +36489,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       if(id!=="fangs")sound.play("swoop");
     }
     if(!dueling)return true;
-    const scale=broken?1.65:open||bite&&id==="crossbow"?1:.49;
+    const scale=reflected?1:broken?1.65:open||bite&&id==="crossbow"?1:.49;
     health=Math.max(0,health-Math.round(damage*scale*(bite?finisher(gap,health/hpMax):1)));
     hit=1;
     if(!health){finish(true,spec.name);return true;}
@@ -36374,8 +36537,11 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       ["Sky dive","Lance","Eye of the storm","Downburst"],
       ["Riptide","Gulp","Tail slap","Undertow"],
       ["Sidewinder","Fangs","Coil whip","Forked venom"],
-      ["Wild hunt","Antler hook","Crescent","Moonfall"]
+      ["Wild hunt","Antler hook","Crescent","Moonfall"],
+      ["Skitter","Claw snap","Shell spin","High tide"],
+      ["Swoop","Talon rake","Wingbeat","Night watch"]
     ][index];
+    courtHazard=spec.id==="crab"||spec.id==="owl"?wharfHazard:groveHazard;
     moves={};
     Object.keys(baseMoves).forEach((key,j)=>moves[key]={...baseMoves[key],label:labels[j]});
     if(index===1){moves.slam.tip="Leave the venom";moves.peck.reach=3.5;}
@@ -36400,6 +36566,16 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       Object.assign(moves.slam,{tip:"Find the blue circle",reach:0,tell:1.18});
       Object.assign(moves.charge,{tip:"Sidestep the antlers",length:.63,damage:33});
       moves.peck.reach=3.85;
+    }
+    if(spec.id==="crab"){
+      Object.assign(moves.slam,{tip:"Jump the wave",reach:0,tell:1.23});
+      Object.assign(moves.peck,{tip:"Dodge the pincer",reach:3.65,damage:24});
+      moves.sweep.reach=4.51;
+    }
+    if(spec.id==="owl"){
+      Object.assign(moves.slam,{tip:"Run under the wings",reach:0,tell:1.17});
+      Object.assign(moves.charge,{length:.58,damage:31,reach:15});
+      Object.assign(moves.sweep,{tell:1.23,reach:4.81});
     }
     if(spec.aquatic){
       Object.assign(moves.charge,{tip:"Dodge across the current",length:.92,reach:15});
@@ -36430,7 +36606,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   }
   function report(){
     const won=phase==="won";
-    text(Te("outcome"),won?rush&&!advanceRun?"Nine crowns":spec.title:"Down, pup");
+    text(Te("outcome"),won?rush&&!advanceRun?"Eleven crowns":spec.title:"Down, pup");
     text(Te("encounter"),won?spec.name+" defeated":"Defeated by "+source);
     const progress=rush?" · Rush "+seconds(rush.total+finalTime):"";
     text(Te("run-result"),won?(damaged?"Victory":"Flawless victory")+" · "+seconds(finalTime)+" · Best "+
@@ -36459,6 +36635,11 @@ function createCombat(scene,dog,state,sound,notice,canStand){
         sound.play("parry");
       }
       return false;
+    }
+    if(block&&weapon.id==="mirror"){
+      // Resolve on the next tick, after the attacker's state transition.
+      block=0;immune=.36;special.counter=amount*2;
+      notice("Reflected · "+special.counter+" damage",.87);sound.play("parry");return false;
     }
     if(weapon.id==="maul"){wound=Math.ceil(amount/2);woundUntil=time+2;}
     damaged=true;hp=Math.max(0,hp-amount);immune=.85;rest=8;flash=1;
@@ -36565,7 +36746,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
         combo=1;aim();if(charge)range=Math.min(13,dist+2);
         enter("windup",charge?.85:.61);sound.play(spec.cry);return;
       }
-      combo=0;enter("recover",specialSlam()?2.18:(rage?.92:1.3)+(slam||charge?.47:0));return;
+      combo=0;enter("recover",specialSlam()?(spec.id==="crab"?(rage?3.9:2.7):2.18):(rage?.92:1.3)+(slam||charge?.47:0));return;
     }
     if(age>=duration)plan();
   }
@@ -36611,13 +36792,13 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     }
     if(!active)return;
     bar("life",hp/loadout.hpMax);bar("energy",energy/loadout.energyMax);
-    const label=weapon.id==="conch"?"Echo Conch "+echoes+"/3":
-      weapon.id==="maul"&&wound&&time<=woundUntil?"Rally +"+wound+" life":weapon.name;
+    const label=skills.label(weapon.id,time)||(weapon.id==="conch"?"Echo Conch "+echoes+"/3":
+      weapon.id==="maul"&&wound&&time<=woundUntil?"Rally +"+wound+" life":weapon.name);
     text(Te("rank"),"Lv "+loadout.level+(loadout.points?" +"+loadout.points:"")+" · "+label);
     bar("xp-meter",loadout.need?loadout.xp/loadout.need:1);
     text(Te("hp"),hp+" / "+loadout.hpMax);text(Te("food"),"×"+food);
     heal.disabled=!food||hp===loadout.hpMax||healing>0;
-    dodge.disabled=roll>0||energy<28||phase==="intro";
+    dodge.disabled=roll>0||energy<28&&special.skip<=time||phase==="intro";
     Te("danger").style.opacity=reduced?"0":String(flash*.7);
     if(!dueling)return;
     bar("boss-life",health/hpMax);bar("guard",guard/100);
@@ -36656,13 +36837,18 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       if(input.heal&&food&&hp<loadout.hpMax&&!healing){
         healed=true;hp=Math.min(loadout.hpMax,hp+45);food--;healing=1.8;sound.treat(false);notice("Biscuit · life restored",.9);
       }
-      if(input.dodge&&!roll&&!airborne&&spend(28)){
+      if(input.dodge&&!roll&&!airborne&&(special.skip>time||spend(28))){
+        special.skip=0;
         roll=.37;evaded=1;
         const angle=dog.rotation.y+(input.steer||input.drive?Math.atan2(-input.steer,input.drive):Math.PI);
         rollX=Math.sin(angle);rollZ=Math.cos(angle);sound.play("swoop");
       }
     }
     if(!active||over())clearField();
+    else skills.tick(player,time,reduced,
+      n=>{hp=Math.min(loadout.hpMax,hp+n);},
+      reflected=>combatHit("bite",0,1,true,player,reflected)
+    );
     if(planted&&planted.at<=time){
       const {origin,dx,dz}=planted;planted=null;
       const landed=combatHit("bite",dx,dz,true,origin);
@@ -36696,6 +36882,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   reset();
   return {tick,strike:combatHit,reset,start,leave,replenish,loadout,journal,arm,drawArms,prepareAttack,
     track(name){tracked=name;},target:name=>wildlife.target(name)||elites.target(name),
+    get canFire(){return !active||weapon.id!=="thistle"||(!special.reload&&energy>=weapon.cost);},
     get ready(){return active&&!over();},get near(){return near;},get index(){return index;},
     get rush(){return rush;},get advance(){return advanceRun;},
     get locked(){return locked();},get stopped(){return over();},get intro(){return phase==="intro";},
@@ -36953,6 +37140,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
   function resetJump(){
     setSwimming(false);
     f.swim=0;
+    f.resetCoat=true;
     f.jump=flight=support=null;
     jumpHeld=f.airborne=f.elevated=streetJump=false;
   }
@@ -37130,7 +37318,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
     if(combat.ready&&attackWeapon==="mine")return;
     if(enemyHit && !N) {
       // Hold only the impact pose. Movement and cooldowns stay responsive.
-      contactHold=attackWeapon==="hammer"||attackWeapon==="greatsword"||attackWeapon==="maul" ? .064 : .032;
+      contactHold=attackWeapon==="hammer"||attackWeapon==="greatsword"||attackWeapon==="maul"||attackWeapon==="gyro" ? .064 : .032;
       if(inLake)s.play("paddle",1.2);
     }
     if(!combat.arena && combat.ready && combat.loadout.weapon!=="fangs"){
@@ -37184,7 +37372,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
     if(noticeTime>0 && (noticeTime-=dt)<=0)message.textContent="";
     // A cleanup bite grabs litter on press. Its jaw closure must never hit a prop,
     // even if the mission ends before the animation runs out.
-    if(input.bite && biteLeft===0) {
+    if(input.bite && biteLeft===0 && combat.canFire) {
       contactHold=0;
       pickupBite=objectives.cleanup;
       attackWeapon=combat.loadout.weapon;
@@ -39041,7 +39229,7 @@ async function Hy() {
   addDistantSkyline(i);
   i.environmentIntensity = .62;
   asphalt.envMapIntensity = .22;
-  const { dog: o, animate: l, portraitPose, gear } = Ad(i,true);
+  const { dog: o, legs, animate: l, portraitPose, gear } = Ad(i,true);
   const scenery = await arriving;
   asphalt.envMap = i.environment;
   const { world, props: a, shopfronts, footObstacles } = scenery.street;
@@ -39051,7 +39239,7 @@ async function Hy() {
   addParkApproaches(south,parkDamage);
   addNationalStreets(south,parkDamage);
   parkParking(south,a);
-  const {park,verges}=addNationalTerrain(south,roadsidePosts,parkDamage);
+  const {park,verges,parkCrowns}=addNationalTerrain(south,roadsidePosts,parkDamage);
   const lakeBirds=addLakeBirds(park);
   const updateGrass=createGrass({scene:i,map:nationalMap,verges,courts:parkBosses,ground:Yr.heightAt,plots:scenery.state.grassPlots,
     noise:streetNoise,wind:breeze,dog:o.position,compact,seededRandom});
@@ -39082,6 +39270,8 @@ async function Hy() {
   o.position.set(portraitX, Xn(portraitX, Qd), Qd);
   o.rotation.y = 1.84;
   const sound = Jd(), traffic = createTraffic(world, sound);
+  const leafFall=createLeafFall(i,[...crownCasters,...parkCrowns],Xn,nationalWater,seededRandom,compact);
+  const wetStreet=createStreetWater(i,o,legs,traffic.vehicles,Xn,seededRandom(202701),compact,()=>sound.play("shake"));
   const bystanders=[];
   const pedestrians = createPedestrians(world, shopfronts, footObstacles, traffic, sound, bystanders);
   const pigeons = createPigeons(world, shopfronts, footObstacles, sound);
@@ -39336,7 +39526,7 @@ async function Hy() {
         return;
       }
       let b = h.tick(n.dataset.ready ? _ : 0, d());
-      const inGrove=h.combat.arena && parkBosses[h.combat.index]?.id==="stag";
+      const inGrove=h.combat.arena && ["stag","owl"].includes(parkBosses[h.combat.index]?.id);
       if(inGrove!==moonGrove){
         moonGrove=inGrove;
         lightStreet(preferEvening,rain.value,preferNight||moonGrove);
@@ -39365,6 +39555,8 @@ async function Hy() {
       if (!h.reduced) breeze.value += _;
       h.observeStreet();
       (l(_, b),
+        wetStreet(_,b,rain.value,playing),
+        leafFall(_,o.position,b.speed,h.wave,rain.value,h.reduced || !playing,b.airborne || b.elevated || b.swim>.05),
         h.combat.drawArms(_,b.bite,o.rotation.y),
         h.state.phase !== "ended" &&
           x - g > (playing ? (compact ? 100 : 48) : 125) &&

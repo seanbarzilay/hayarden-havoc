@@ -719,6 +719,10 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
 #hunt-lineup button:nth-child(7){--glow:#126a74}
 #hunt-lineup button:nth-child(8){--glow:#97491b}
 #hunt-lineup button:nth-child(9){--glow:#4f477e}
+#hunt-lineup button:nth-child(10){--glow:#185b66}
+#hunt-lineup button:nth-child(11){--glow:#664678}
+#matriarch[data-boss=crab] #boss-track{border-color:#75f0ee}
+#matriarch[data-boss=owl] #boss-track{border-color:#d992ff}
 #matriarch[data-boss=cobra] #boss-track{border-color:#f9a953}
 #matriarch[data-boss=stag] #boss-track{border-color:#a1ceff}
 #matriarch[data-boss=catfish] #boss-track{border-color:#62ebee}
@@ -789,15 +793,32 @@ body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
  body.touch #navigator{left:calc(var(--safe-left) + 120px)}
 }
 body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
+/* Keep the wildlife and its attack cues visible down the middle of the street. */
+@media(min-width:900px) and (min-height:580px){
+ body:not(.duel) #quarry,body:has(#quarry:not([hidden])) #field-note{
+   left:calc(var(--safe-left) + 12px);transform:none;text-align:left;max-width:min(28vw,350px);white-space:normal
+ }
+ body:not(.duel) #quarry{top:calc(var(--safe-top) + 174px);width:calc(clamp(124px,14vw,225px) + 89px)}
+ body:has(#quarry:not([hidden])) #field-note{top:calc(var(--safe-top) + 227px);border-radius:10px;font-size:.83rem}
+}
+@media(max-width:720px) and (orientation:portrait){
+ body:has(#challenge:not([hidden])) #field-note{top:calc(var(--safe-top) + 296px)}
+ #quarry,body:has(#quarry:not([hidden])) #field-note{
+   left:auto;right:calc(var(--safe-right) + 12px);transform:none;width:min(43vw,171px);min-width:0;
+   padding:6px 7px;font-size:.7rem;line-height:1.16;white-space:normal;border-radius:9px
+ }
+ #quarry{top:calc(var(--safe-top) + 232px)}
+ body:has(#quarry:not([hidden])) #field-note{top:calc(var(--safe-top) + 284px)}
+}
 </style>
-<link rel="preload" href="assets/game.js?v=4" as="script">
+<link rel="preload" href="assets/game.js?v=5" as="script">
 <link rel="preload" href="assets/street.pack?v=4" as="fetch" crossorigin>
 </head>
 <body data-phase="title">
 <section class="panel" id="title">
   <div class="eyebrow"><i></i> RAMAT GAN, ISRAEL &nbsp; / &nbsp; <span lang="he">הירדן 94</span></div>
   <h1>HaYarden<br> <span>Havoc</span></h1>
-  <p>Hunt nine bosses across Ramat Gan, track wildlife or take on 220 missions.</p>
+  <p>Hunt eleven bosses across Ramat Gan, track wildlife or take on 220 missions.</p>
   <div class="start-actions">
     <button class="primary" id="play" disabled>Play <span aria-hidden="true">→</span></button>
     <button id="explore" type="button" disabled aria-label="Explore without a timer">Free roam</button>
@@ -806,7 +827,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
   <div class="hero-links">
   <button id="boss-start" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 6 6 4-9 4 9 6-6-3 12H5Zm3 14h14v2H5Z"/></svg>
-    Boss hunts <span>9 bosses →</span>
+    Boss hunts <span>11 bosses →</span>
   </button>
   <button id="hero-start" disabled>Stats &amp; weapons</button>
   </div>
@@ -917,10 +938,10 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
   <div id="bark-status">Bark <span id="pulse"></span></div>
 </div>
 <dialog id="hunts" aria-labelledby="hunt-heading">
-  <header><div><div class="eyebrow">Ramat Gan · Nine arenas</div>
+  <header><div><div class="eyebrow">Ramat Gan · Eleven arenas</div>
     <h2 id="hunt-heading">Boss hunts</h2></div><button id="hunt-back">Back</button></header>
   <div id="hunt-lineup"></div>
-  <button id="rush-hunt"><b>Nine crowns</b><span>Fight all nine in order with one life bar. Recover 25 life and one biscuit between battles.</span><strong id="hunt-time"></strong></button>
+  <button id="rush-hunt"><b>Eleven crowns</b><span>Fight all eleven in order with one life bar. Recover 25 life and one biscuit between battles.</span><strong id="hunt-time"></strong></button>
   <details id="patrol"><summary>Wildlife contracts <span id="contract-count"></span></summary>
     <p>Choose a target to travel nearby. Drive it off with bites, barks or a landing. Progress saves across outings.</p>
     <div id="patrol-list"></div>
@@ -991,7 +1012,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
     </div>
     <button id="leave-duel" hidden>Leave arena</button>
     <button id="goose-menu"><b id="goose-title">Boss hunts →</b>
-      <small>Nine bosses across the city, a boss rush and 30 wildlife contracts. Bark to break guards and attack during openings.</small>
+      <small>Eleven bosses across the city, a boss rush and 36 wildlife contracts. Bark to break guards and attack during openings.</small>
       <small>X or right click to dodge · H to heal · F to attack · I for weapons</small>
     </button>
     <h3>Timed games</h3>
@@ -1111,7 +1132,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
 <script>
 // Evaluating the game blocks a phone for a while, so let the title paint first.
 requestAnimationFrame(() => setTimeout(() => {
-  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=4" }));
+  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=5" }));
 }));
 </script>
 </body>
