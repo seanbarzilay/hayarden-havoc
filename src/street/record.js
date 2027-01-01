@@ -293,8 +293,9 @@ export function recordStreet(statics, root, shared) {
         node.mat = encode(value.material);
       }
       if (value.isMesh) {
-        const at = owner ?? world, cell = owner ? cellOf(at.x, at.z) : "always";
-        place(node, value.geometry, cell, owner || world.lengthSq() ? fromStart(world.x, world.z) : Infinity);
+        // Car templates sit at the origin and serve the whole map.
+        const at = owner ?? world, cell = world.lengthSq() ? cellOf(at.x, at.z) : "always";
+        place(node, value.geometry, cell, cell === "always" ? Infinity : fromStart(world.x, world.z));
       }
       if (value.children.length) node.ch = value.children.map(encode);
       if (root.propObjects.has(value)) owner = null;

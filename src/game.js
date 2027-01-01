@@ -10430,7 +10430,17 @@ function addScooterRider(scooter,type) {
 }
 // Short low-floor single-decker. Local +Z is forward, -X is the curb.
 function movingCityBus(world) {
-  const object = be(world,0,.035,0), body = be(object,0,0,0);
+  if (BAKE) carTemplates.bus ??= buildCityBus();
+  const source = carTemplates.bus, object = source.object.clone();
+  world.add(object);
+  const copy = part => object.children[source.object.children.indexOf(part)];
+  const suspension = copy(source.suspension);
+  const lights = source.lights.map(lamp => suspension.children[source.suspension.children.indexOf(lamp)]);
+  return { ...source, object, suspension, lights, wheels: source.wheels.map(copy),
+    brakeLights: suspension.children.filter(mesh => mesh.material === tailRunning) };
+}
+function buildCityBus() {
+  const object = be(new on(),0,.035,0), body = be(object,0,0,0);
   const blue = Qt(0x154891,{roughness:.32}), white = Qt(0xe3e7e2,{roughness:.4});
   const black = windowRubber, yellow = Qt(0xf3b327), wheels = [], lights = [], brakeLights = [];
   const box = (mat,...args) => Gt(body,mat,...args);
@@ -10597,10 +10607,12 @@ function movingCityBus(world) {
   return {object,suspension:body,wheels,brakeLights,lights,wheelRadius:.435,halfWidth:1.22,halfLength:4.69};
 }
 
+// One of each moving vehicle, built during the bake and cloned at run time.
 let carTemplates = {};
 function movingCar(world, index) {
   const [family, color, taxi] = fleet[index];
-  const source = carTemplates[family] ??= hy(new on(), 0, 0, 0, family);
+  if (BAKE) carTemplates[family] ??= hy(new on(), 0, 0, 0, family);
+  const source = carTemplates[family];
   const object = source.object.clone();
   world.add(object);
   const suspension = object.children[0], wheels = [], brakeLights = [], lights = [];

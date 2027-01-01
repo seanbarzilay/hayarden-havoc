@@ -83,6 +83,7 @@ body.touch[data-phase=playing] .touchpad{display:flex}
 .finish-stats b{font-size:1.32rem}
 #scene-error{position:fixed;z-index:9;inset:35% 10% auto;text-align:center;color:var(--ink);background:var(--paper);padding:20px;border-radius:8px}
 #scene-loading{position:fixed;z-index:2;inset:28% 0 auto;text-align:center;color:var(--ink);font-size:.8rem;font-weight:700;pointer-events:none}
+#scene-progress{display:block;width:180px;height:6px;margin:8px auto;accent-color:#ffb65c}
 body:not([data-phase=playing]) #restart{display:none}
 .primary:disabled,.settings button:disabled{opacity:.65;cursor:wait}
 @media(max-width:510px){.hud{flex-wrap:wrap;justify-content:flex-end}.stats{width:100%;grid-template-columns:repeat(5,minmax(0,1fr))}.stat{padding:7px 8px 8px}.settings button{font-size:.65rem}.panel{bottom:calc(var(--safe-bottom) + 27px)}.panel h1{font-size:3.33rem}.panel p{font-size:.84rem}.mini{font-size:.5rem}.credit{font-size:8px;line-height:1.1;padding-block:2px}}
@@ -459,6 +460,8 @@ body.reduced #mission-meter{transition:none}
     #mission-strip[data-rope=go] #mission-meter{background:#0b6b5c}
     #mission-strip[data-rope=retry] #mission-detail{color:#ffd48a}
 </style>
+<link rel="preload" href="assets/street.bin.gz" as="fetch" crossorigin>
+<link rel="preload" href="assets/previews.bin" as="fetch" crossorigin>
 </head>
 <body data-phase="title">
 <section class="panel" id="title">
@@ -679,7 +682,7 @@ body.reduced #mission-meter{transition:none}
 </div>
 <small class="credit">Map geometry © OpenStreetMap contributors · ODbL 1.0 · Facade references: Mapillary (CC BY-SA) · Rakoon / Wikimedia Commons (CC0)</small>
 <div id="scene-loading" role="status">Loading HaYarden Street…<progress id="scene-progress" value="0" max="1" aria-label="Loading progress"></progress></div>
-<p id="scene-error" hidden>Could not start WebGL. Try opening the file in a browser with WebGL enabled.</p>
+<p id="scene-error" hidden>Could not start the street. Open it from a web server, in a browser with WebGL enabled.</p>
 <script src="assets/game.js" defer></script>
 </body>
 </html>
