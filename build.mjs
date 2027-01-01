@@ -1,0 +1,137 @@
+// Bakes the street in Chrome, then bundles the game without its generators.
+// CHROME=/path/to/chrome npm run build
+import fs from "node:fs";
+import http from "node:http";
+import { gzipSync } from "node:zlib";
+import * as acorn from "acorn";
+import * as walk from "acorn-walk";
+import * as esbuild from "esbuild";
+import { chromium } from "playwright-core";
+import sharp from "sharp";
+
+const source = fs.readFileSync("src/game.js", "utf8");
+const parse = code => acorn.parse(code, { ecmaVersion: 2023, sourceType: "module" });
+
+// The generators and the objects only they use are reachable from bakeStreet() alone.
+function shake(code) {
+  const statements = [], owners = new Map();
+  const bind = (pattern, item) => {
+    if (pattern.type === "Identifier") owners.set(pattern.name, item);
+    else if (pattern.type === "ObjectPattern") pattern.properties.forEach(p => bind(p.value, item));
+    else pattern.elements.forEach(p => p && bind(p, item));
+  };
+  for (const node of parse(code).body) {
+    if (node.type === "ImportDeclaration") { statements.push({ node, keep: true, text: code.slice(node.start, node.end) }); continue; }
+    for (const part of node.type === "VariableDeclaration" ? node.declarations : [node]) {
+      const item = { node: part, variable: node.type === "VariableDeclaration",
+        text: node.type === "VariableDeclaration" ? `${node.kind} ${code.slice(part.start, part.end)};` : code.slice(part.start, part.end) };
+      if (part.id) bind(part.id, item);
+      statements.push(item);
+    }
+  }
+  for (const item of statements) {
+    item.uses = new Set();
+    walk.full(item.node, node => { if (node.type === "Identifier" && owners.has(node.name)) item.uses.add(node.name); });
+  }
+  const queue = [];
+  const keep = item => { if (!item.keep) { item.keep = true; queue.push(item); } };
+  keep(statements.at(-1));
+  for (;;) {
+    while (queue.length) for (const name of queue.pop().uses) keep(owners.get(name));
+    for (const item of statements) if (!item.keep && !item.node.id)
+      if ([...item.uses].some(name => owners.get(name).variable && owners.get(name).keep)) keep(item);
+    if (!queue.length) break;
+  }
+  return { code: statements.filter(item => item.keep).map(item => item.text).join("\n"),
+    names: [...owners].filter(([, item]) => item.keep && item.variable).map(([name]) => name) };
+}
+async function bundle(contents, outfile, define, minify) {
+  await esbuild.build({ stdin: { contents, resolveDir: "src" }, bundle: true, format: "iife", target: "chrome109", outfile, define, minify, legalComments: "eof", logLevel: "warning" });
+}
+
+const release = shake((await esbuild.transform(source, { define: { BAKE: "false" }, minifySyntax: true, target: "es2022" })).code);
+
+fs.rmSync("assets", { recursive: true, force: true });
+fs.mkdirSync("assets");
+for (const file of fs.readdirSync("src/textures")) fs.copyFileSync(`src/textures/${file}`, `assets/${file}`);
+
+await bundle(source + `\nglobalThis.scope = { ${release.names.map(name => `${name}: () => ${name}`).join(", ")} };`, "assets/bake.js", { BAKE: "true" }, false);
+const received = new Map();
+const server = http.createServer(async (request, response) => {
+  if (request.method === "POST") {
+    const parts = [];
+    for await (const part of request) parts.push(part);
+    received.set(request.url.slice(1), Buffer.concat(parts));
+    return response.end();
+  }
+  const page = request.url === "/";
+  if (!page && !fs.existsSync("." + request.url)) { response.writeHead(404); return response.end(); }
+  response.setHeader("content-type", page ? "text/html" : request.url.endsWith(".js") ? "text/javascript" : "image/webp");
+  response.end(page ? fs.readFileSync("src/index.html", "utf8").replace("assets/game.js", "assets/bake.js") : fs.readFileSync("." + request.url));
+}).listen(0);
+const browser = await chromium.launch({ executablePath: process.env.CHROME, channel: process.env.CHROME ? undefined : "chrome" });
+const page = await browser.newPage();
+page.on("pageerror", error => { console.error(error); process.exit(1); });
+await page.goto(`http://localhost:${server.address().port}/`);
+const { index, paths, images } = await page.evaluate(async () => {
+  await dressed;
+  const shared = [], seen = new Set();
+  function visit(value, path, depth) {
+    if (!value || typeof value !== "object" || seen.has(value) || ArrayBuffer.isView(value)) return;
+    seen.add(value);
+    if (value.isMaterial || value.isTexture || value.isBufferGeometry) shared.push({ value, path });
+    if (value.isBufferGeometry || value.isTexture || depth > 4) return;
+    if (value instanceof Map || value instanceof Set) [...value.values()].forEach((child, j) => visit(child, `[...${path}.values()][${j}]`, depth + 1));
+    else for (const key of Object.keys(value)) visit(value[key], Array.isArray(value) ? `${path}[${key}]` : `${path}[${JSON.stringify(key)}]`, depth + 1);
+  }
+  for (const name in scope) visit(scope[name](), name, 0);
+  const result = bakeStreet(shared), castImages = [];
+  const post = (name, body) => fetch("/" + name, { method: "POST", body });
+  // Textures of shared materials are filled in through their paths as well.
+  const slots = new Map(result.images.map(({ source }, id) => [source, id])), sharedImages = [];
+  for (const { value, path } of shared) {
+    if (!value.isTexture || !value.isDataTexture || value.image.data.length !== 4 * value.image.width * value.image.height || value.generateMipmaps === false || value === scope.streetNoise?.()) continue;
+    if (!slots.has(value.source)) { castImages.push(result.images.length); slots.set(value.source, result.images.length); result.images.push({ source: value.source, flipY: value.flipY, near: 0 }); }
+    if (!result.paths.includes(path)) result.paths.push(path);
+    sharedImages.push([result.paths.indexOf(path), slots.get(value.source)]);
+  }
+  Object.assign(result.index, { sharedImages, castImages });
+  for (const name in result.files) await post(name, result.files[name]);
+  const images = [];
+  for (const [id, { source, flipY, near }] of result.images.entries()) {
+    const { data, width, height } = source.data;
+    await post("image" + id, data);
+    images.push({ width, height, flipY, near });
+  }
+  await post("main", result.main.finish({}));
+  return { index: result.index, paths: result.paths, images };
+});
+await browser.close();
+server.close();
+fs.rmSync("assets/bake.js");
+
+// Nearest images first, in sheets small enough to stream.
+const sheets = [];
+index.images = [];
+for (const [id, image] of [...images.entries()].sort((a, b) => a[1].near - b[1].near)) {
+  const { width, height, flipY } = image, pixels = received.get("image" + id);
+  const opaque = pixels.every((value, j) => j % 4 !== 3 || value === 255);
+  const encoded = await sharp(pixels, { raw: { width, height, channels: 4 } }).webp(opaque ? { quality: 84, smartSubsample: true } : { quality: 90, alphaQuality: 100, exact: true }).toBuffer();
+  if (!sheets.length || sheets.at(-1).size > 250000) sheets.push({ size: 0, parts: [] });
+  const sheet = sheets.at(-1);
+  index.images[id] = [sheets.length - 1, sheet.size, encoded.length, +flipY];
+  sheet.parts.push(encoded);
+  sheet.size += encoded.length;
+}
+sheets.forEach(({ parts }, j) => fs.writeFileSync(`assets/images-${j}.bin`, Buffer.concat(parts)));
+
+const main = received.get("main"), body = main.subarray(8 + main.readUInt32LE(0) + (-main.readUInt32LE(0) & 7));
+const json = Buffer.from(JSON.stringify(index)), head = Buffer.alloc(8);
+head.writeUInt32LE(json.length);
+const write = (name, data) => fs.writeFileSync(`assets/${name}.bin.gz`, gzipSync(data, { level: 9 }));
+write("street", Buffer.concat([head, json, Buffer.alloc(-json.length & 7), body]));
+for (const [name, data] of received) if (!/^(image\d+|main)$/.test(name)) write(name, data);
+
+await bundle(release.code + `\nfunction bakedObjects() { return [${paths.join(", ")}]; }`, "assets/game.js", {}, true);
+await esbuild.build({ entryPoints: ["src/street/worker.js"], bundle: true, format: "iife", target: "chrome109", minify: true, outfile: "assets/worker.js" });
+fs.copyFileSync("src/index.html", "index.html");
