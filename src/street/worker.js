@@ -4,7 +4,7 @@ import { flags, openPack, strides } from "./pack.js";
 
 const packs = new Map();
 function load(name) {
-  if (!packs.has(name)) packs.set(name, openPack(name + ".bin.gz").then(pack => {
+  if (!packs.has(name)) packs.set(name, openPack(name + ".pack").then(pack => {
     const { library } = pack.head, streams = {};
     for (const key in library) streams[key] = pack.view(library[key]);
     const cursor = Object.fromEntries(Object.keys(strides).map(key => [key, 0]));
@@ -100,15 +100,25 @@ function merge({ head, view, shapes }, run, { uv: needsUV, blended }) {
   return out;
 }
 
-onmessage = async ({ data: { id, sky, pack, run, group } }) => {
+async function answer({ sky, pack, run, group }) {
   if (sky) {
     const result = paintSky(sky);
-    return postMessage({ id, result }, [result.visible.buffer, result.radiance.buffer]);
+    return { result, buffers: [result.visible.buffer, result.radiance.buffer] };
   }
   const loaded = await load(pack);
   const result = group ? [merge(loaded, run, group)] : loaded.shapes.map(single);
-  if (!group) packs.delete(pack);
   const buffers = result.flatMap(shape => Object.values(shape).map(array => array.buffer));
-  if (!group) loaded.shapes.forEach(({ sphere }, j) => { result[j].sphere = sphere; });
-  postMessage({ id, result }, buffers);
+  if (!group) {
+    packs.delete(pack);
+    loaded.shapes.forEach(({ sphere }, j) => { result[j].sphere = sphere; });
+  }
+  return { result, buffers };
+}
+onmessage = async ({ data: { id, ...request } }) => {
+  try {
+    const { result, buffers } = await answer(request);
+    postMessage({ id, result }, buffers);
+  } catch (error) {
+    postMessage({ id, error });
+  }
 };

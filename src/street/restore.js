@@ -1,5 +1,5 @@
 import { P, ui, Zt, on, de, or, tn, Le, Qe, Ar, On, _s, dt } from "../three.js";
-import { openPack } from "./pack.js";
+import { download, openPack } from "./pack.js";
 
 const textureFields = ["wrapS", "wrapT", "magFilter", "minFilter", "anisotropy", "colorSpace", "generateMipmaps", "mapping"];
 const materialClasses = { MeshStandardMaterial: Ar, MeshBasicMaterial: On, SpriteMaterial: _s };
@@ -22,16 +22,20 @@ function fill(geometry, { position, normal, uv, color, palette, joint, weight, s
 export function startWorker(url) {
   const worker = new Worker(url), replies = new Map();
   let serial = 0;
-  worker.onmessage = ({ data: { id, result } }) => { replies.get(id)(result); replies.delete(id); };
-  return request => new Promise(resolve => {
-    replies.set(++serial, resolve);
+  worker.onmessage = ({ data: { id, error, result } }) => {
+    const { resolve, reject } = replies.get(id);
+    replies.delete(id);
+    if (error) reject(error); else resolve(result);
+  };
+  return request => new Promise((resolve, reject) => {
+    replies.set(++serial, { resolve, reject });
     worker.postMessage({ id: serial, ...request });
   });
 }
 
 // Rebuilds the recorded street and streams its geometry and textures around the camera.
 export async function restoreStreet({ base, ask, sky, shared, scene, weatherStreet, setPalette, setGround, onProgress }) {
-  const [{ head, view }] = await Promise.all([openPack(base + "street.bin.gz"), sky]);
+  const [{ head, view }] = await Promise.all([openPack(base + "street.pack"), sky]);
   const { nodes } = head, built = new Array(nodes.length), images = [], clouds = [];
   setPalette(view(head.palette));
   // Models exist at once, so clones share them. Their vertices follow with the pack.
@@ -111,7 +115,7 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
   let sharp = false;
   function useImage(texture, id) { (images[id] ??= { textures: [] }).textures.push(texture); }
   async function showImage(id, sheet, start, size) {
-    if (!sheets.has(sheet)) sheets.set(sheet, fetch(base + sheet + ".bin").then(r => r.blob()));
+    if (!sheets.has(sheet)) sheets.set(sheet, download(base + sheet + ".bin").then(r => r.blob()));
     const blob = (await sheets.get(sheet)).slice(start, start + size, "image/webp");
     const bitmap = await createImageBitmap(blob, { imageOrientation: head.images[id].flip ? "flipY" : "none", premultiplyAlpha: "none", colorSpaceConversion: "none" });
     for (const texture of images[id].textures) {
@@ -120,7 +124,7 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
       texture.needsUpdate = true;
     }
   }
-  const sharpenImage = id => images[id].sharp ??= showImage(id, ...head.images[id].full);
+  const sharpenImage = id => images[id].sharp ??= Promise.resolve(images[id].small).then(() => showImage(id, ...head.images[id].full));
   const loadImage = id => sharp ? sharpenImage(id) : images[id].small ??= showImage(id, ...head.images[id].small);
   const imagesOf = material => {
     const ids = new Set();
@@ -194,13 +198,13 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
   }
   // What play can start without: contact points, full textures and baked ground shade.
   async function finish() {
-    const contacts = await openPack(base + "contacts.bin.gz");
+    const contacts = await openPack(base + "contacts.pack");
     for (const [points, source] of clouds) {
       const columns = contacts.view(source), n = columns.length / 3;
       for (let j = 0; j < points.length; j++) points[j] = columns[j % 3 * n + Math.floor(j / 3)] / 1e3;
     }
     sharp = true;
-    const ground = await openPack(base + "ground.bin.gz");
+    const ground = await openPack(base + "ground.pack");
     setGround(ground.view(ground.head.field));
     const wanted = new Set(head.sharedImages.map(([, id]) => id));
     images.forEach((image, id) => { if (image.small) wanted.add(id); });

@@ -1,9 +1,22 @@
 const arrays = { Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array };
 
+// Phones drop requests. Retry for a few seconds before giving up.
+export async function download(url) {
+  for (let pause = 500; ; pause *= 2) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw Error(`${url}: ${response.status}`);
+      return response;
+    } catch (error) {
+      if (pause > 4000) throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, pause));
+  }
+}
+
 // Packs are stored gzipped because GitHub Pages does not compress binary files.
 export async function openPack(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw Error(`${url}: ${response.status}`);
+  const response = await download(url);
   const buffer = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   const length = new DataView(buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length)));

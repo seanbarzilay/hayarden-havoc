@@ -70,7 +70,7 @@ const server = http.createServer(async (request, response) => {
   const page = request.url === "/";
   if (!page && !fs.existsSync("." + request.url)) { response.writeHead(404); return response.end(); }
   response.setHeader("content-type", page ? "text/html" : request.url.endsWith(".js") ? "text/javascript" : "image/webp");
-  response.end(page ? fs.readFileSync("src/index.html", "utf8").replace("assets/game.js", "assets/bake.js") : fs.readFileSync("." + request.url));
+  response.end(page ? fs.readFileSync("index.html", "utf8").replace("assets/game.js", "assets/bake.js") : fs.readFileSync("." + request.url));
 }).listen(0);
 const browser = await chromium.launch({ executablePath: process.env.CHROME, channel: process.env.CHROME ? undefined : "chrome" });
 const page = await browser.newPage();
@@ -90,10 +90,10 @@ const { index, paths, images } = await page.evaluate(async () => {
   for (const name in scope) visit(scope[name](), name, 0);
   const result = bakeStreet(shared), castImages = [];
   const post = (name, body) => fetch("/" + name, { method: "POST", body });
-  // Textures of shared materials are filled in through their paths as well.
+  // Painted canvases are the only data textures with mipmaps, apart from the noise the game still computes.
   const slots = new Map(result.images.map(({ source }, id) => [source, id])), sharedImages = [];
   for (const { value, path } of shared) {
-    if (!value.isTexture || !value.isDataTexture || value.image.data.length !== 4 * value.image.width * value.image.height || value.generateMipmaps === false || value === scope.streetNoise?.()) continue;
+    if (!value.isDataTexture || !value.generateMipmaps || value === scope.streetNoise()) continue;
     if (!slots.has(value.source)) { castImages.push(result.images.length); slots.set(value.source, result.images.length); result.images.push({ source: value.source, flipY: value.flipY, near: 0 }); }
     if (!result.paths.includes(path)) result.paths.push(path);
     sharedImages.push([result.paths.indexOf(path), slots.get(value.source)]);
@@ -135,10 +135,9 @@ for (const { name, parts } of [previews, ...sheets]) fs.writeFileSync(`assets/${
 const main = received.get("main"), body = main.subarray(8 + main.readUInt32LE(0) + (-main.readUInt32LE(0) & 7));
 const json = Buffer.from(JSON.stringify(index)), head = Buffer.alloc(8);
 head.writeUInt32LE(json.length);
-const write = (name, data) => fs.writeFileSync(`assets/${name}.bin.gz`, gzipSync(data, { level: 9 }));
+const write = (name, data) => fs.writeFileSync(`assets/${name}.pack`, gzipSync(data, { level: 9 }));
 write("street", Buffer.concat([head, json, Buffer.alloc(-json.length & 7), body]));
 for (const [name, data] of received) if (!/^(image\d+|main)$/.test(name)) write(name, data);
 
 await bundle(release.code + `\nfunction bakedObjects() { return [${paths.join(", ")}]; }`, "assets/game.js", {}, true);
 await esbuild.build({ entryPoints: ["src/street/worker.js"], bundle: true, format: "iife", target: "chrome109", minify: true, outfile: "assets/worker.js" });
-fs.copyFileSync("src/index.html", "index.html");

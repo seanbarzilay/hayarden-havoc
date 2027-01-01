@@ -1,6 +1,5 @@
 // Build-time half of restore.js: turns the generated street into binary packs.
 import { P, Zt, ne, on, de, or, tn, Le, Qe, Ar, On, _s, dt } from "../three.js";
-
 import { flags, strides } from "./pack.js";
 
 const cellSize = 96;
@@ -22,7 +21,7 @@ export class Packer {
     return [array.constructor.name, at, array.length];
   }
   finish(head) {
-    let json = new TextEncoder().encode(JSON.stringify(head));
+    const json = new TextEncoder().encode(JSON.stringify(head));
     const start = 8 + json.length + (-json.length & 7), out = new Uint8Array(start + this.length);
     new DataView(out.buffer).setUint32(0, json.length, true);
     out.set(json, 8);
@@ -50,7 +49,7 @@ class GeometryLibrary {
     for (const { meta, data } of this.list) {
       info.push(meta.n, meta.i, flags.reduce((sum, key, bit) => sum + (meta[key] ? 1 << bit : 0), 0));
       bounds.push(...meta.p ?? [], ...meta.uv ?? [], ...meta.sphere ?? []);
-      for (const name in data) streams[name].push(name === "wide" ? data[name] : differences(data[name], strides[name] ?? 1));
+      for (const name in data) streams[name].push(name === "wide" ? data[name] : differences(data[name], strides[name]));
     }
     const out = { info: packer.add(Uint32Array.from(info)), bounds: packer.add(Float32Array.from(bounds)) };
     for (const name in streams) if (streams[name].length) out[name] = packer.add(concat(streams[name]));
