@@ -187,22 +187,25 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
     for (const { mesh, limit, x: cx, z: cz, radius } of chunks)
       if (mesh && limit) mesh.visible = (cx - x) ** 2 + (cz - z) ** 2 <= (limit + radius) ** 2;
   }
+  // Wrecked props rest on these points, so play cannot start without them.
+  async function loadContacts() {
+    const contacts = await openPack(base + "contacts.pack");
+    for (const [points, source] of clouds) {
+      const columns = contacts.view(source), n = columns.length / 3;
+      for (let j = 0; j < points.length; j++) points[j] = columns[j % 3 * n + Math.floor(j / 3)] / 1e3;
+    }
+  }
   // Loads what stands around the title. The rest streams in while it is on screen.
   async function open() {
-    const first = [...packs.filter(pack => pack.opening).map(pack => () => loadPack(pack)),
+    const first = [loadContacts, ...packs.filter(pack => pack.opening).map(pack => () => loadPack(pack)),
       ...chunks.filter(chunk => chunk.opening).map(chunk => () => addChunk(chunk))];
     // The dog and other moving characters use these, so no street cell asks for them.
     for (const id of head.castImages) first.push(() => loadImage(id));
     let done = 0;
     await Promise.all(first.map(job => job().then(() => onProgress(++done / first.length))));
   }
-  // What play can start without: contact points, full textures and baked ground shade.
+  // What play can start without: full textures and baked ground shade.
   async function finish() {
-    const contacts = await openPack(base + "contacts.pack");
-    for (const [points, source] of clouds) {
-      const columns = contacts.view(source), n = columns.length / 3;
-      for (let j = 0; j < points.length; j++) points[j] = columns[j % 3 * n + Math.floor(j / 3)] / 1e3;
-    }
     sharp = true;
     const ground = await openPack(base + "ground.pack");
     setGround(ground.view(ground.head.field));
