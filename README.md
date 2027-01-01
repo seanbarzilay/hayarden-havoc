@@ -15,10 +15,11 @@ npx http-server .
 | WASD or arrow keys | Move |
 | Shift | Sprint |
 | Space | Bark and dash |
-| F or left click | Bite a nearby enemy, prop or vehicle |
+| F or left click | Attack with your weapon or bite a prop or vehicle |
 | X or right click | Dodge in Free roam. Move to pick a direction or stand still to hop back. |
 | H | Eat a healing biscuit |
-| B | Challenge Mother Goose near the north lawn |
+| B | Challenge the nearby park boss |
+| I | Open stats and weapons |
 | M or tap the minimap | Pause and open the street map |
 | J | Jump onto cars and street furniture |
 | V | Switch between the normal and low chase cameras |
@@ -143,7 +144,7 @@ Custom relays keep a best total and stage times for each code. Replays show how 
 
 ## Menu and activities
 
-Press **Esc** or tap **Menu** during play. Turn on **Golden hour** for long shadows, or **Dog companion** for a smaller tricolor dog who follows you and reacts when you bark. **Badges** tracks 81 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
+Press **Esc** or tap **Menu** during play. Turn on **Golden hour** for long shadows, or **Dog companion** for a smaller tricolor dog who follows you and reacts when you bark. **Badges** tracks 91 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
 
 **Photo mode** freezes the action. Drag or use the arrow keys to orbit, zoom with the slider or wheel and use **Turn around** for the opposite view. Toggle **Look here** to have him turn toward the camera with a slight head tilt. Toggle it again to restore his original pose. Zoom all the way in for a portrait. **Save PNG** captures the street and dog with attribution. The grid and controls stay out of the photo. Pedestrians standing between the lens and the dog are hidden for that shot.
 
@@ -163,22 +164,49 @@ Select **Menu → Time trials** and choose a course. Starting a trial leaves the
 
 Tap the clock to see course options. Visiting another destination ends the current trial and resets any fetch streak. The five routes have 63 gates in total.
 
-## Mother Goose and the north lawn
+## Stats & weapons
 
-Select **Mother Goose** on the title screen or in **Menu → Play**. To walk in, head to the banners on the north lawn in Ramat Gan National Park. **Jump to… → Mother Goose** takes you to the entrance. Press **B** or tap the challenge there.
+Choose **Stats & weapons** on the title screen, press **I** in play or tap the level under the life bar. The character screen pauses the action. Choose from 24 weapons and compare reach, stamina cost, damage and attack time. Wild Fangs, Bronze Sword and Reed Bow are available immediately. The last weapon unlocks at level 11.
 
-The camera locks onto Mother Goose. Use **A/D** to circle her and **W/S** to close the gap or back off. The stick does both on touchscreens. Dodge across a charge, back away from a beak thrust or jump over a wing sweep. At half life she gains a jumping slam and can peck twice in a row. Watch the red ground markings and jump as she starts to descend.
+Gain 25 XP for a street enemy, 55 XP for a park elite and 30 XP the first time you clear each mission. Bosses award 125–200 XP and finishing Four Crowns adds 200 more. Each level up to 30 gives one point to spend. Refund all points for free to try another build.
 
-- The red bar is life. Each duel starts with 100 life and two biscuits that heal 45 each.
-- The green bar is stamina. Dodging costs 28 and a bite that connects costs 15. A well-timed dodge refunds 18. Pause between attacks to recover.
-- **Space** sends a bark pulse without moving you. Fill the gold bar under her life bar to stagger her. Bites do more damage during openings and even more when she staggers.
-- **Retry** restarts the fight at full life. Use **Menu → Leave duel** to return to the park. Victory earns the **Sovereign of the lake** badge and **Lake Gold** collar. Best times are stored on this device.
+| Attribute | Each point adds |
+| --- | --- |
+| Vitality | 12 maximum life |
+| Endurance | 8 maximum stamina |
+| Power | 7.5% attack damage |
+| Agility | 4% attack speed and stamina recovery rate |
 
-In Free roam, feral rats, hooded crows and gosling guards defend patches of pavement and grass. Watch for their warning rings. Bite, bark or land a jump near them to drive them away. Each one restores up to 12 life and adds a biscuit if you have fewer than three. These healing supplies are separate from the 20 collectible treats. Drive off five in one outing to earn **Street guardian**. Life gradually returns out of combat. Losing to wildlife returns you to the shops at #94 when you respawn. Wildlife pauses during missions, time trials and the park duel.
+Each attribute accepts up to ten points. Enemy life and damage increase with your level. Your character, equipment, contracts and records save in this browser when storage is available.
+
+**F**, left click or the touch attack button uses your equipped weapon in Free roam and boss battles. Try the Gate Shield to block during a bash, the Sun Disc to hit on the way back, or the Ember Staff to charge a bolt with a bark. Weapon descriptions explain each special move. Timed games and missions retain their usual bite controls.
+
+## Boss hunts and wildlife contracts
+
+Choose **Boss hunts** from the title, Play menu or Objectives. Pick a portrait for a duel. To approach on foot, follow the banners in Ramat Gan National Park, then press **B** or tap the challenge button. Each arena is also a **Jump to…** destination.
+
+| Boss | Arena | What to watch for |
+| --- | --- | --- |
+| Mother Goose | North lawn | Dodge charges sideways. Jump the wing sweep and the slam. |
+| Glass Scorpion | East meadow | Move out of venom circles after a sting. |
+| Sunset Jackal | South lawn | Jump the expanding sun ring and watch for a second rush. |
+| Amber Queen | West grove | Avoid the amber traps and dodge both stings. |
+
+The camera locks onto the boss. Use **A/D** to circle and **W/S** to close the gap or back off. The stick does both on touchscreens. Watch the red ground markings before the attack lands.
+
+- The red bar shows life. Each standalone duel starts with full life and two biscuits. **H** restores up to 45 life per biscuit.
+- The green bar shows stamina. Dodging costs 28. A well-timed dodge refunds 18. Pause between attacks to recover.
+- **Space** sends a bark pulse without moving you. Fill the gold bar under the boss’s life bar to stagger it. Attack during openings for extra damage.
+- Each boss changes attacks at half life. The original orchestral score *Court of Thorns* switches to its second movement. **Boss music** on the hunt screen controls it separately from the main mute button.
+- **Retry** restarts the fight. **Menu → Leave arena** returns you to the park. Defeat Mother Goose to unlock the Lake Gold collar. Each boss has a separate badge for winning without using a biscuit.
+
+**Four Crowns** challenges you to win all four fights in order. Carry over your life and biscuits, recovering up to 25 life and one biscuit after each victory. Your total fight time is recorded after the fourth win. Defeat restarts the rush from the first boss.
+
+Open **Wildlife contracts** to travel near any of 18 species. The arrow points toward your target. Watch for a warning ring or lane, then attack, bark or land a jump nearby. Each enemy you drive away restores life and gives a biscuit if you have fewer than three. These supplies are separate from the 20 collectible treats. Life gradually returns out of combat. Respawning after a wildlife defeat returns you to the shops at #94. Wildlife pauses during missions, time trials and boss battles.
 
 ## Exploring the neighborhood
 
-Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 62 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
+Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 65 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
 
 The minimap keeps north at the top. Use **Zoom in** on the full map to center on your pin or your dog. The gold arrow shows which way the dog faces. Press **M** to pause, then pick a place or tap a street. Visited places have blue-gray dots and check marks in the list. Pick **Nearest unvisited place** to work toward the City guide badge. The mint marker shows the direction and straight-line distance to your waypoint. In Free roam you can also choose **Jump here** for a named destination.
 
@@ -224,7 +252,7 @@ Golden hour lowers the sun and warms the sky, fog and direct light. The street r
 
 ### Loading and the build
 
-`index.html` loads `assets/game.js`. The street generator does not ship with it. `npm run build` runs the generator once in Chrome and stores the result in `assets`, which is committed so GitHub Pages can serve it as is. Run the build after changing anything in `src`:
+`index.html` loads `assets/game.js`. The street generator does not ship with it. `npm run build` runs the generator once in Chrome and stores the result in `assets`, which is committed so GitHub Pages can serve it as is. Keep the `music` and `portraits` directories alongside `assets` when deploying. Run the build after changing anything in `src`.
 
 ```sh
 npm ci

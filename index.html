@@ -577,6 +577,207 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
   body.duel.touch #bite{right:calc(var(--safe-right) + 15px)}
   #fight-result{padding:18px}
 }
+#hunts{padding:clamp(13px,3vw,26px);background:radial-gradient(ellipse at 25% 0,#26433f,#0f1b1d 73%);width:min(830px,95vw);max-height:93dvh;color:#ffefd5;border:1px solid #c5a578aa;border-radius:18px;overscroll-behavior:contain}
+#hunts::backdrop{background:#061319c9}
+#hunts header,#hunts footer,#hunts summary,#rush-hunt,#patrol-list button{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#hunts h2{font:700 clamp(1.6rem,4vw,2.1rem)/1 Georgia,serif;margin:7px 0 0}
+#hunts button,#hunt-objectives{border:1px solid #e5c89066;background:#233537;font-size:.83rem;border-radius:9px;padding:10px 14px;font-weight:720}
+#hunt-lineup,#patrol-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#hunt-lineup{margin:18px 0 12px}
+#hunt-lineup button{--glow:#37766e;display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 28%,var(--glow),#151c21 69%)}
+#hunt-lineup button:nth-child(2){--glow:#96543c}
+#hunt-lineup button:nth-child(3){--glow:#514680}
+#hunt-lineup img{width:100%;height:clamp(114px,23vh,196px);object-fit:contain;filter:drop-shadow(0 7px 8px #0a11157a);margin-top:6px}
+#hunt-lineup div{padding:10px 14px 14px;flex:1;display:flex;flex-direction:column}
+#hunt-lineup small{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:#ffcb86}
+#hunt-lineup b{font:700 clamp(1.03rem,2.4vw,1.38rem) Georgia,serif;margin:4px 0 7px}
+#hunt-lineup span,#patrol-list small,#rush-hunt span,#hunts footer>span,#patrol p{font-size:.76rem;color:#dfdfd7;font-weight:500;line-height:1.36}
+#hunt-lineup span{margin-bottom:13px}
+#hunt-lineup strong,#hunt-time,#score-toggle span,#contract-count{margin-top:auto;color:#8de6cb}
+#hunts #rush-hunt{width:100%;background:linear-gradient(104deg,#593727,#282222);padding:12px;text-align:left;gap:18px}
+#rush-hunt b,#hunt-time{white-space:nowrap;color:#ffce87;margin:auto 0}
+#rush-hunt b{font:700 1.07rem Georgia,serif}
+#hunts button:hover,#hunts #rush-hunt:hover{border-color:#ffce75;box-shadow:inset 0 0 18px #ffe8b516}
+#hunts summary{cursor:pointer;font-size:.88rem;font-weight:720;padding:14px 0}
+#contract-count::after{content:" ＋"}
+#patrol[open] #contract-count::after{content:" −"}
+#patrol p{margin:0 0 12px}
+#patrol-list{padding-bottom:12px}
+#patrol-list button{text-align:left;display:block;padding:9px}
+#patrol-list small{display:block;margin-top:3px}
+#patrol-list .done{color:#8de6cb}
+#hunts footer{border-top:1px solid #f5d6ac33;padding-top:10px}
+#hunts #score-toggle{font-size:.75rem;white-space:nowrap}
+#guide #hunt-objectives{width:100%;margin:8px 0;color:#ffdf99;min-height:36px}
+#guide #goose-menu{color:#ffdd9a}
+#guide #goose-menu small{font-weight:500}
+#matriarch[data-boss=scorpion] #boss-track{border-color:#f18860}
+#matriarch[data-boss=jackal] #boss-track{border-color:#9cdcd6}
+#gauntlet-step{color:#ffcd81;font-size:.72rem;letter-spacing:.05em}
+@media(max-width:600px){
+ #hunts{max-height:94dvh}
+ #hunts .eyebrow{font-size:.54rem}
+ #hunt-lineup{grid-template-columns:1fr;gap:7px;margin:12px 0 8px}
+ #hunt-lineup button{flex-direction:row;align-items:center;background:radial-gradient(ellipse at 12% 40%,var(--glow),#151c21 61%)}
+ #hunt-lineup img{width:29%;height:95px;margin:0}
+ #hunt-lineup div{padding:9px}
+ #hunt-lineup b{font-size:1.13rem;margin:3px 0}
+ #hunt-lineup span{font-size:.7rem;margin:0 0 6px}
+ #hunt-lineup strong,#hunt-time{font-size:.72rem}
+ #hunts #rush-hunt{display:grid;grid-template-columns:1fr auto;gap:6px;padding:10px}
+ #rush-hunt span{grid-row:2;grid-column:1/-1;font-size:.69rem}
+ #patrol-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #hunts footer>span{font-size:.69rem}
+ #matriarch .boss-caption strong{font-size:1rem}
+ #gauntlet-step{font-size:.6rem}
+}
+#loadout{background:#112422;color:var(--paper);border:1px solid #efce945c;border-radius:17px;width:min(940px,96vw);max-width:96vw;max-height:94dvh;padding:0;box-shadow:0 18px 68px #06141366;overflow:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums;scrollbar-color:#47716b #112422}
+#loadout::backdrop{background:#061816c9}
+#loadout header,#loadout .ld-line,#loadout .ld-stat{display:flex;justify-content:space-between;align-items:center;gap:7px}
+#loadout header{position:sticky;top:0;z-index:1;background:linear-gradient(108deg,#1c3935,#152c29);border-bottom:1px solid #e4d0ab36;padding:16px 22px}
+#loadout h2{letter-spacing:-.035em;font-size:clamp(1.25rem,4.6vw,1.54rem);line-height:1.2;margin:5px 0 0}
+#loadout button{border-radius:8px;border:1px solid #e4e5bf38;min-height:42px;font-size:.81rem;font-weight:750;background:#213e39}
+#loadout button:not(:disabled):hover{background:#30574f;border-color:#7ae4cc}
+#loadout button:disabled{cursor:default}
+#loadout #ld-close{background:#ffca80;color:#162a26;border:0;padding:9px 18px;font-size:.86rem}
+#loadout #ld-close:hover{background:#ffdc9c}
+#loadout h3{font-size:.77rem;letter-spacing:.1em;color:#f2cc92;text-transform:uppercase;margin:0}
+#loadout p,#loadout .ld-line span{margin:0;font-size:.76rem;color:#c2d9cf;line-height:1.42}
+#loadout p{margin-top:7px}
+#loadout .ld-body{display:grid;grid-template-columns:260px 1fr;gap:22px;padding:20px 22px}
+#loadout .ld-level{background:linear-gradient(118deg,#284840,#1c3432);padding:13px;border-radius:10px;border:1px solid #88e0c32b}
+#loadout #ld-level{font-size:1.15rem;color:#ffe4b1}
+#loadout #ld-xp,#loadout #ld-count{font-size:.71rem;font-weight:680;color:#9de3cd}
+#loadout .ld-track{background:#091c1c;height:7px;border-radius:4px;overflow:hidden;margin:8px 0 10px}
+#ld-progress{display:block;height:100%;background:linear-gradient(90deg,#4cc7aa,#abead1)}
+#loadout .ld-heading{margin:21px 0 3px}
+#loadout #ld-points{background:#2e4840;color:#bce4d4;font-size:.7rem;font-weight:800;padding:3px 9px;border-radius:12px}
+#loadout #ld-points.available{background:#ffca80;color:#182c26}
+#loadout .ld-stat{border-bottom:1px solid #ffffff19;padding:12px 0}
+#ld-attributes .ld-line{justify-content:start}
+#ld-attributes b{font-size:.91rem}
+#ld-attributes .ld-line span{color:#9fbeb4;font-size:.65rem}
+#ld-attributes .ld-stat strong{font-size:.79rem;color:#99e4cf}
+#ld-attributes .ld-stat small{display:block;color:#c5d6ce;font-weight:500;font-size:.7rem;margin-top:4px}
+#ld-attributes button{min-width:42px;font-size:1.3rem;padding:0}
+#ld-attributes button:disabled,#loadout #ld-reset:disabled{color:#849d98;background:#162f2c;border-color:#ffffff15}
+#ld-attributes button:last-child:not(:disabled){color:#ffce84;border-color:#ffcd8882}
+#loadout #ld-reset{width:100%;margin-top:14px;color:#ffdda6}
+#loadout #ld-nosave{color:#ffb495}
+#ld-rack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px}
+#loadout #ld-selected{color:#ffe3ba}
+#ld-rack button{display:flex;flex-direction:column;align-items:stretch;gap:7px;text-align:left;padding:11px;background:linear-gradient(118deg,#203d39,#1a3330);color:#ffefd3}
+#ld-rack button[aria-pressed=true]{background:linear-gradient(118deg,#245347,#1a3c37);border-color:#83e8c7;box-shadow:inset 3px 0 #83e8c7}
+#ld-rack button:disabled{color:#c0cbc4;background:#162e2b;border-color:#c5d6ce1f}
+#ld-rack button:disabled svg{filter:grayscale(1);opacity:.68}
+#ld-rack button>span{display:flex;align-items:center;gap:9px}
+#ld-rack svg{width:43px;height:43px;flex:none;background:#0c201f;border-radius:10px;padding:4px}
+#ld-rack .ld-copy{flex:1}
+#ld-rack b{display:flex;justify-content:space-between;gap:5px;align-items:center;font-size:.84rem;line-height:1.17}
+#ld-rack em{font-style:normal;font-size:.63rem;white-space:nowrap;color:#efcd93}
+#ld-rack button[aria-pressed=true] em{color:#84ebca}
+#ld-rack small{display:block;color:#bed3ca;font-size:.71rem;font-weight:500;line-height:1.27;margin-top:4px}
+#ld-rack .ld-values{justify-content:space-between;border-top:1px solid #edf0c817;padding-top:6px;margin-top:auto;gap:4px}
+#ld-rack .ld-values span{font-size:.68rem;line-height:1.2;white-space:nowrap;font-weight:650}
+#ld-rack .ld-values small{font-size:.6rem;margin:0 0 2px}
+@media(max-width:900px){
+  #loadout .ld-body{grid-template-columns:230px 1fr;gap:14px;padding:15px}
+  #ld-rack button{padding:9px}
+  #ld-rack svg{width:35px;height:35px}
+}
+@media(max-width:780px){
+  #loadout .ld-body{display:block}
+  #loadout header{padding:11px 14px}
+  #loadout section+section{margin-top:22px}
+  #loadout .ld-stat{padding:8px 0}
+  #loadout .ld-heading{margin-top:14px}
+  #ld-attributes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+}
+@media(max-width:530px){
+  #loadout .ld-body{padding:12px}
+  #ld-rack,#ld-attributes{grid-template-columns:1fr}
+  #ld-rack svg{width:43px;height:43px}
+  #ld-rack button{padding:10px 12px}
+  #ld-rack .ld-values span{font-size:.75rem}
+}
+#loadout .ld-tools{display:flex;gap:6px;margin:10px 0}
+#loadout select{border:1px solid #e4e5bf38;border-radius:7px;flex:1;min-width:0;font:600 .77rem system-ui;color:#efe5d3;background:#213e39;padding:7px;min-height:36px}
+#ld-weapons{scroll-margin-top:82px}
+#loadout #ld-jump{display:none}
+@media(min-width:781px) and (min-height:735px){
+  #loadout .ld-body section:first-child{position:sticky;top:98px;align-self:start}
+}
+@media(max-width:780px){
+  #loadout #ld-jump{display:block;margin:6px 0 -4px;padding:0;min-height:34px;border:0;color:#ffda9a;background:none}
+}
+.hero-links{display:flex;gap:8px;align-items:stretch;margin-top:10px}
+#title .hero-links #boss-start{margin:0}
+#hero-start{border:1px solid #ffd08588;background:#192c2af2;border-radius:8px;color:#ffdfa9;font-weight:750;font-size:.86rem;padding:7px 14px}
+#hero-start:hover{background:#285049}
+#hunt-lineup{grid-template-columns:repeat(4,minmax(0,1fr))}
+#hunt-lineup button:nth-child(4){--glow:#936119}
+#hunts{width:min(940px,95vw)}
+#vitals{display:grid;grid-template-columns:auto auto;gap:5px 10px}
+#heal{grid-column:2;grid-row:1/3}
+#hero-hud{position:relative;grid-row:2;grid-column:1;pointer-events:auto;font-size:.65rem;background:#0b1818;border:0;border-radius:3px;color:#f6d194;line-height:1.2;padding:2px 2px 5px;font-weight:720}
+#xp-meter{position:absolute;bottom:0;left:0;height:2px;background:#f5c670}
+#bark-status{top:calc(var(--safe-top) + 101px)}
+body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
+#hunts button:disabled{opacity:.6;cursor:default}
+@media(max-width:1020px){
+ #bark-status{top:calc(var(--safe-top) + 44px)}
+ #boss-track{top:calc(var(--safe-top) + 97px)}
+ #fight-hint{top:calc(var(--safe-top) + 164px)}
+ #tell-track{top:calc(var(--safe-top) + 193px)}
+}
+@media(max-width:780px){
+ #hunt-lineup{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #hunt-lineup img{height:106px}
+}
+@media(max-width:720px) and (orientation:portrait){
+ #vitals{gap:4px}
+ #vitals>div{width:111px}
+ #hero-hud{font-size:.6rem;min-height:20px}
+ #hero-start{font-size:.74rem;padding:5px 9px}
+ #title .hero-links #boss-start{padding:5px 9px;gap:5px}
+ #quarry,#challenge{top:calc(var(--safe-top) + 245px)}
+ #boss-track{top:calc(var(--safe-top) + 88px)}
+ #fight-hint{top:calc(var(--safe-top) + 151px)}
+ #tell-track{top:calc(var(--safe-top) + 181px)}
+ body.touch #bite{padding-inline:1px}
+ body.touch.duel #field-note{top:calc(var(--safe-top) + 192px)}
+}
+@media(max-width:600px){
+ #hunt-lineup{grid-template-columns:1fr}
+ #hunt-lineup img{height:85px}
+ #hunt-lineup span{font-size:.69rem}
+ #hunt-lineup b{font-size:1rem}
+ #hunt-lineup div{padding:7px 9px}
+ #hunt-lineup button{min-height:86px}
+ #gauntlet-step{letter-spacing:0}
+}
+@media(max-width:365px){
+ #title #boss-start span{display:none}
+ #title #boss-start{white-space:nowrap}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #boss-track{top:calc(var(--safe-top) + 11px)}
+ #fight-hint{top:calc(var(--safe-top) + 74px)}
+ #tell-track{top:calc(var(--safe-top) + 97px)}
+ #bark-status{top:calc(var(--safe-top) + 44px)}
+ #vitals{gap:2px}
+ #hero-hud{font-size:.55rem}
+ .hero-links{margin-top:5px}
+ #hero-start{font-size:.67rem;padding:3px 7px}
+ #title #boss-start span{display:none}
+}
+@media(max-height:410px) and (orientation:landscape){
+ body.touch #navigator{top:calc(var(--safe-top) + 145px);bottom:auto;height:var(--diam)}
+ body.touch #navigator :is(#map-progress,#pin-distance){left:calc(100% + 7px);top:calc(16px - var(--diam));transform:none}
+}
+@media(max-height:350px) and (orientation:landscape){
+ body.touch #navigator{left:calc(var(--safe-left) + 120px)}
+}
 </style>
 <link rel="preload" href="assets/game.js" as="script">
 <link rel="preload" href="assets/street.pack" as="fetch" crossorigin>
@@ -585,16 +786,19 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
 <section class="panel" id="title">
   <div class="eyebrow"><i></i> RAMAT GAN, ISRAEL &nbsp; / &nbsp; <span lang="he">הירדן 94</span></div>
   <h1>HaYarden<br> <span>Havoc</span></h1>
-  <p>Fly a kite, rescue toy seals or play pinball. Pick from 220 missions or race the clock in a 60-second round.</p>
+  <p>Challenge four park bosses, hunt wildlife or take on 220 missions across Ramat Gan.</p>
   <div class="start-actions">
     <button class="primary" id="play" disabled>Play <span aria-hidden="true">→</span></button>
     <button id="explore" type="button" disabled aria-label="Explore without a timer">Free roam</button>
     <button id="open-missions" disabled>Objectives</button>
   </div>
+  <div class="hero-links">
   <button id="boss-start" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 6 6 4-9 4 9 6-6-3 12H5Zm3 14h14v2H5Z"/></svg>
-    Mother Goose <span>Park boss →</span>
+    Boss hunts <span>4 bosses →</span>
   </button>
+  <button id="hero-start" disabled>Stats &amp; weapons</button>
+  </div>
   <div class="controls-help">
     <span class="desktop-help"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> move</span>
     <span class="desktop-help"><kbd>Space</kbd> bark + dash</span>
@@ -653,9 +857,9 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
   <span id="map-progress"></span>
   <span id="pin-distance"></span>
 </div>
-<button id="bite" type="button" aria-label="Bite" aria-keyshortcuts="F" title="Bite a nearby prop or car (F)">
+<button id="bite" type="button" aria-label="Attack" aria-keyshortcuts="F" title="Attack enemies or bite nearby props (F)">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4Q12 0 22 4L20 13L16 7L13 11L10 7L6 12ZM3 15L7 18L10 14L13 18L17 14L21 16L21 20Q12 24 3 20Z"/></svg>
-  BITE <kbd>F</kbd>
+  <span id="attack-name">BITE</span> <kbd>F</kbd>
 </button>
 <div id="field-note" role="status"></div>
 <dialog id="atlas" aria-labelledby="map-heading">
@@ -685,20 +889,67 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
     <div class="gauge" aria-label="Life"><i id="life"></i></div>
     <div class="gauge" aria-label="Stamina"><i id="energy"></i></div>
   </div>
+  <button id="hero-hud" aria-keyshortcuts="I" title="Stats and weapons (I)"><span id="rank"></span><i id="xp-meter"></i></button>
   <button id="heal" aria-keyshortcuts="H" title="Eat a biscuit to recover 45 life (H)"><b>Heal <kbd>H</kbd></b><span id="food"></span></button>
 </div>
 <button id="dodge" class="trick" hidden aria-keyshortcuts="X" title="Dodge in the direction of movement (X)">Dodge <kbd>X</kbd></button>
-<button id="challenge" hidden aria-keyshortcuts="B">Challenge Mother Goose <kbd>B</kbd></button>
+<button id="challenge" hidden aria-keyshortcuts="B"><span id="challenge-name">Challenge Mother Goose</span> <kbd>B</kbd></button>
 <div id="quarry" hidden><strong id="species"></strong><div class="gauge"><i id="foe-life"></i></div></div>
 <div id="matriarch" hidden>
   <div id="boss-track">
-    <div class="boss-caption"><strong>Mother Goose</strong><span id="boss-state"></span></div>
+    <div class="boss-caption"><strong id="boss-name">Mother Goose</strong><span id="gauntlet-step"></span><span id="boss-state"></span></div>
     <div class="gauge"><i id="boss-life"></i></div>
     <div class="gauge" title="Guard break"><i id="guard"></i></div>
   </div>
   <div id="fight-hint"></div><div id="tell-track"><i id="tell"></i></div>
   <div id="bark-status">Bark <span id="pulse"></span></div>
 </div>
+<dialog id="hunts" aria-labelledby="hunt-heading">
+  <header><div><div class="eyebrow">Ramat Gan · National Park</div>
+    <h2 id="hunt-heading">Boss hunts</h2></div><button id="hunt-back">Back</button></header>
+  <div id="hunt-lineup"></div>
+  <button id="rush-hunt"><b>Four crowns</b><span>Fight all four in order with one life bar. Recover 25 life and one biscuit between battles.</span><strong id="hunt-time"></strong></button>
+  <details id="patrol"><summary>Wildlife contracts <span id="contract-count"></span></summary>
+    <p>Choose a target to travel nearby. Drive it off with bites, barks or a landing. Progress saves across outings.</p>
+    <div id="patrol-list"></div>
+  </details>
+  <footer><span>Starting a hunt ends your current activity.</span><button id="score-toggle">Boss music <span>On</span></button></footer>
+</dialog>
+<dialog id="loadout" aria-labelledby="ld-title">
+  <header>
+    <div><div class="eyebrow"><i></i> Character</div><h2 id="ld-title">Stats &amp; weapons</h2></div>
+    <button id="ld-close" autofocus>Done</button>
+  </header>
+  <div class="ld-body">
+    <section aria-label="Character stats">
+      <div class="ld-level">
+        <div class="ld-line"><strong id="ld-level"></strong><span id="ld-xp"></span></div>
+        <div class="ld-track"><i id="ld-progress"></i></div>
+        <p id="ld-next"></p>
+        <button id="ld-jump">Browse weapons ↓</button>
+      </div>
+      <div class="ld-line ld-heading"><h3>Attributes</h3><span id="ld-points" role="status"></span></div>
+      <div id="ld-attributes"></div>
+      <button id="ld-reset">Refund all points</button>
+      <p>Each level gives one point. You can reassign points for free.</p>
+      <p id="ld-nosave" role="alert" hidden>Storage unavailable. Changes last for this session.</p>
+    </section>
+    <section aria-labelledby="ld-weapons">
+      <div class="ld-line"><h3 id="ld-weapons">Weapons</h3><span id="ld-count"></span></div>
+      <p id="ld-selected" role="status"></p>
+      <div class="ld-tools">
+        <select id="ld-filter" aria-label="Show weapons">
+          <option value="all">All weapons</option><option value="ready">Unlocked</option><option value="locked">Locked</option>
+        </select>
+        <select id="ld-sort" aria-label="Sort weapons">
+          <option value="unlock">Unlock level</option><option value="damage">Most damage</option>
+          <option value="reach">Longest reach</option><option value="cooldown">Fastest attack</option><option value="cost">Least stamina</option>
+        </select>
+      </div>
+      <div id="ld-rack"></div>
+    </section>
+  </div>
+</dialog>
 <dialog id="fight-result" aria-labelledby="outcome">
   <div class="eyebrow" id="encounter"></div><h2 id="outcome"></h2>
   <p id="run-result"></p>
@@ -721,12 +972,13 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
       <button id="guide-photo">Photo mode <kbd>C</kbd></button>
       <button id="sunset" aria-pressed="false">Golden hour <span></span></button>
       <button id="low-view" aria-pressed="false">Low camera <kbd>V</kbd><span></span></button>
+      <button id="hero-menu">Stats &amp; weapons <kbd>I</kbd></button>
       <button id="buddy" aria-pressed="false">Dog companion <span></span></button>
     </div>
-    <button id="leave-duel" hidden>Leave duel → North lawn</button>
-    <button id="goose-menu"><b id="goose-title">Mother Goose · National Park →</b>
-      <small>Start a duel on the north lawn. Strafe around her, dodge through attacks and bark to break her guard. Bite when she staggers.</small>
-      <small>Free roam · X or right click to dodge · H to heal · Landing a jump hits nearby enemies.</small>
+    <button id="leave-duel" hidden>Leave arena</button>
+    <button id="goose-menu"><b id="goose-title">Boss hunts →</b>
+      <small>Four park bosses, a boss rush and 18 wildlife contracts. Bark to break guards and attack during openings.</small>
+      <small>X or right click to dodge · H to heal · F to attack · I for weapons</small>
     </button>
     <h3>Timed games</h3>
     <div class="rounds">
@@ -743,6 +995,7 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
     <p id="play-tip"></p>
   </section>
   <section id="page-missions" hidden>
+    <button id="hunt-objectives">Boss hunts &amp; wildlife contracts →</button>
     <div id="round-goals"></div>
     <div id="mission-current" hidden><b id="mission-active"></b><button id="mission-retry">Retry</button><button id="mission-stop">End mission</button></div>
     <p id="mission-warning"></p>
