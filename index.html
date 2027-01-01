@@ -467,6 +467,116 @@ body.reduced #mission-meter{transition:none}
     #mission-strip[data-rope=go] svg{stroke:#15443d}
     #mission-strip[data-rope=go] #mission-meter{background:#0b6b5c}
     #mission-strip[data-rope=retry] #mission-detail{color:#ffd48a}
+#title #boss-start,#goose-menu,#challenge,#retreat{
+  border:1px solid #d7ae72a1;border-radius:8px;background:linear-gradient(108deg,#382a23f5,#241e20e8);color:#ffdfa9;
+  font-size:.88rem;font-weight:750;padding:10px 14px
+}
+#title #boss-start{display:flex;align-items:center;gap:14px;margin-top:12px}
+#boss-start span{font-size:.62rem;text-transform:uppercase;letter-spacing:.15em;color:#f4bf74}
+#boss-start svg{width:21px;height:21px;fill:#ffd48a}
+#title #boss-start:hover,#goose-menu:hover,#challenge:hover,#retreat:hover{background:#673c2b}
+#goose-menu{width:100%;text-align:left;margin-top:12px}
+#goose-menu small{display:block;line-height:1.5;font-weight:500;color:#f3debf;margin-top:4px}
+#danger,#vitals,#challenge,#quarry,#matriarch,#boss-track,#fight-hint,#tell-track,#bark-status{
+  position:fixed;z-index:3;pointer-events:none;font-variant-numeric:tabular-nums
+}
+#danger{inset:0;opacity:0;box-shadow:inset 0 0 13vmin 3vmin #ad2114;z-index:1}
+body.taking-photo :is(#danger,#vitals,#challenge,#quarry,#matriarch){visibility:hidden}
+#vitals,#quarry,#boss-track,#fight-hint,#bark-status{
+  background:linear-gradient(115deg,#101f20f5,#172426e3);border:1px solid #eaca905c;
+  box-shadow:0 3px 10px #0b121333;border-radius:10px;padding:8px 12px
+}
+#vitals{display:flex;left:calc(var(--safe-left) + 12px);top:calc(var(--safe-top) + 91px);align-items:center;gap:12px;padding:6px 8px 6px 12px}
+#vitals>div{width:clamp(124px,14vw,225px);font-size:.74rem;line-height:1}
+#vitals b span:first-child{color:#ff8571}
+.gauge{height:9px;margin-top:4px;border-radius:2px;overflow:hidden;background:#070e10}
+.gauge i,#tell{display:block;height:100%;background:linear-gradient(#ff9374,#e04736)}
+.gauge+.gauge{height:5px}
+#energy{background:#7be5b6}
+#heal{pointer-events:auto;min-width:57px;min-height:44px;border:1px solid #deb97b91;color:#ffdc9f;background:#564027;border-radius:7px;font-size:.7rem}
+#heal span{display:block;font-size:.8rem;font-weight:800}
+#heal:disabled,#dodge:disabled{cursor:default;filter:saturate(.4);opacity:.68}
+#dodge{right:calc(var(--safe-right) + 399px);color:#96f7dc;border-color:#89decbba}
+#quarry,#challenge,#boss-track,#fight-hint,#tell-track{left:50%;transform:translateX(-50%);white-space:nowrap}
+#quarry,#challenge{top:calc(var(--safe-top) + 164px);min-width:152px;text-align:center;font-size:.79rem}
+#quarry .gauge{height:5px}
+#challenge{pointer-events:auto;font-size:.9rem}
+body.duel :is(#stats,#navigator,#mission-strip,#trial-strip,#restart,#fetch,#pet,#mayhem-toast){display:none!important}
+body.duel .hud{justify-content:flex-end}
+body.duel #vitals{top:calc(var(--safe-top) + 12px)}
+body.duel #dodge{right:calc(var(--safe-right) + 274px)}
+#boss-track{top:calc(var(--safe-top) + 12px);width:min(45vw,640px);padding:10px 18px 12px;background:linear-gradient(100deg,#231916ef,#190f0fde);border-color:#eac48599}
+.boss-caption{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.boss-caption strong,#fight-result h2{font:600 clamp(1.1rem,1.8vw,1.8rem)/1.1 Georgia,serif;letter-spacing:.035em}
+#boss-state{color:#f5cb84;font-size:.78rem;letter-spacing:.09em;font-weight:800}
+#boss-track .gauge{height:11px;margin-top:7px}
+#boss-track .gauge+.gauge{height:4px;margin-top:4px}
+#guard,#tell{background:#ffd486}
+.enraged #boss-track{border-color:#ff8559;background:linear-gradient(115deg,#572417ed,#210c09ed)}
+#fight-hint,#bark-status{font-size:.84rem;text-align:center;font-weight:750}
+#fight-hint{top:calc(var(--safe-top) + 104px);color:#b1ffe1}
+#fight-hint:empty{display:none}
+#fight-hint.urgent{background:#511a10f2;border-color:#ffb55e;color:#ffe3b6}
+#tell-track{top:calc(var(--safe-top) + 136px);width:166px;height:3px}
+#bark-status{top:calc(var(--safe-top) + 78px);left:calc(var(--safe-left) + 12px);font-size:.71rem}
+#pulse{color:#ffd486;margin-left:4px}
+#fight-result{background:linear-gradient(145deg,#202d2c,#101615);color:var(--paper);width:min(410px,92vw);padding:28px;border:1px solid #deb57799;border-radius:16px}
+#fight-result::backdrop{background:#1017199e}
+#fight-result h2{font-size:2.4rem;margin:14px 0}
+#fight-result p{line-height:1.55;font-size:.94rem;margin:0 0 22px}
+body.touch #dodge{right:calc(var(--safe-right) + 242px)}
+body.touch.duel #dodge{right:calc(var(--safe-right) + 168px)}
+body.touch :is(#challenge,#heal) kbd{display:none}
+@media(max-width:1020px){
+  #boss-track{top:calc(var(--safe-top) + 80px);width:min(510px,85vw);padding:7px 12px}
+  #fight-hint{top:calc(var(--safe-top) + 149px);font-size:.74rem}
+  #tell-track{top:calc(var(--safe-top) + 177px)}
+  #bark-status{top:calc(var(--safe-top) + 44px);left:auto;right:calc(var(--safe-right) + 12px);padding:5px 9px}
+}
+@media(max-width:720px) and (orientation:portrait){
+  #title #boss-start{font-size:.77rem;gap:9px;padding:7px 12px;margin-top:9px}
+  #vitals{padding:3px 5px 3px 8px;gap:6px}
+  body:not(.duel) #vitals{top:calc(var(--safe-top) + 162px);left:auto;right:calc(var(--safe-right) + 12px)}
+  body.touch:not(.duel) #dodge,body.touch #fetch{bottom:calc(var(--safe-bottom) + 154px)}
+  body.touch.duel #dodge{right:calc(var(--safe-right) + 119px);bottom:calc(var(--safe-bottom) + 46px)}
+  #vitals>div{width:99px;font-size:.66rem}
+  #heal{min-width:43px}
+  #quarry,#challenge{top:calc(var(--safe-top) + 225px)}
+  #boss-track{width:calc(100% - 28px);top:calc(var(--safe-top) + 76px)}
+  body.duel #reduce{display:none}
+  #fight-hint{top:calc(var(--safe-top) + 142px)}
+  #tell-track{top:calc(var(--safe-top) + 171px)}
+  body:not(.touch) #dodge{bottom:calc(var(--safe-bottom) + 98px);right:15px}
+}
+@media(max-height:530px) and (orientation:landscape){
+  #title #boss-start{font-size:.7rem;margin-top:6px;padding:3px 10px}
+  #vitals{top:calc(var(--safe-top) + 77px);gap:5px;padding:3px 5px}
+  #vitals>div{width:98px;font-size:.65rem}
+  #heal{min-width:44px}
+  #boss-track{top:calc(var(--safe-top) + 12px);width:38vw;padding:6px 12px}
+  .boss-caption strong{font-size:1rem}
+  #boss-state{font-size:.64rem}
+  #fight-hint{top:calc(var(--safe-top) + 73px);font-size:.69rem;padding:5px 10px}
+  #tell-track{top:calc(var(--safe-top) + 97px)}
+  #quarry,#challenge{top:calc(var(--safe-top) + 129px)}
+  body.duel #reduce{display:none}
+}
+body.duel #field-note{top:auto;bottom:calc(var(--safe-bottom) + 13px)}
+body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(var(--safe-top) + 218px)}
+@media(max-width:720px) and (orientation:portrait){
+  body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(var(--safe-top) + 276px)}
+  body.duel #field-note{top:calc(var(--safe-top) + 188px);bottom:auto}
+}
+#guide #leave-duel{width:100%;margin-top:10px;color:#fed59b}
+@media(max-height:570px) and (orientation:landscape){
+  body.touch #dodge,body.touch.duel #dodge{bottom:calc(var(--safe-bottom) + 115px);right:calc(var(--safe-right) + 185px)}
+}
+@media(max-width:365px) and (orientation:portrait){
+  body.touch:not(.duel) #dodge{right:calc(var(--safe-right) + 237px)}
+  body.duel.touch #jump{right:calc(var(--safe-right) + 89px)}
+  body.duel.touch #bite{right:calc(var(--safe-right) + 15px)}
+  #fight-result{padding:18px}
+}
 </style>
 <link rel="preload" href="assets/game.js" as="script">
 <link rel="preload" href="assets/street.pack" as="fetch" crossorigin>
@@ -481,6 +591,10 @@ body.reduced #mission-meter{transition:none}
     <button id="explore" type="button" disabled aria-label="Explore without a timer">Free roam</button>
     <button id="open-missions" disabled>Objectives</button>
   </div>
+  <button id="boss-start" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 6 6 4-9 4 9 6-6-3 12H5Zm3 14h14v2H5Z"/></svg>
+    Mother Goose <span>Park boss →</span>
+  </button>
   <div class="controls-help">
     <span class="desktop-help"><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> move</span>
     <span class="desktop-help"><kbd>Space</kbd> bark + dash</span>
@@ -565,6 +679,31 @@ body.reduced #mission-meter{transition:none}
     <button type="button" id="map-go">Jump here</button>
   </footer>
 </dialog>
+<div id="danger"></div>
+<div id="vitals" hidden>
+  <div><b><span aria-hidden="true">♥</span> <span id="hp"></span></b>
+    <div class="gauge" aria-label="Life"><i id="life"></i></div>
+    <div class="gauge" aria-label="Stamina"><i id="energy"></i></div>
+  </div>
+  <button id="heal" aria-keyshortcuts="H" title="Eat a biscuit to recover 45 life (H)"><b>Heal <kbd>H</kbd></b><span id="food"></span></button>
+</div>
+<button id="dodge" class="trick" hidden aria-keyshortcuts="X" title="Dodge in the direction of movement (X)">Dodge <kbd>X</kbd></button>
+<button id="challenge" hidden aria-keyshortcuts="B">Challenge Mother Goose <kbd>B</kbd></button>
+<div id="quarry" hidden><strong id="species"></strong><div class="gauge"><i id="foe-life"></i></div></div>
+<div id="matriarch" hidden>
+  <div id="boss-track">
+    <div class="boss-caption"><strong>Mother Goose</strong><span id="boss-state"></span></div>
+    <div class="gauge"><i id="boss-life"></i></div>
+    <div class="gauge" title="Guard break"><i id="guard"></i></div>
+  </div>
+  <div id="fight-hint"></div><div id="tell-track"><i id="tell"></i></div>
+  <div id="bark-status">Bark <span id="pulse"></span></div>
+</div>
+<dialog id="fight-result" aria-labelledby="outcome">
+  <div class="eyebrow" id="encounter"></div><h2 id="outcome"></h2>
+  <p id="run-result"></p>
+  <div class="start-actions"><button class="primary" id="retry">Retry</button><button id="retreat">Leave arena</button></div>
+</dialog>
 <button class="trick" id="jump" title="Jump onto cars and street furniture (J)" aria-keyshortcuts="J">Jump <kbd>J</kbd></button>
 <button class="trick" id="fetch" aria-keyshortcuts="G"><span>Fetch</span><kbd>G</kbd></button>
 <button id="mission-strip" aria-keyshortcuts="Q" title="Objectives (Q)" aria-haspopup="dialog">
@@ -584,6 +723,11 @@ body.reduced #mission-meter{transition:none}
       <button id="low-view" aria-pressed="false">Low camera <kbd>V</kbd><span></span></button>
       <button id="buddy" aria-pressed="false">Dog companion <span></span></button>
     </div>
+    <button id="leave-duel" hidden>Leave duel → North lawn</button>
+    <button id="goose-menu"><b id="goose-title">Mother Goose · National Park →</b>
+      <small>Start a duel on the north lawn. Strafe around her, dodge through attacks and bark to break her guard. Bite when she staggers.</small>
+      <small>Free roam · X or right click to dodge · H to heal · Landing a jump hits nearby enemies.</small>
+    </button>
     <h3>Timed games</h3>
     <div class="rounds">
       <button id="classic-start"><b>Classic →</b><small>60 seconds. Clear all three goals for 1,250 points.</small><span id="classic-record"></span></button>

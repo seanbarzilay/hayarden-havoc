@@ -2667,6 +2667,17 @@ function Ad(scene, personal=false) {
     body.position.z += .052 * reach;
     body.position.y -= strength * (.036 * load + .019 * strike);
     body.rotation.x += .068 * reach;
+    // Duck into a sidestep, then rise as the paws plant. Keep the hitbox upright.
+    if(motion.evade){
+      const weight=motion.evade*strength;
+      body.position.y+=.065*weight;
+      body.rotation.z+=.22*weight*motion.side;
+      body.rotation.x+=.09*weight;
+    }
+    if(motion.flinch){
+      body.rotation.x-=motion.flinch*strength*.14;
+      body.position.z-=motion.flinch*strength*.09;
+    }
     const jump = dogJumpPose(motion.jump, motion.reduced);
     dog.userData.airborne=motion.airborne;
     dog.userData.elevated=motion.elevated;
@@ -19729,6 +19740,23 @@ function Jd() {
     (n.set(c, d), s++);
     let m = 0.91 + ((s * 0.137) % 0.23),
       M = Math.max(0.55, Math.min(1.25, 0.58 + h / 14));
+    if(c==="honk"){
+      o(288*m,186,0,.4,.13,"sawtooth",0,0,.058);
+      o(532*m,344,.032,.36,.084,"square",0,0,.055);
+      o(960,432,.03,.26,.15,"triangle",1.2);
+      return;
+    }
+    if(c==="wound"||c==="quake"){
+      o(136,38,0,.42,.32,"triangle");
+      o(700,78,0,c==="quake"?.63:.18,.28,"triangle",.76);
+      return;
+    }
+    if(c==="swoop"||c==="rush"){
+      o(240,1390,0,c==="rush"?.35:.17,.19,"triangle",.85);return;
+    }
+    if(c==="parry"){
+      o(1400,580,.02,.22,.09,"sine");o(2700,1120,0,.3,.06,"triangle");return;
+    }
     if (c === "bark") {
       o(625 * m, 360, 0, 0.055, 0.091, "triangle", 0.82);
       for (let [p, g, S] of [
@@ -21177,7 +21205,7 @@ function createGuide(game,places,clearInput,view,startRoam) {
   const visited=new Set(places.filter(([name],j)=>j && Array.isArray(record.visited)&&record.visited.includes(name)).map(p=>p[0]));
   const colors=[
     ["Walnut",0x50302a,0],["Lagoon",0x15b999,0],["Blue",0x307fff,0],
-    ["Coral",0xff464b,2],["Iris",0xa86cff,4],["Lemon",0xffdd25,6],["Ice",0xe0ffff,9]
+    ["Coral",0xff464b,2],["Iris",0xa86cff,4],["Lemon",0xffdd25,6],["Ice",0xe0ffff,9],["Lake Gold",0xffb33f,"goose"]
   ];
   const goals=[
     ["hat","Hat trick","Clear all 3 goals in a round",()=>game.objectives.sweep],
@@ -21257,6 +21285,8 @@ function createGuide(game,places,clearInput,view,startRoam) {
     ["tour","Explorer","Visit 10 landmarks",()=>visited.size>=10],
     ["treats","Super sniffer","Find all 20 treats",()=>state.treats===20],
     ["album","Street portrait","Take a photo"],
+    ["wildlife","Street guardian","Drive off 5 wildlife enemies in one outing",()=>game.combat.kills>=5],
+    ["goose","Sovereign of the lake","Defeat Mother Goose in National Park",()=>game.combat.best>0],
     ["clean","Clean sweep","Finish the first four trials",()=>races.routes.slice(0,4).every(r=>r.best)],
     ["lake","Around the lake","Finish the National Park lake loop",()=>races.routes[4].best]
   ];
@@ -21268,29 +21298,30 @@ function createGuide(game,places,clearInput,view,startRoam) {
   function award(id) {
     if(flags.has(id))return;
     flags.add(id);save();
-    if(!game.objectives.shuffling&&!Te("field-note").textContent && !lens.open)game.notice("Badge · "+goals.find(row=>row[0]===id)[1]);
+    if(!game.combat.locked&&!game.objectives.shuffling&&!Te("field-note").textContent && !lens.open)game.notice("Badge · "+goals.find(row=>row[0]===id)[1]);
   }
   const palettes=[];
   colors.forEach(([name,color,required],j)=>{
     const b=document.createElement("button");
     b.style.setProperty("--collar","#"+color.toString(16).padStart(6,"0"));
-    b.title=required?name+" · "+required+" badges":name;
+    b.title=required==="goose"?"Lake Gold · Defeat Mother Goose":required?name+" · "+required+" badges":name;
     b.setAttribute("aria-label",b.title);
     b.onclick=()=>{record.color=j;save();dress();};
     Te("colors").append(b);palettes.push(b);
   });
   function dress() {
     const score=count();
-    if(!Number.isInteger(record.color)||!(colors[record.color]?.[2]<=score))record.color=0;
+    const unlocked=j=>colors[j]?.[2]==="goose"?flags.has("goose"):colors[j]?.[2]<=score;
+    if(!Number.isInteger(record.color)||!unlocked(record.color))record.color=0;
     const [name,color]=colors[record.color];
     game.collar.color.setHex(color);
     Te("collar-name").textContent=name;
     palettes.forEach((b,j)=>{
-      b.disabled=colors[j][2]>score;
-      b.textContent=b.disabled?colors[j][2]:"";
+      b.disabled=!unlocked(j);
+      b.textContent=b.disabled?(colors[j][2]==="goose"?"♛":colors[j][2]):"";
       b.setAttribute("aria-pressed",String(record.color===j));
     });
-    Te("unlock-hint").textContent=score<9?"Earn badges to unlock collar colors. Numbers show how many you need.":"All seven colors unlocked.";
+    Te("unlock-hint").textContent=score<9?"Earn badges to unlock collar colors. Numbers show how many you need.":flags.has("goose")?"All eight colors unlocked.":"Defeat Mother Goose to unlock Lake Gold.";
   }
   function option(id){
     const b=Te(id);
@@ -21324,6 +21355,9 @@ function createGuide(game,places,clearInput,view,startRoam) {
       "Choose a course. The clock starts when you move. Run through the gates in order.":
       "Starting a trial ends this round and takes you to Free roam. Your round score will be lost.";
     Te("stop-race").hidden=!races.active;
+    Te("leave-duel").hidden=!game.combat.arena;
+    Te("goose-title").textContent=(game.combat.arena?"Restart duel":"Mother Goose · National Park")+
+      (game.combat.best?" · Best "+game.combat.best.toFixed(1)+" s":"")+" →";
     const list=Te("race-list");list.replaceChildren();
     races.routes.forEach((course,index)=>{
       const b=document.createElement("button"),info=document.createElement("span");
@@ -21370,7 +21404,7 @@ function createGuide(game,places,clearInput,view,startRoam) {
   function update(now,player){
     if(state.phase!=="playing")return;
     const trial=races.active;
-    const barkLabel=game.objectives.barkCue||(game.objectives.bowling?"TO BOWL":"+ DASH");
+    const barkLabel=game.combat.arena?"PULSE":game.objectives.barkCue||(game.objectives.bowling?"TO BOWL":"+ DASH");
     if(barkHint.textContent!==barkLabel){
       barkHint.textContent=barkLabel;
       Te("dash").querySelector("small").textContent=barkLabel==="+ DASH"?"Dash":"Bark";
@@ -30659,6 +30693,947 @@ function createBreakables(scene,places,canWalk){
   return {tick,bite,reset};
 }
 
+// The north lawn. Decorations sit outside the playable circle.
+function createGooseArena(scene,x,z,radius){
+  const root=be(scene,x,.08,z),{PI,sin,cos}=Math,tau=PI*2,rand=seededRandom(48858);
+  root.name="Court of the Lake";
+  root.visible=false;
+  function plume(c,x,y,size,angle,ink){
+    c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size);
+    c.fillStyle=ink;
+    c.beginPath();c.moveTo(-.09,.54);
+    c.quadraticCurveTo(-.09,.07,.16,-.45);
+    c.quadraticCurveTo(-.03,-.18,-.09,.21);
+    c.lineTo(-.15,.12);c.lineTo(-.12,.13);
+    c.quadraticCurveTo(-.25,-.23,.21,-.55);
+    c.lineTo(.17,-.21);c.lineTo(.11,-.12);c.lineTo(.17,-.15);
+    c.lineTo(.12,.03);c.lineTo(.04,.09);c.lineTo(.10,.08);
+    c.quadraticCurveTo(.08,.18,-.052,.27);c.lineTo(-.06,.54);c.fill();c.restore();
+  }
+  // Stamped ochre, worn down to grass in places. Keep this below the dog
+  // shadows and all combat markings, including transparent warning arcs.
+  const span=radius+2.5;
+  const seal=sn(1024,1024,(c,n)=>{
+    const scale=n/(2*span),r=radius*scale;
+    c.translate(n/2,n/2);
+    const tint=c.createRadialGradient(0,0,0,0,0,n/2);
+    for(const [d,a] of [[0,"#c5985c62"],[.27,"#c99c6450"],[.6,"#59403327"],[.8,"#684320a8"],[.855,"#38271ac7"],[.96,"#55352500"]])tint.addColorStop(d,a);
+    c.fillStyle=tint;c.fillRect(-512,-512,n,n);
+    function stroke(rad,w,color){
+      c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.arc(0,0,rad,0,tau);c.stroke();
+    }
+    stroke(r,11,"#40341bd9");stroke(r,5,"#efd080");
+    stroke(r-29,2,"#ffefaeaf");stroke(r+10,2,"#f9df8aad");
+    stroke(r*.27,5,"#ffdda66f");stroke(r*.24,2,"#ffe19f9f");
+    plume(c,0,0,.39*r,PI+.28,"#fff0c480");
+    for(let i=0;i<64;i++){
+      c.rotate(tau/64);
+      if(i%4===2){
+        c.fillStyle="#4c371b";c.beginPath();c.arc(0,r,14,0,tau);c.fill();
+        c.fillStyle="#ffde80";c.beginPath();c.moveTo(0,r-25);c.lineTo(9,r);c.lineTo(0,r+17);c.lineTo(-9,r);c.fill();
+      }else plume(c,0,r-16,30,-1.4,"#ffe496cc");
+      if(i%4===0)plume(c,0,.373*r,.13*r,-.8,"#ffe3ae77");
+    }
+    c.globalCompositeOperation="destination-out";
+    for(let i=0;i<22000;i++){
+      const a=rand()*tau,d=rand()*512;
+      c.fillStyle=i%7?"#0005":"#000a";
+      c.fillRect(d*sin(a),d*cos(a),1+rand()*6,1+rand()*4);
+    }
+  });
+  const ground=new de(new ti(span*2,span*2),new On({map:seal,transparent:true,depthWrite:false,toneMapped:false}));
+  ground.rotation.x=-PI/2;ground.position.y=.008;ground.renderOrder=-3;root.add(ground);
+
+  const cloth=sn(192,384,(c,w,h)=>{
+    c.beginPath();c.moveTo(0,0);c.lineTo(w,0);c.lineTo(w,h-63);
+    c.lineTo(w/2,h);c.lineTo(0,h-63);c.closePath();c.clip();
+    const g=c.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,"#072130");g.addColorStop(.6,"#0e6769");g.addColorStop(1,"#063947");
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    c.strokeStyle="#f6bc53";c.lineWidth=16;c.stroke();
+    c.strokeStyle="#ffde91";c.lineWidth=3;c.strokeRect(15,25,162,267);
+    c.beginPath();c.arc(96,155,67,0,tau);c.stroke();
+    plume(c,96,164,213,.04,"#ffedbf");
+    c.fillStyle="#eeb956";
+    for(const y of [55,259,325]){
+      c.save();c.translate(96,y);c.rotate(PI/4);c.fillRect(-10,-10,20,20);c.restore();
+    }
+    for(let i=0;i<w;i++){
+      c.fillStyle="rgba(0,12,18,"+(.125+.1*sin(i*.158)+rand()*.09)+")";c.fillRect(i,0,1,h);
+    }
+  });
+  // Repeat one lantern and one standard. Fade nearby surfaces out of
+  // the camera's way when circling the edge with a locked view.
+  const lantern=coloredParts(),standard=coloredParts(),gold=0xd39437,slate=0x335660,stone=0xb6aa8c;
+  const taper=new fn(.75,1,1,8),cup=new fn(1,.45,1,10),finial=new fn(.01,1,1,6);
+  for(const {part} of [lantern,standard]){
+    part(taper,0x626051,0,.09,0,.66,.19,.66);
+    part(taper,stone,0,.27,0,.52,.2,.52);
+    part(Fx,gold,0,.4,0,.36,.075,.36);
+    part(taper,slate,0,.86,0,.34,.86,.34);
+    part(cup,gold,0,1.33,0,.39,.15,.39);
+    for(let i=0;i<8;i++){
+      const a=i*tau/8;
+      part(Dx,gold,.284*sin(a),.85,.284*cos(a),.115,.115,.035,0,a,PI/4);
+    }
+  }
+  lantern.part(cup,0x674733,0,1.54,0,.5,.3,.5);
+  lantern.part(Fx,gold,0,1.69,0,.52,.085,.52);
+  for(let i=0;i<8;i++){
+    const a=i*tau/8;
+    lantern.part(finial,gold,.453*sin(a),1.8,.453*cos(a),.062,.34,.062);
+  }
+  standard.part(Fx,0x503526,0,3.13,0,.078,3.53,.078);
+  for(const y of [1.51,1.72,4.49,4.82])standard.part(Fx,gold,0,y,0,.109,.094,.109);
+  standard.part(finial,gold,0,5.18,0,.16,.64,.16);
+  standard.part(Fx,gold,0,4.66,0,.053,1.8,.053,0,0,PI/2);
+  const banner=new ti(1.35,2.7,8,14);
+  const solid=Qt(0xffffff,{vertexColors:true}),silk=Qt(0xffffff,{map:cloth,side:en,alphaTest:.4});
+  for(const mat of [solid,silk]){
+    mat.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace("#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+        float stipple=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+        if(smoothstep(2.6,4.4,length(vViewPosition))<=stipple)discard;`);
+    };
+    mat.customProgramCacheKey=()=>"goose-post";
+  }
+  const pose=new Be(),posts=[];
+  function instances(geometry,material,count){
+    const mesh=new lr(geometry,material,count);
+    root.add(mesh);return mesh;
+  }
+  function place(mesh,index,px,py,pz,yaw,w=1,h=1,d=1,roll=0){
+    pose.position.set(px,py,pz);pose.rotation.set(0,yaw,roll,"YXZ");
+    pose.scale.set(w,h,d);pose.updateMatrix();mesh.setMatrixAt(index,pose.matrix);
+  }
+  const stones=instances(lantern.finish(),solid,8),poles=instances(standard.finish(),solid,8),flags=instances(banner,silk,8);
+  for(const mesh of [stones,poles,flags])mesh.receiveShadow=mesh.castShadow=true;
+  for(let i=0;i<16;i++){
+    const a=(i+.5)*tau/16,r=radius+(i%2?1.3:.84),u=r*sin(a),v=r*cos(a);
+    if(i%2){
+      place(poles,i>>1,u,0,v,a);
+      place(flags,i>>1,u-.12*sin(a),3.3,v-.12*cos(a),a);
+    }else{
+      posts.push({u,v});place(stones,i>>1,u,0,v,a);
+    }
+  }
+  const glow=(props={})=>new On({toneMapped:false,transparent:true,depthWrite:false,side:en,...props});
+  const fire=instances(finial,new On({toneMapped:false}),40);
+  const cores=instances(finial,glow({color:0xfff5b3,opacity:.88}),8);
+  cores.material.forceSinglePass=true;
+  const sparks=instances(new Pi(1,4,3),new On({toneMapped:false}),192);
+  for(const mesh of [fire,cores,sparks])mesh.frustumCulled=false;
+  const mist=sn(256,128,(c,w,h)=>{
+    const g=c.createLinearGradient(0,h,0,0);
+    g.addColorStop(0,"#fff");g.addColorStop(.06,"#fffb");g.addColorStop(.25,"#fff5");g.addColorStop(1,"#fff0");
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    for(let i=0;i<65;i++){
+      const s=6+rand()*63;
+      plume(c,rand()*w,h-s*.37,s,.34,"#ffffff44");
+    }
+  });
+  mist.wrapS=os;mist.repeat.x=28;
+  const veil=new de(new fn(radius,radius,1,160,1,true),glow({map:mist}));
+  const line=new de(new Sr(radius-.095,radius+.095,160),glow({color:0xffecae}));
+  line.rotation.x=-PI/2;line.position.y=.031;line.renderOrder=-1;
+  root.add(veil,line);
+  function tick(time,phase,enraged,reduced,playerPosition){
+    const distance=(x-playerPosition.x)**2+(z-playerPosition.z)**2;
+    root.visible=distance<210**2;
+    if(!root.visible)return;
+    const live=phase==="intro"||phase==="fight",rage=live&&enraged,t=reduced?0:time;
+    const wind=rage?1.6:live?1:.55;
+    const pos=banner.attributes.position,uv=banner.attributes.uv;
+    for(let i=0;i<pos.count;i++){
+      const u=uv.getX(i),v=1-uv.getY(i),wave=t*wind*5-v*7+u*2;
+      pos.setXYZ(i,(u-.5)*1.35+v*.14*sin(wave),1.35-v*2.7+.082*v*sin(wave),-v*(.2+.19*sin(wave))+.032*sin(u*19));
+    }
+    pos.needsUpdate=true;banner.computeVertexNormals();
+    line.visible=veil.visible=live;
+    const height=(rage?1.52:1.14)+.12*sin(3*t);
+    veil.scale.y=height;veil.position.y=height*.5+.02;
+    mist.offset.x=-t*wind*.58;
+    veil.material.color.setHex(rage?0xff8031:0x53ffdf);
+    veil.material.opacity=.75+.065*cos(4*t);
+    fire.material.color.setHex(rage?0xff5828:live?0x28ffd9:0xff9e23);
+    const lit=phase!=="dead";
+    fire.visible=cores.visible=lit;
+    for(let i=0;i<8;i++){
+      const {u,v}=posts[i],h=(live?1.22:.68)+.12*sin(t*12+i)+.07*cos(t*18-i);
+      for(let j=0;j<5;j++){
+        const a=j*2.4,d=j?.21:0,s=j?.145:.27,k=j?h*(.53+.2*sin(9*t+j+i)):h;
+        place(fire,i*5+j,u+d*sin(a),1.68+k*.5,v+d*cos(a),a,s,k,s,.22*sin(6*t+j));
+      }
+      place(cores,i,u,1.7+h*.35,v,t,.42,h*.74,.42,.14*sin(t*7+i));
+    }
+    fire.instanceMatrix.needsUpdate=cores.instanceMatrix.needsUpdate=true;
+    sparks.visible=lit&&distance<80**2&&!reduced;
+    if(!sparks.visible)return;
+    sparks.material.color.setHex(rage?0xffad47:live?0xfff4bd:0xffdc73);
+    sparks.count=live?192:40;
+    for(let i=0;i<sparks.count;i++){
+      const life=(i*.618+t*(.28+.024*(i%8))*wind)%1,a=i*2.4+life*.74;
+      const s=(.013+(i%5)*.005)*sin(life*PI);
+      if(i<40){
+        const {u,v}=posts[i%8];
+        place(sparks,i,u+life*sin(a),1.81+life*2.35,v+.3*cos(a),a,s,s*1.85,s);
+      }else{
+        const r=radius-.056*(i%24)-life*life*4;
+        place(sparks,i,r*sin(a),.12+life*(2+i%6),r*cos(a),a,s,s*2.6,s,-.85);
+      }
+    }
+    sparks.instanceMatrix.needsUpdate=true;
+  }
+  return {tick};
+}
+
+// The lake matriarch. Each moving piece shares a single batch of coloured geometry.
+function createMotherGoose(scene) {
+  const root=be(scene,0,0,0), spin=be(root,0,0,0), body=be(spin,0,1.08,0);
+  const neck=be(body,0,.33,.51), head=be(neck,0,1.29,.22), jaw=be(head,0,-.085,.27);
+  const ball=new Pi(1,18,12), bead=new Pi(1,10,7), band=new fn(1,1,1,24);
+  const down=Qt(0xffffff,{vertexColors:true}), gold=Qt(0xffffff,{vertexColors:true,metalness:.32,roughness:.28});
+  const fire=new On({color:0xffb532,vertexColors:true});
+  const ivory=0xfff1cf, ochre=0xd99739, brass=0xffcf66, ruby=0x9e2021, ink=0x251c24;
+  let batch=coloredParts();
+  function add(...args){return batch.part(...args)}
+  function mount(parent,material=down) {
+    const mesh=new de(batch.finish(),material);
+    mesh.castShadow=mesh.receiveShadow=material!==fire;
+    parent.add(mesh);
+    batch=coloredParts();
+    return mesh;
+  }
+  const profile=(rows,n=20)=>clothingProfile(rows,n,false);
+  const plume=profile([[0,.03,.05],[.16,.64,.74],[.44,1,1],[.73,.87,.75],[.92,.5,.38],[1,.015,.02]],10);
+  // The breast tapers into a high, swept fan of tail feathers.
+  add(profile([[-1.52,.02,.02,-.18],[-1.23,.37,.26,-.13],[-.82,.65,.49,-.06],
+    [-.32,.78,.66,.02],[.16,.76,.73,0],[.62,.63,.69,-.045],[.94,.38,.47,-.13],[1.06,.02,.03,-.12]],26),
+    0xc39569,0,0,0,1,1,1,Math.PI/2);
+  add(ball,0xf3d4a4,0,-.075,.35,.695,.665,.74,-.22);
+  add(ball,0x713f30,0,-.086,1.014,.252,.201,.083,.02);
+  for(let i=-4;i<=4;i++)
+    add(plume,i%2?0x422831:ink,i*.072,.09,-.72,.157,1.08-.043*Math.abs(i),.083,-1.28,i*-.069);
+  for(const s of [-1,1]){
+    add(ball,0x975029,.48*s,.26,-.24,.325,.46,.93,.11);
+    add(ball,0xc89151,.297*s,-.51,-.06,.219,.27,.27);
+  }
+  mount(body);
+  add(profile([[-.21,.47,.49,0],[.11,.46,.48,.09],[.39,.332,.332,.119],
+    [.68,.246,.25,.08],[.99,.22,.232,.053],[1.18,.247,.25,.1],[1.39,.24,.245,.18]]),
+    0xefd2a1,0,0,0,1,1,1);
+  add(ball,0x9a522a,0,.856,-.061,.195,.55,.151,-.065);
+  mount(neck);
+  // Broad jewelled gorget, with a front pendant and raised rims.
+  add(new fn(.293,.434,.31,32),0x175055,0,.405,.105,1,1,1,-.046);
+  for(const [h,r] of [[.25,.46],[.31,.419],[.526,.332],[.57,.31]])
+    add(band,h===.31?ochre:brass,0,h,.1,r,.038,r);
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    add(bead,i%2?ochre:brass,.369*Math.sin(a),.409,.105+.369*Math.cos(a),.048,.098,.041,0,a);
+  }
+  add(bead,brass,0,.221,.573,.167,.211,.063,-.46);
+  add(bead,ruby,0,.221,.62,.121,.166,.054,-.46);
+  add(bead,ivory,-.037,.274,.687,.025,.03,.012);
+  mount(neck,gold);
+  // Eye patches wrap onto the forehead, so the stare reads from the dog's view.
+  add(ball,ivory,0,.005,0,.359,.345,.428);
+  add(ball,0xbf8953,0,.132,-.127,.308,.263,.326);
+  for(const s of [-1,1]){
+    add(ball,0x6c3022,.224*s,.036,.243,.185,.186,.13,0,.74*s);
+    add(ball,ink,.234*s,.046,.307,.127,.124,.1,0,.69*s);
+    add(bead,0x643521,.224*s,.146,.311,.168,.057,.081,0,.68*s,.29*s);
+    add(bead,0xdfad6b,.205*s,.201,.262,.176,.047,.079,0,.68*s,.26*s);
+  }
+  const bill=profile([[0,.175,.106],[.134,.172,.122],[.265,.147,.081],
+    [.405,.169,.075,.019],[.491,.134,.063,.036],[.534,.062,.039,.049],[.54,.002,.002,.052]]);
+  add(bill,0xe6894f,0,-.043,.23,1,1,1,Math.PI/2);
+  add(ball,ink,0,-.112,.557,.163,.027,.208,.09);
+  add(bead,0x512823,0,-.071,.731,.102,.055,.055);
+  for(const s of [-1,1])add(bead,0x532922,s*.096,.027,.47,.024,.017,.059,.28,s*.13);
+  mount(head);
+  add(bill,0xc65837,0,-.057,-.017,.942,.928,.53,Math.PI/2);
+  add(ball,0x491723,0,-.013,.19,.145,.037,.221,.094);
+  add(bead,0xf07566,0,.013,.181,.082,.028,.17,.117);
+  mount(jaw);
+  for(const s of [-1,1]){
+    add(ball,ivory,.259*s,.045,.344,.092,.09,.085);
+    add(bead,0x0f0b17,.286*s,.045,.391,.05,.066,.035,0,.51*s);
+    add(bead,0xffffff,.286*s-.017,.078,.422,.014,.015,.012);
+  }
+  mount(head,fire);
+  // Alternating rays and garnets around a flared coronet.
+  add(new fn(.305,.278,.119,32),ochre,0,.322,-.05,1,1,1);
+  for(const y of [.263,.382])add(band,brass,0,y,-.05,y===.263?.298:.321,.036,y===.263?.298:.321);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,x=Math.sin(a),z=Math.cos(a),h=i%2?.149:i%3?.231:.3;
+    add(new dr(1,1,5),i%2?ochre:brass,x*.321,.38+h/2,z*.321-.05,.088,h,.065,.229*z,0,-.229*x);
+    add(bead,brass,x*(.321+.109*h),.38+h,z*(.321+.109*h)-.05,.032,.036,.032);
+    add(bead,i%2?0x14585d:ruby,x*.302,.32,z*.302-.05,.046,.046,.021,0,a);
+  }
+  mount(head,gold);
+
+  // Model one outstretched wing and mirror it. Primary feathers splay
+  // around the wrist. Shorter rows overlap like shingles up to the shoulder.
+  function quill(shade,x,y,z,endX,endY,r,d){
+    add(plume,shade,x,y,z,r,Math.hypot(endX-x,endY-y),d,0,0,Math.atan2(x-endX,endY-y));
+  }
+  add(ball,0xa8542e,.66,.278,0,.93,.365,.23,0,0,.348);
+  add(ball,0x71402d,1.5,.52,-.032,.79,.29,.191,0,0,.01);
+  for(let i=0;i<13;i++){
+    const t=i/12;
+    quill(i%2?0x28232b:0x3e3337,.1+1.59*t,.276+.389*t,-.077+.012*i,
+      .39+2.64*t,-.67+.49*t+1.08*t**4,.194-.07*t,.072);
+  }
+  for(let i=0;i<11;i++){
+    const t=i/10;
+    quill(i%2?0x206964:0x124146,.09+1.43*t,.313+.37*t,.04+.009*i,
+      .23+2.34*t,-.422+.44*t+.62*t**4,.18,.084);
+  }
+  for(let i=0;i<10;i++){
+    const t=i/9;
+    quill(i%2?0xf5dfb9:ivory,.03+1.37*t,.368+.35*t,.118+.01*i,
+      .206+2.069*t,-.257+.502*t+.39*t**4,.171,.087);
+  }
+  for(let i=0;i<9;i++){
+    const t=i/8;
+    quill(i%2?0x8c4329:0xb16436,-.13+1.33*t,.192+.575*t,.165+.011*i,
+      .23+1.582*t,-.091+.74*t,.171,.093);
+  }
+  const sides=[-1,1].map(s=>{
+    const hinge=be(body,s*.474,.235,.378);
+    hinge.scale.x=s;
+    return {s,wing:be(hinge,0,0,0),leg:be(spin,.295*s,.658,-.091),foot:be(spin,0,0,0)};
+  });
+  function pair(key){sides[1][key].add(mount(sides[0][key]).clone())}
+  pair("wing");
+  add(band,0xc36844,0,-.286,-.005,.071,.59,.073);
+  for(let i=0;i<5;i++)add(bead,0x9f4a34,0,-.46+.068*i,0,.079,.025,.078);
+  pair("leg");
+  add(ball,0xcf653f,0,.064,.146,.175,.057,.246);
+  for(let toe=-1;toe<=1;toe++)
+    add(bead,0xe47c48,.073*toe,.066,.208,.054,.051,.241-.028*Math.abs(toe),0,.394*toe);
+  pair("foot");
+
+  function pose(time,action,u,enraged,hit=0,reduced=false,upcoming=""){
+    const sin=Math.sin,pi=Math.PI,t=reduced?0:time,step=t*(action==="charge"?23:10);
+    function ease(a,b){
+      const v=Math.min(1,Math.max(0,(u-a)/(b-a)));
+      return v*v*(3-2*v);
+    }
+    const wind=action==="windup", attack=wind?upcoming:action;
+    const draw=wind?ease(0,.8):0;
+    const peck=attack==="peck", sweep=attack==="sweep", charge=attack==="charge", slam=attack==="slam";
+    const fall=action==="defeat"?ease(.04,.79):0;
+    const stagger=action==="stagger"?1-ease(.65,1):0;
+    const strike=action==="peck"?ease(.015,.35)*(1-ease(.52,1)):0;
+    const rush=action==="charge"?ease(0,.32)*(1-ease(.88,1)):0;
+    const run=action==="walk"?.66:rush;
+    const dive=action==="slam"?ease(.36,.6)*(1-ease(.7,1)):0;
+    const arc=action==="sweep"?ease(.02,.31)*(1-ease(.78,1)):0;
+    const ready=wind?draw:peck||sweep||charge||slam?1-ease(0,slam?.6:.32):0;
+    const crouch=(charge||slam?ready:0)*.185;
+    const lift=action==="slam"?sin(pi*ease(0,.6))*(reduced?.32:.94):0;
+    const bob=.032*sin(t*3)+run*.065*sin(step*2);
+    body.position.y=1.08+bob*(1-fall)-crouch-.143*strike-.25*dive-.13*arc-.12*rush-.24*fall-.15*stagger;
+    spin.position.y=lift;
+    spin.rotation.y=(action==="sweep"?2*pi*ease(.055,.95):0)-(sweep?.82*ready:0);
+    body.rotation.set(.022*sin(t*3)+.16*strike+.115*rush+.169*dive-.105*ready,
+      0,.058*run*sin(step)+.073*stagger*sin(t*17)+.16*fall);
+    neck.rotation.x=.04+.03*sin(t*3.3)+.13*run+1.517*strike+1.195*rush+.91*dive+.48*arc+
+      1.19*stagger+1.655*fall+(peck?-.42:charge?.65:slam?-.16:.1)*ready-.11*hit;
+    head.rotation.set(.15+.072*sin(t*2.8)-1.05*strike-1.27*rush-.54*dive-.22*arc-.6*stagger-
+      1.39*fall+(peck?.65:charge?-.45:-.44)*ready,.16*sin(t*1.71)*(1-run),-.086*sin(t*2.2)-.47*fall);
+    jaw.rotation.x=.03+.05*sin(t*4)+.68*ready+.24*rush+.38*arc+.2*stagger;
+    const spread=Math.min(1,ready*(peck?.48:charge?.68:1)+rush*.72+strike*.53+arc+dive+lift+stagger*.37);
+    for(const {s,wing,leg,foot} of sides){
+      const stride=s*run*sin(step), up=run*Math.max(0,s*Math.cos(step));
+      leg.rotation.x=-.584*stride;
+      leg.position.y=.658+.188*up-.057*fall;
+      foot.position.set(.295*s,.188*up,-.091+.587*sin(.584*stride));
+      foot.rotation.set(.244*up,.144*s,0);
+      wing.scale.set(.73+.27*spread,.82+.18*spread,1);
+      wing.rotation.set(0,1.373-1.28*spread+.15*s*arc,
+        .055+.044*sin(t*3)+ready*(slam?.79:peck?.21:sweep?.31*s:.39)+
+        rush*(.23+.12*sin(t*13))+.4*lift-.253*arc-.16*dive-.25*stagger-.237*fall,"YXZ");
+    }
+    fire.color.setHex(enraged?0xff4623:0xffb532).multiplyScalar(1.45+ready*1.4);
+    down.emissive.setRGB(hit*.76+(enraged?.038:0),hit*.35,hit*.18);
+    gold.emissive.setRGB(.105+ready*.25,.037+ready*.086,.004);
+  }
+  pose(0,"idle",0,false);
+  return {root,pose};
+}
+
+function createWildlife(scene,canStand){
+  const rat={name:"Feral Rat",max:40,speed:3.6,reach:1.9,tell:.57,duration:.29,recovery:1.15,damage:12};
+  const crow={name:"Hooded Crow",max:56,speed:2.8,reach:3.4,tell:.92,duration:.49,recovery:1.42,damage:16};
+  const goose={name:"Gosling Guard",max:72,speed:2.4,reach:1.48,tell:.8,duration:.3,recovery:1.35,damage:18};
+  const root=be(scene,0,0,0),flock=[];
+  root.name="Street wildlife";
+  // Keep the approach to each visit clear. Check the nearest open patch in
+  // case a car or a pedestrian is standing on the preferred spot.
+  function post(type,x,z,yaw=0){
+    for(let i=0;i<25;i++){
+      const r=Math.ceil(i/8)*.62,a=i*Math.PI/4;
+      const u=x+r*Math.sin(a),v=z+r*Math.cos(a);
+      if(Math.hypot(u-jd,v-Qd)<5.6||!canStand(u,v)||flock.some(e=>Math.hypot(e.x-u,e.z-v)<1.3))continue;
+      flock.push({type,homeX:u,homeZ:v,x:u,z:v,startYaw:yaw,phase:flock.length*2.4});
+      return;
+    }
+  }
+  post(rat,jd,Qd-6.1);
+  post(crow,je(-1,12)-4,12,Math.PI);
+  for(const z of [-572,-453,-369,-272,-181,-120,-76,-30,46,92,151,203,259,320]){
+    post(z%2?crow:rat,je(-1,z)-4.3,z);
+    post(z%2?rat:crow,je(1,z+12)+4,z+12,Math.PI);
+  }
+  for(const x of [-286,-215,-143,-80,-36,29,72,116,177]){
+    post(x%2?crow:rat,x,shopStreet(x)-4.65,-1.57);
+  }
+  for(const [x,z] of [[-367,-71],[-156,-25],[-152,-51],[-112,-52],[61,-218.4],
+    [109,-218],[182,-221],[236,-218],[273,-199],[348,-18],[418,143],[401,183],
+    [-519,1046],[-364,1065],[-446,1210],[-546,1340],[-460,1454],[-191,1041]]){
+    post(goose,x,z,-1.57);
+    post(crow,x+1.8,z-2,-1.1);
+  }
+  for(const [x,z] of [[-116,-262],[-18,139],[-269,-35],[-451,masada(-451)-4.65],
+    [-149,522],[-478,650],[-511,809],[-27,874],[384,585],[-564,1022],[450,263],[457,68]]){
+    post(rat,x,z);
+    post(rat,x-1.7,z+1.8,1.8);
+  }
+
+  // Bake vertex colours once per species. Only nearby posts need live rigs.
+  const ball=new Pi(1,10,7),small=new Pi(1,7,5);
+  for(const t of [rat,crow,goose]){
+    const torso=coloredParts(),face=coloredParts(),foot=coloredParts(),arm=coloredParts();
+    const coat=t===rat?0x80604f:t===crow?0x999aa4:0xf4c877;
+    const pale=t===rat?0xe9bba0:t===crow?0xb9bbc0:0xffedbf;
+    const dark=t===rat?0x452e30:t===crow?0x1b2030:0x74402d;
+    const claw=t===rat?0xf29587:t===crow?0x272337:0xef8232;
+    const bird=t!==rat;
+    t.height=bird?.32:.21;
+    t.neck=bird?.23:.07;
+    torso.part(ball,coat,0,0,-.03,.19,.174,.31);
+    torso.part(ball,pale,0,-.05,.073,.17,.137,.227);
+    torso.part(ball,bird?coat:dark,0,t.neck*.53,.163,.14,.163,.146,-.22);
+    // A red kerchief with a brass clasp distinguishes the guards from pets.
+    torso.part(ball,0xc82530,0,t.neck*.6,.193,.167,.073,.178,-.09);
+    torso.part(small,0xffbe36,0,t.neck*.6,.359,.045,.048,.019);
+    face.part(ball,t===crow?dark:coat,0,.052,.029,.155,.149,.168);
+    if(bird){
+      torso.part(ball,dark,0,.068,-.314,.115,.047,t===crow?.227:.136,.35);
+      face.part(ball,claw,0,.034,.224,t===crow?.06:.091,.049,t===crow?.146:.102,.13);
+      face.part(small,dark,0,.012,.239,.065,.016,.088,.13);
+      arm.part(ball,dark,.03,0,-.044,.171,.055,.192);
+      arm.part(ball,t===crow?0x364163:0xffdfaa,.063,.03,-.023,.131,.042,.139);
+      for(let i=0;i<5;i++)
+        arm.part(small,i%2?dark:t===crow?0x39405b:0xb3673d,.137,0,-.059-.041*i,
+          .165-.009*i,.026,.033,0,.22+.12*i);
+    }else{
+      face.part(ball,pale,0,.003,.148,.105,.087,.128,.31);
+      face.part(small,0x562a31,0,-.009,.263,.038,.03,.033);
+      for(let i=0;i<9;i++){
+        const a=i*.24;
+        arm.part(small,0xd0867d,.17*(1-Math.cos(a)),.06*Math.sin(a),-.18*Math.sin(a)-.018*i,
+          .03-.002*i,.029-.002*i,.052,-.24,-a*.66);
+      }
+    }
+    for(const side of [-1,1]){
+      if(t===rat){
+        face.part(ball,dark,side*.115,.15,-.038,.086,.101,.046,0,side*.31,-side*.48);
+        face.part(ball,claw,side*.118,.156,-.014,.065,.078,.033,0,side*.31,-side*.48);
+        for(let i=0;i<3;i++)face.part(small,0xfbe0cc,side*.115,.006-i*.016,.203,.105,.004,.004,0,side*(.23-i*.22),side*(.26-i*.21));
+      }else if(t===goose){
+        face.part(ball,dark,side*.115,.069,.101,.054,.069,.088,.23);
+        face.part(small,claw,side*.043,.078,.223,.013,.008,.019);
+      }
+      face.part(ball,0xffb636,side*.129,.076,.123,.031,.036,.032);
+      face.part(ball,0x201624,side*.14,.076,.137,.022,.027,.025);
+      face.part(small,0xffffff,side*.15,.085,.153,.009,.009,.009);
+      face.part(small,dark,side*.125,.117,.123,.055,.015,.024,0,side*.67,side*.27);
+    }
+    foot.part(small,claw,0,-.052,0,.021,.086,.02,.1);
+    foot.part(ball,claw,0,-.117,.031,t===goose?.063:.045,.022,.083);
+    t.shapes=[torso.finish(),face.finish(),arm.finish(),foot.finish()];
+    t.pool=[];
+  }
+  ball.dispose();small.dispose();
+  const circle=new Sr(.91,1,48).rotateX(-Math.PI/2);
+  const warning=new On({color:0xff4528,toneMapped:false,side:en});
+  function rig(t){
+    const node=be(root,0,0,0),body=be(node,0,0,0);
+    node.name=t.name;
+    const paint=Qt(0xffffff,{vertexColors:true,roughness:.84});
+    function mesh(parent,index,x,y,z){
+      const m=new de(t.shapes[index],paint);
+      m.position.set(x,y,z);parent.add(m);m.receiveShadow=true;
+      return m;
+    }
+    mesh(body,0,0,0,0);
+    const head=mesh(body,1,0,t.neck,.225),arms=[],feet=[];
+    for(const s of [-1,1]){
+      if(t!==rat)arms.push(mesh(body,2,s*.148,.05,-.025));
+      feet.push(mesh(node,3,s*.092,.14,t===rat?-.151:0));
+      if(t===rat)feet.push(mesh(node,3,-s*.092,.14,.148));
+    }
+    if(t===rat)arms.push(mesh(body,2,0,-.018,-.3));
+    const shade=new de(pawShadowPlane,pawShadowMaterial),ring=new de(circle,warning);
+    shade.scale.set(.94,1,1.14);shade.position.y=.014;
+    ring.position.y=.038;
+    node.add(shade,ring);
+    return {node,body,head,arms,feet,paint,ring};
+  }
+  function release(e){
+    if(!e.rig)return;
+    e.rig.node.visible=false;
+    e.type.pool.push(e.rig);
+    e.rig=null;
+  }
+  function phase(e,state,time=0){
+    e.state=state;e.time=e.span=time;
+  }
+  function home(e){
+    e.x=e.homeX;e.z=e.homeZ;e.yaw=e.startYaw;
+    phase(e,"idle");
+  }
+  let active=false,clock=0,reward;
+  function reset(){
+    active=false;clock=0;
+    for(const e of flock){
+      release(e);home(e);e.hp=e.type.max;
+    }
+  }
+  function pose(e,reduced){
+    const t=e.type,ratty=t===rat;
+    e.rig??=t.pool.pop()||rig(t);
+    const {node,body,head,arms,feet,paint,ring}=e.rig;
+    const wind=e.state==="wind",dash=e.state==="attack",hurt=e.state==="hit";
+    const flee=e.state==="flee",walking=flee||e.state==="chase"||e.state==="return";
+    const progress=e.span?1-e.time/e.span:0;
+    const motion=reduced?.2:1,beat=clock*(ratty?23:17)+e.phase;
+    const step=walking?Math.sin(beat)*motion:0;
+    const fly=t===crow?(wind?progress:dash?1-progress:flee?progress*2:0):0;
+    node.visible=true;
+    node.position.set(e.x,Xn(e.x,e.z),e.z);
+    node.rotation.y=e.yaw;
+    node.scale.setScalar(flee?Math.min(1,e.time*4):1);
+    body.position.y=t.height+fly*.93+(wind?-.065*progress:dash?.1*Math.sin(progress*Math.PI):0)+Math.abs(step)*.044;
+    body.rotation.x=hurt?-.39:wind?-.27:dash?.32:e.state==="recover"?.19:step*.049;
+    head.rotation.y=walking||wind||dash?0:.31*Math.sin(clock*2.3+e.phase)*motion;
+    head.rotation.x=dash?.24:Math.sin(clock*3+e.phase)*.08*motion;
+    if(ratty)arms[0].rotation.y=.44*Math.sin(beat*.49)*motion;
+    else for(let i=0;i<2;i++){
+      const side=i?1:-1;
+      arms[i].scale.x=side;
+      arms[i].rotation.z=side*(fly||dash?.46*Math.sin(beat*1.56)*motion:wind?progress*.95:-1.21);
+    }
+    for(let i=0;i<feet.length;i++){
+      const stride=step*(i<feet.length/2?1:-1);
+      feet[i].position.y=.14+Math.max(0,stride)*.068+fly*.93;
+      feet[i].rotation.x=stride*.79;
+    }
+    paint.emissive.set(hurt?0x962a12:wind?0x501302:0);
+    ring.visible=wind;
+    ring.scale.setScalar(t===goose?1.48:.52+progress*.29);
+  }
+  function move(e,d,slide=false){
+    const x=e.x+Math.sin(e.yaw)*d,z=e.z+Math.cos(e.yaw)*d;
+    if(canStand(x,z)){e.x=x;e.z=z;}
+    else if(slide&&x!==e.x&&canStand(x,e.z))e.x=x;
+    else if(slide&&z!==e.z&&canStand(e.x,z))e.z=z;
+    else return false;
+    return true;
+  }
+  function clear(e,p,d){
+    for(let i=.32;i<d-.1;i+=.32){
+      if(!canStand(e.x+(p.x-e.x)*i/d,e.z+(p.z-e.z)*i/d))return false;
+    }
+    return true;
+  }
+  function tick(dt,p,ctx){
+    if(!ctx.active){
+      if(active)for(const e of flock){release(e);home(e);}
+      active=false;return;
+    }
+    reward=ctx.reward;active=true;clock+=dt;
+    for(const e of flock){
+      if(!e.hp&&e.state!=="flee")continue;
+      const t=e.type,dx=p.x-e.x,dz=p.z-e.z,d=Math.hypot(dx,dz);
+      if(d>27){
+        release(e);home(e);continue;
+      }
+      const back=Math.hypot(e.homeX-e.x,e.homeZ-e.z);
+      e.time=Math.max(0,e.time-dt);
+      if(e.state==="flee"){
+        if(!e.time){release(e);home(e);continue;}
+        move(e,dt*4,true);
+      }else if(d>9||back>11||e.state==="return"){
+        if(back>.12){
+          phase(e,"return");e.yaw=Math.atan2(e.homeX-e.x,e.homeZ-e.z);
+          move(e,Math.min(back,dt*2.5),true);
+        }else home(e);
+      }else if(e.state==="idle"){
+        if(d<5&&clear(e,p,d))phase(e,"chase");
+      }else if(e.state==="chase"){
+        e.yaw=Math.atan2(dx,dz);
+        if(d<t.reach&&clear(e,p,d)){
+          phase(e,"wind",t.tell);
+          e.travel=t===goose?0:Math.max(.1,d-.46);
+        }else move(e,dt*t.speed,true);
+      }else if(e.state==="wind"){
+        if(!e.time)phase(e,"attack",t.duration);
+      }else if(e.state==="attack"){
+        // Locked aim. Dodge across the rush or step outside a gosling's sweep.
+        if(e.travel)move(e,dt*e.travel/t.duration);
+        const gap=Math.hypot(e.x-p.x,e.z-p.z);
+        if(gap<(t===goose?t.reach:.82)&&clear(e,p,gap)&&(p.y??0)<Xn(e.x,e.z)+(t===crow?1.05:.5)){
+          phase(e,"recover",t.recovery);
+          ctx.hurt(t.damage,e.x,e.z,t.name);
+        }else if(!e.time)phase(e,"recover",t.recovery);
+      }else if(e.state==="hit"&&e.time>.16)move(e,-dt*2.2);
+      else if(!e.time)phase(e,"chase");
+      pose(e,ctx.reduced);
+    }
+  }
+  function strike(kind,p,dx,dz){
+    if(!active)return false;
+    const bite=kind==="bite",bark=kind==="bark";
+    let hit=false;
+    for(const e of flock){
+      if(!e.hp)continue;
+      const x=e.x-p.x,z=e.z-p.z,d=Math.hypot(x,z);
+      if(d>(bite?1.55:bark?4:1.7)||bite&&d>.42&&x*dx+z*dz<.4*d||!clear(e,p,d))continue;
+      hit=true;
+      e.hp=Math.max(0,e.hp-(bite?24:bark?14:32));
+      if(e.hp){
+        e.yaw=Math.atan2(-x,-z);
+        phase(e,"hit",bite?.25:.43);
+      }else{
+        e.yaw=Math.atan2(x,z);
+        phase(e,"flee",1.17);
+        reward(e.x,e.z,e.type.name);
+      }
+    }
+    return hit;
+  }
+  function nearest(p){
+    let target=null,best=25;
+    if(active)for(const e of flock){
+      if(!e.hp)continue;
+      const d=(e.x-p.x)**2+(e.z-p.z)**2;
+      if(d<best){
+        best=d;
+        target={x:e.x,z:e.z,name:e.type.name,hp:e.hp,max:e.type.max};
+      }
+    }
+    return target;
+  }
+  reset();
+  return {tick,reset,strike,nearest};
+}
+
+// North lawn, Ramat Gan National Park. The approach is also the retry checkpoint.
+const gooseCourt={x:-413,z:906,r:16};
+const gooseGate=["Mother Goose",gooseCourt.x,gooseCourt.z-gooseCourt.r-2,0];
+function createCombat(scene,dog,state,sound,notice,canStand){
+  const {x,z,r}=gooseCourt, player=dog.position;
+  const arena=createGooseArena(scene,x,z,r), goose=createMotherGoose(scene);
+  const wildlife=createWildlife(scene,canStand), boss=goose.root.position;
+  const hpMax=860,recordKey="hayarden.goose.1";
+  const life=Te("vitals"), panel=Te("matriarch"), nearby=Te("quarry"), result=Te("fight-result");
+  const hint=Te("fight-hint"), dodge=Te("dodge"), heal=Te("heal"), challenge=Te("challenge");
+  const text=(el,str)=>{if(el.textContent!==str)el.textContent=str;};
+  const bar=(id,n)=>{const el=Te(id),w=Math.ceil(n*100)+"%";if(el.style.width!==w)el.style.width=w;};
+  let dueling=false,best=0,kills=0, phase="idle", action, next, age, duration, pattern, elapsed, time=0;
+  let hp,energy,food,delay,roll,immune,rollX,rollZ,flash,rest,healing,active=false;
+  let health,guard,hit,rage,connected,combo,perfect,damaged,finalTime,source;
+  let bearing=0,range=0,airborne=false,reduced=false;
+  try{const t=Number(localStorage.getItem(recordKey));if(Number.isFinite(t)&&t>0)best=t;}catch{}
+  const locked=()=>phase!=="idle";
+  const over=()=>phase==="won"||phase==="dead";
+  const distance=()=>Math.hypot(player.x-boss.x,player.z-boss.z);
+  const seconds=t=>t.toFixed(1)+" s";
+  const ring=be(scene,0,0,0);
+  function tell(geometry,color){
+    const mesh=new de(geometry.rotateX(-Math.PI/2),new On({color,transparent:true,depthWrite:false,toneMapped:false}));
+    ring.add(mesh);return mesh;
+  }
+  const disk=tell(new Sr(0,1,64),0xe74722),rim=tell(new Sr(.965,1,64),0xffce65);
+  const strip=tell(new ti(1,1),0xff4824),impact=tell(new Sr(.914,1,64),0xfff4b9);
+  const moves={
+    charge:{label:"Charge",tell:1.26,length:.84,damage:28,reach:13,tip:"Dodge sideways"},
+    peck:{label:"Beak thrust",tell:.76,length:.48,damage:19,reach:3.15,tip:"Step back"},
+    sweep:{label:"Wing sweep",tell:1.05,length:.8,damage:23,reach:3.85,tip:"Jump or dodge"},
+    slam:{label:"Lakequake",tell:1.14,length:.95,damage:34,reach:5.65,tip:"Jump on impact"}
+  };
+  function enter(name,seconds){
+    action=name;age=0;duration=seconds;connected=false;
+  }
+  function replenish(){
+    hp=energy=100;food=2;
+    delay=roll=immune=flash=rest=healing=0;
+    rollX=rollZ=0;
+  }
+  function leave(){
+    dueling=false;phase="idle";active=false;hit=guard=elapsed=0;rage=false;
+    roll=flash=healing=0;
+    goose.root.visible=ring.visible=false;
+    boss.set(x,.08,z+2);goose.root.rotation.y=Math.PI;
+    enter("idle",1);next=null;
+    document.body.classList.remove("duel");
+    challenge.hidden=panel.hidden=nearby.hidden=life.hidden=dodge.hidden=true;
+    Te("danger").style.opacity="0";
+    if(result.open)result.close();
+  }
+  function reset(){
+    leave();replenish();wildlife.reset();kills=0;
+  }
+  function start(){
+    replenish();health=hpMax;pattern=combo=perfect=0;damaged=false;
+    dueling=true;phase="intro";enter("idle",2.2);document.body.classList.add("duel");
+    state.bark=0;state.refund=false;
+    active=true;notice("");sound.play("honk");
+  }
+  function finish(won,name){
+    source=name;phase=won?"won":"dead";finalTime=elapsed;
+    enter(won?"defeat":"idle",won?1.48:1);
+    ring.visible=false;roll=0;
+    if(won){
+      if(!best||elapsed<best){
+        best=elapsed;
+        try{localStorage.setItem(recordKey,String(best));}catch{}
+      }
+      sound.treat(true);
+    }
+  }
+  function report(){
+    const won=phase==="won";
+    text(Te("outcome"),won?"The lake is yours":"Down, pup");
+    text(Te("encounter"),won?"Mother Goose defeated":"Defeated by "+source);
+    text(Te("run-result"),won?(damaged?"Victory":"Flawless victory")+" · "+seconds(finalTime)+" · Best "+seconds(best)+" · Lake Gold collar unlocked":
+      source==="Mother Goose"?"Mother Goose had "+Math.ceil(100*health/hpMax)+"% life left. "+(perfect?"Perfect dodges · "+perfect:"Dodge as the attack lands."):"Watch for the warning ring. Bite, bark or land a jump to fight back.");
+    text(Te("retry"),won?"Rematch":source==="Mother Goose"?"Retry":"Respawn");
+    Te("retreat").hidden=!dueling;
+    result.showModal();
+  }
+  function hurt(amount,ax,az,name){
+    if(over()||immune>0||!active)return false;
+    if(roll>0){
+      if(roll>.14){
+        perfect++;energy=Math.min(100,energy+18);
+        notice("Perfect dodge · +18 stamina",.82);
+        sound.play("parry");
+      }
+      return false;
+    }
+    damaged=true;hp=Math.max(0,hp-amount);immune=.85;rest=8;flash=1;
+    sound.play("wound");
+    if(!hp)finish(false,name);
+    return true;
+  }
+  function reward(px,pz,name){
+    kills++;food=Math.min(3,food+1);hp=Math.min(100,hp+12);
+    sound.treat(false);notice(name+" fled · "+(food===3?"Pouch full":"Biscuit found"));
+  }
+  function spend(n){
+    if(energy<n)return false;
+    energy-=n;delay=.38;return true;
+  }
+  function strike(kind,dx,dz){
+    if(!active||over()||phase==="intro")return false;
+    if(!dueling)return wildlife.strike(kind,player,dx,dz);
+    const bite=kind==="bite", bark=kind==="bark";
+    if(distance()>(bite?2.22:bark?5.2:2.68))return false;
+    if(bite&&!spend(15))return false;
+    const broken=action==="stagger";
+    // Striking into a windup chips her armour. Most damage comes from punishing a miss.
+    const open=action==="recover"||action==="walk";
+    const power=broken?1.65:open?1:.49;
+    health=Math.max(0,health-Math.round((bite?32:bark?10:19)*power));
+    hit=1;
+    if(!health){finish(true,"Mother Goose");return true;}
+    if(!broken&&action!=="roar")guard=Math.min(100,guard+(bite?9:bark?18:16));
+    if(!rage&&health<=hpMax/2){
+      rage=true;guard=0;pattern=combo=0;enter("roar",1.65);sound.play("honk");
+    }else if(guard>=100&&open){
+      guard=0;enter("stagger",2.05);sound.play("parry");
+    }
+    return true;
+  }
+  function aim(){
+    bearing=Math.atan2(player.x-boss.x,player.z-boss.z);
+    goose.root.rotation.y=bearing;
+  }
+  function advance(step){
+    const a=boss.x+Math.sin(bearing)*step,b=boss.z+Math.cos(bearing)*step;
+    if(Math.hypot(a-x,b-z)>r-1.25||Math.hypot(a-player.x,b-player.z)<1.18)return false;
+    boss.set(a,.08,b);return true;
+  }
+  function plan(){
+    if(guard>=100){guard=0;enter("stagger",2.05);sound.play("parry");return;}
+    const cycle=rage?["slam","charge","sweep","peck","slam","sweep"]:["charge","peck","sweep","peck"];
+    next=cycle[pattern++%cycle.length];
+    if(distance()>6.5)next="charge";
+    if(next==="charge"&&distance()<4){
+      aim();
+      if(Math.hypot(boss.x-x-6*Math.sin(bearing),boss.z-z-6*Math.cos(bearing))<r-1.25){
+        enter("retreat",.65);return;
+      }
+      next="sweep";
+    }
+    enter("walk",2.8);
+  }
+  function ai(dt){
+    const dist=distance();
+    // Back off before the next charge so the player can see its full lane.
+    if(action==="retreat"){
+      elapsed+=dt;
+      aim();
+      if(!advance(-dt*10)||age>=duration)enter("walk",2.8);
+      return;
+    }
+    if(phase==="intro"){
+      if(age>=duration){phase="fight";plan();}
+      return;
+    }
+    elapsed+=dt;
+    if(guard<100)guard=Math.max(0,guard-dt*1.85);
+    if(action==="walk"){
+      aim();
+      if(dist>(next==="charge"?12:next==="slam"?3.65:2.2)&&age<duration){
+        advance(dt*(rage?4.5:3.45));return;
+      }
+      if(dist>5.6)next="charge";
+      range=next==="charge"?Math.min(moves.charge.reach,dist+2):moves[next].reach;
+      enter("windup",moves[next].tell*(rage?.84:1));sound.play("honk");return;
+    }
+    if(action==="windup"){
+      if(age>=duration){
+        enter(next,moves[next].length);sound.play(next==="slam"?"swoop":"rush");
+      }
+      return;
+    }
+    const move=moves[action];
+    if(move){
+      const u=age/duration,dx=player.x-boss.x,dz=player.z-boss.z;
+      const front=dx*Math.sin(bearing)+dz*Math.cos(bearing);
+      const across=Math.abs(dx*Math.cos(bearing)-dz*Math.sin(bearing));
+      const charge=action==="charge",peck=action==="peck",slam=action==="slam";
+      const contact=charge||peck&&u>=.35||slam&&u>=.6||action==="sweep"&&u>=.23;
+      if(!connected&&contact){
+        const inPath=charge||peck?front>=0&&front<=(charge?2.3:range)&&across<=(charge?1.18:.96):dist<=range;
+        if(slam)sound.play("quake");
+        if(inPath&&(charge||peck||!airborne))hurt(move.damage,boss.x,boss.z,"Mother Goose");
+        connected=inPath||peck||slam;
+        if(over())return;
+      }
+      if(charge&&!advance(range*dt/duration))age=duration;
+      if(age<duration)return;
+      if(rage&&peck&&!combo){combo=1;aim();enter("windup",.55);sound.play("honk");return;}
+      combo=0;enter("recover",(rage?.92:1.3)+(slam||charge?.47:0));return;
+    }
+    if(age>=duration)plan();
+  }
+  function telegraph(){
+    const wind=action==="windup", u=Math.min(1,age/duration);
+    ring.visible=wind||!!moves[action];
+    if(!ring.visible)return;
+    const lane=next==="charge"||next==="peck";
+    ring.position.set(boss.x,.114,boss.z);ring.rotation.y=bearing;
+    disk.visible=rim.visible=!lane;strip.visible=lane;
+    const reach=next==="charge"?Math.max(0,range*(wind?1:1-u))+2.3:range;
+    if(lane){
+      strip.position.z=reach*.5;strip.scale.set(next==="charge"?2.36:1.92,1,reach);
+      strip.material.opacity=wind?.22+.33*u:.42;
+    }else{
+      disk.scale.setScalar(range);rim.scale.setScalar(range);
+      disk.material.opacity=wind?.13+u*.17:.25;rim.material.opacity=.86;
+    }
+    impact.visible=!lane&&(!reduced||wind);
+    impact.scale.setScalar(range*(wind?1-u:u));
+    impact.material.opacity=.83;
+  }
+  function hud(){
+    life.hidden=dodge.hidden=!active;panel.hidden=!dueling;
+    challenge.hidden=!active||locked()||Math.hypot(player.x-x,player.z-z)>r+6;
+    const enemy=active&&!locked()&&wildlife.nearest(player);
+    nearby.hidden=!enemy;
+    if(enemy){text(Te("species"),enemy.name);bar("foe-life",enemy.hp/enemy.max);}
+    if(!active)return;
+    bar("life",hp/100);bar("energy",energy/100);
+    text(Te("hp"),hp+" / 100");text(Te("food"),"×"+food);
+    heal.disabled=!food||hp===100||healing>0;
+    dodge.disabled=roll>0||energy<28||phase==="intro";
+    Te("danger").style.opacity=reduced?"0":String(flash*.7);
+    if(!dueling)return;
+    bar("boss-life",health/hpMax);bar("guard",guard/100);
+    text(Te("boss-state"),(rage?"II":"I")+"   ·   "+Math.ceil(health/hpMax*100)+"%");
+    panel.classList.toggle("enraged",rage);
+    const wind=action==="windup", attacking=!!moves[action];
+    const warning=over()?"":phase==="intro"?(document.body.classList.contains("touch")?"Strafe with stick · Bite up close":"A / D strafe · X dodge · F bite · H heal"):
+      action==="stagger"?"Staggered · Bite now":action==="roar"?"Phase II · Watch for the slam":
+      wind||attacking?moves[next].label+" · "+moves[next].tip:
+      action==="retreat"?"She’s backing up · Get ready":action==="recover"?(distance()<=2.22?"Opening · Bite now":"Opening · Close the gap"):distance()<5.2?"Bark to break her guard":"Close the gap";
+    text(hint,warning);hint.classList.toggle("urgent",wind||attacking);
+    bar("tell",wind?age/duration:0);
+    text(Te("pulse"),state.bark>0?state.bark.toFixed(1)+"s":"Ready");
+  }
+  function tick(dt,input,lowMotion,free,inAir){
+    reduced=lowMotion;airborne=inAir;time+=dt;age+=dt;
+    active=state.freeRoam&&free;
+    if(!active){roll=flash=0;Te("danger").style.opacity="0";}
+    roll=Math.max(0,roll-dt);immune=Math.max(0,immune-dt);delay=Math.max(0,delay-dt);
+    healing=Math.max(0,healing-dt);rest=Math.max(0,rest-dt);
+    flash=Math.max(0,flash-dt*2.8);hit=Math.max(0,hit-dt*4.5);
+    if(active&&!over()&&phase!=="intro"){
+      if(!delay)energy=Math.min(100,energy+dt*30);
+      if(!locked()&&hp<100&&!rest){hp++;rest=.22;}
+      if(input.heal&&food&&hp<100&&!healing){
+        hp=Math.min(100,hp+45);food--;healing=1.8;sound.treat(false);notice("Biscuit · life restored",.9);
+      }
+      if(input.dodge&&!roll&&!airborne&&spend(28)){
+        roll=.37;
+        const angle=dog.rotation.y+(input.steer||input.drive?Math.atan2(-input.steer,input.drive):Math.PI);
+        rollX=Math.sin(angle);rollZ=Math.cos(angle);sound.play("swoop");
+      }
+    }
+    if(phase==="intro"||phase==="fight")ai(dt);
+    wildlife.tick(dt,player,{active:active&&!locked(),reduced,hurt,reward});
+    arena.tick(time,phase,rage,reduced,player);
+    goose.root.visible=Math.hypot(player.x-x,player.z-z)<150&&state.freeRoam&&free;
+    if(goose.root.visible){
+      const pose=action==="retreat"?"walk":action==="recover"?"idle":action==="roar"?"windup":action;
+      goose.pose(time,pose,Math.min(1,age/duration),rage,hit,reduced,action==="roar"?"slam":next);
+    }
+    telegraph();hud();
+    if(over()&&age>=duration&&!result.open)report();
+  }
+  reset();
+  return {tick,strike,reset,start,leave,replenish,
+    get locked(){return locked();},get stopped(){return over();},get intro(){return phase==="intro";},
+    get arena(){return dueling;},
+    get finished(){return result.open;},
+    get evade(){return Math.sin(Math.PI*roll/.37);},
+    get flinch(){return flash;},
+    get best(){return best;},get kills(){return kills;},
+    get facing(){return Math.atan2(boss.x-player.x,boss.z-player.z);},
+    get dodging(){return roll>.095;},
+    allows(a,b){
+      return Math.hypot(a-x,b-z)<r&&(Math.hypot(a-boss.x,b-boss.z)>1.19||Math.hypot(a-boss.x,b-boss.z)>distance());
+    },
+    move(m,input,yaw){
+      if(over()||phase==="intro")m.set(0,0);
+      else if(roll>.095)m.set(rollX*12,rollZ*12);
+      else if(locked()){
+        const dx=Math.sin(yaw),dz=Math.cos(yaw),speed=input.sprint?7.25:5.55;
+        m.set(dx*input.drive-dz*input.steer,dz*input.drive+dx*input.steer).clampLength(0,1).multiplyScalar(speed);
+      }
+    }
+  };
+}
+
 function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
   let a = {
     phase: "title",
@@ -30814,6 +31789,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
   const races=createStreetRaces(i), fetchGame=createFetchGame(i,(x,z)=>canMoveDog(x,z,x,z));
   const buddy=createBuddy(i,(x,z)=>canMoveDog(x,z,x,z));
   const objectives=createObjectives(i,e,canMoveDog,a,s,notice,fetchGame);
+  const combat=createCombat(i,e,a,s,notice,(x,z)=>canMoveDog(x,z,x,z));
   function resetActivities(){
     races.reset();fetchGame.reset();buddy.reset();objectives.cancel();
   }
@@ -30932,6 +31908,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     f.elevated=!!support||!!flight;
     if(landed){
       a.jumps++;
+      combat.strike("stomp",Math.sin(S),Math.cos(S));
       b=0;
       s.play("step",1.25);
       if(!N){
@@ -30954,6 +31931,9 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
   // stand in one hit, but cannot reach through a wall or parked car.
   function snap() {
     const {x,z}=e.position, dx=Math.sin(S),dz=Math.cos(S);
+    if(combat.strike("bite",dx,dz)){
+      s.bite(true);biteButton.dataset.hit="true";a.bites++;return;
+    }
     let target=null, nearest=Infinity;
     if(!flight && !support)c(x,z,2.7,prop=>{
       if(prop.kind==="car" || prop.kind==="hydrant")return;
@@ -31009,7 +31989,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       biteButton.dataset.wait=String(biteLeft>0);
       biteButton.style.setProperty("--bite-ready",time/cooldown);
     }
-    if(hunt.tick(dt,e.position,a.freeRoam&&!objectives.dedicatedField,N,objectives.active||races.active)) {
+    if(hunt.tick(dt,e.position,a.freeRoam&&!combat.locked&&!objectives.dedicatedField,N,objectives.active||races.active)) {
       a.treats=hunt.items.filter(item=>item.found).length;
       const done=a.treats===hunt.items.length;
       s.treat(done);
@@ -31020,6 +32000,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
   const records=[a.best,0];
   try { records[1]=Math.max(0,Number(localStorage.getItem(sf+"-rush"))||0); } catch {}
   function W(freeRoam = false, rush = false) {
+    combat.reset();
     Te("clock").querySelector("small").textContent=rush?"Rush":"Time";
     Te("finish-title").textContent=rush?"Rush complete":"Run complete";
     resetJump();
@@ -31249,6 +32230,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
   }
   function Pt() {
     if (a.bark > 0) return;
+    combat.strike("bark",Math.sin(S),Math.cos(S));
     if(objectives.barkCue){
       // Precision actions use the normal bark cooldown without a dash or shockwave.
       s.play("bark");a.bark=dl;a.refund=false;return;
@@ -31257,14 +32239,14 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       (a.bark = dl),
       (a.refund = !1),
       (x = { id: ++_, hits: 0 }),
-      (p = objectives.bowling?0:ef),
+      (p = objectives.bowling||combat.arena?0:ef),
       (R = N ? 0 : 0.68 + lf(a.combo) * 0.047),
       (w = { age: 0, radius: 0.66, x: e.position.x, z: e.position.z, dashID: x.id }),
       (u.visible = !0),
       secondRing.position.set(w.x, e.position.y + 0.052, w.z),
       u.position.set(w.x, e.position.y + 0.042, w.z));
     pedestrians.react(w.x, w.z, Uy);
-    if(objectives.bowling)return; // Bowl from a standing start and stay at the line.
+    if(objectives.bowling||combat.arena)return; // Bowl from a standing start and stay at the line.
     let Y = Math.sin(S),
       et = Math.cos(S);
     ((M.x = Jr(M.x, Y * 10.8, 0.69)),
@@ -31426,6 +32408,17 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     const portrait = t.aspect < 1;
     const ideal = (lowView ? 2.65 : portrait ? 3.52 : 3.95) + (N ? 0 : 0.26 * et);
     const dog = e.position;
+    if(combat.arena){
+      const yaw=combat.facing,dx=Math.sin(yaw),dz=Math.cos(yaw),back=portrait?5.3:4.75;
+      O.set(dog.x-dx*back,portrait?2.96:2.5,dog.z-dz*back);
+      V.lerp(O,nt?1:1-Math.exp(-Y*12));
+      t.position.copy(V);
+      const fov=portrait?67:59;
+      if(t.fov!==fov){t.fov=fov;t.updateProjectionMatrix();}
+      t.lookAt(dog.x+dx*3.5,1.18,dog.z+dz*3.5);
+      t.updateMatrixWorld(true);
+      return;
+    }
     const aboveSeat=dog.y>.27 && !!seatAt(dog.x,dog.z,.55);
     chaseOffset(O, dog.x, dog.z, S, ideal,aboveSeat);
     const cameraY=flight?pn.lerp(flight.origin,dog.y,N ? .25 : .55):dog.y;
@@ -31468,6 +32461,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     fadeChaseCovers(t.position, dog, Y);
   }
   function canMoveDog(x, z, fromX, fromZ, playerMove=false) {
+    if(playerMove&&combat.arena&&!combat.allows(x,z))return false;
     const raised=playerMove && (support || flight);
     const clears=car=>raised && (support===car || e.position.y+.06>=surfaceY(car,x,z));
     for (const car of parkedCars) {
@@ -31487,16 +32481,19 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     let nt = e.position,
       Rt = M.length(),
       Wt = Jr(3.35, 2.08, Math.min(1, Rt / 9));
-    ((v = ah(v, -et.steer * Wt, 13, Y)), (S += v * Y), (e.rotation.y = S));
+    if(combat.arena){v=0;S=combat.facing;}
+    else {v=ah(v,-et.steer*Wt,13,Y);S+=v*Y;}
+    e.rotation.y=S;
     let re = Math.sin(S),
       Nt = Math.cos(S);
     p = Math.max(0, p - Y);
     let qt = p > 0 ? 10.9 + p * 7.9 : et.drive * (et.drive < 0 ? 3.95 : et.sprint ? 9.45 : 6.85);
     if(p<=0 && !et.sprint && (support || streetJump && f.jump!=null))qt*=support ? .39 : .56;
     m.set(re * qt, Nt * qt);
+    combat.move(m,et,S);
     let Xt = Rt > 3.8 && qt !== 0 && m.dot(M) < -Rt,
       ae = Rt > 5.1 && Math.abs(v) > 1.39,
-      le = p > 0 ? 18 : Xt ? 12 : qt === 0 ? 9.3 : Rt > 4 ? 8.65 : 14.5;
+      le = combat.dodging?50:combat.arena?17:p > 0 ? 18 : Xt ? 12 : qt === 0 ? 9.3 : Rt > 4 ? 8.65 : 14.5;
     (M.lerp(m, 1 - Math.exp(-le * Y)),
       (C = Math.max(0, C - Y)),
       !N &&
@@ -31546,6 +32543,13 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     publishedWave = null;
     if (((f.freeze = !1), a.phase !== "playing")) return ((f.speed = f.turn = f.lunge = 0), f);
     f.reduced = N;
+    combat.tick(Y,et,N,!objectives.busy&&!races.active,!!flight);
+    f.evade=combat.evade;f.flinch=combat.flinch;
+    if(combat.dodging&&et.dodge){
+      f.side=et.steer;
+      if(!N)d.puff(e.position.x,e.position.y,e.position.z,-M.x*.24,-M.y*.24,.64);
+    }
+    if(combat.stopped||combat.intro){et={drive:0,steer:0};M.set(0,0);p=0;}
     if(et.jump && !jumpHeld && f.jump==null && !flight){
       streetJump=!objectives.busy || !!support;
       if(!streetJump)for(let dist=.3;dist<3.5;dist+=.4){
@@ -31586,7 +32590,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       breakables?.tick(Y,e.position,publishedWave,N,smashDisplay),
       a.freeRoam && parkFootball.tick(Y,e.position,M,publishedWave,N,celebrateGoal),
       a.freeRoam && races.tick(Y,e.position,N,notice),
-      a.freeRoam && !races.active && fetchGame.tick(Y,e.position,S,et.fetch,true,N,notice),
+      a.freeRoam && !combat.locked && !races.active && fetchGame.tick(Y,e.position,S,et.fetch,true,N,notice),
       objectives.tick(Y,e.position,N,f.jump,et),
       _t(Y, f.speed / 12),
       spray?.tick(Y, N),
@@ -31602,7 +32606,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     r.render(a),
     {
       state: a,
-      scene:i, vehicles:traffic.vehicles, hunt, notice, races, fetchGame, buddy, objectives,
+      scene:i, vehicles:traffic.vehicles, hunt, notice, races, fetchGame, buddy, objectives, combat,
       framePhoto(point){fadeChaseCovers(point,e.position,1);},
       pauseAudio(paused){s.setMuted(paused || U);},
       addDisplays(places){breakables=createBreakables(i,places,this.canStand);},
@@ -31623,6 +32627,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
           const radius=.31*Math.sqrt(j), angle=2.4*j;
           const x=px+radius*Math.cos(angle), at=pz+radius*Math.sin(angle);
           if (!canMoveDog(x,at,x,at)) continue;
+          combat.leave();
           resetJump();
           resetBite();
           resetActivities();
@@ -31959,7 +32964,7 @@ function createStreetMap(game,places,clearInput,view) {
     select.value=pin?.item===nextTreat && nextTreat?"treat":String(pin?.index||0);
     for(const [button,place] of nearbyButtons)button.setAttribute("aria-pressed",String(place===pin || !!place.item && place.item===pin?.item));
     Te("map-go").hidden=!(game.state.freeRoam && pin?.index);
-    Te("map-go").textContent=game.races.active||game.objectives.active?"End & jump":"Jump here";
+    Te("map-go").textContent=game.combat.arena||game.races.active||game.objectives.active?"End & jump":"Jump here";
     Te("map-clear").hidden=!pin;Te("treat-key").hidden=!showTreats();
     setText("map-hint",pin?pin.name+" · "+Math.round(Math.hypot(pin.x-x,pin.z-z))+" m away":gate?gate.name+" · "+Math.round(Math.hypot(gate.x-x,gate.z-z))+" m away":"Choose a place or tap the map to set a waypoint.");
   }
@@ -32070,13 +33075,13 @@ function df(i, t) {
     l = 0,
     c = 0,
     h = !1,
-    bite = false, pet = false, jump = false, fetchBall = false;
+    bite = false, pet = false, jump = false, fetchBall = false, dodge = false, heal = false;
   function d() {
     (o !== null && e.hasPointerCapture(o) && e.releasePointerCapture(o),
       s.clear(),
       (l = c = 0),
       (o = null),
-      (h = pet = bite = jump = fetchBall = !1),
+      (h = pet = bite = jump = fetchBall = dodge = heal = !1),
       (n.style.transform = ""));
   }
   const places = [
@@ -32119,7 +33124,7 @@ function df(i, t) {
     ["Zalman Shazar",386.8,579.4,-.37],["Ahad HaAm",-571,1019,1.06],
     ["National Park",-525.8,1045.3,1.42],["Lake House",-370.36,1060.96,.9],
     ["Lakeside café",-440,1210,-1.57],["Play pavilion",-546,1333,0],
-    ["Bustan orchard",-468,1453,1.46],["East lakeshore",-183.87,1042.8,-1.86]
+    ["Bustan orchard",-468,1453,1.46],["East lakeshore",-183.87,1042.8,-1.86],gooseGate
   ];
   t.addDisplays(places);
   t.souvenirs=createSouvenirs(t.scene,places,t.canStand);
@@ -32130,6 +33135,30 @@ function df(i, t) {
     u({currentTarget:Te("explore")});
     guide.open("missions");
   };
+  function duel(){
+    if(Te("guide").open)Te("guide").close();
+    if(t.state.phase!=="playing"||!t.state.freeRoam)u({currentTarget:Te("explore")});
+    d();
+    if(t.visit(["Court",gooseCourt.x,gooseCourt.z-gooseCourt.r+4,0]))t.combat.start();
+    else t.notice("The arena entrance is blocked");
+    i.focus({preventScroll:true});
+  }
+  for(const id of ["boss-start","goose-menu","challenge"])Te(id).onclick=duel;
+  const result=Te("fight-result");
+  function respawn(){
+    const place=t.combat.arena?gooseGate:places[1];
+    d();t.combat.replenish();
+    if(!t.visit(place))t.combat.leave();
+    i.focus({preventScroll:true});
+  }
+  Te("retry").onclick=()=>t.combat.arena?duel():respawn();
+  Te("retreat").onclick=respawn;
+  Te("leave-duel").onclick=()=>{Te("guide").close();respawn();};
+  result.oncancel=event=>{event.preventDefault();respawn();};
+  i.addEventListener("contextmenu",event=>{if(t.state.freeRoam)event.preventDefault();});
+  i.addEventListener("pointerdown",event=>{
+    if(event.pointerType==="mouse"&&event.button===2&&t.state.freeRoam)dodge=true;
+  });
   const destination = Te("destination");
   for (const [label] of places) destination.add(new Option(label));
   destination.options[0].disabled = true;
@@ -32170,6 +33199,11 @@ function df(i, t) {
       (p) => {
         if (!i.dataset.ready || p.ctrlKey || p.metaKey || p.altKey || p.target===destination) return;
         let g = t.state.phase;
+        if(result.open){
+          if(p.code==="KeyR"&&!p.repeat){p.preventDefault();Te("retry").click();}
+          return;
+        }
+        if(t.combat.stopped)return;
         if(g==="title" && p.code==="KeyQ" && !p.repeat){
           p.preventDefault();Te("open-missions").click();return;
         }
@@ -32196,10 +33230,16 @@ function df(i, t) {
           p.preventDefault();if(!p.repeat)streetMap.toggle();return;
         }
         if(streetMap.open)return;
+        if(g==="playing"&&t.state.freeRoam){
+          if(p.code==="KeyX"){p.preventDefault();if(!p.repeat)dodge=true;return;}
+          if(p.code==="KeyH"){p.preventDefault();if(!p.repeat)heal=true;return;}
+          if(p.code==="KeyB"&&!Te("challenge").hidden){p.preventDefault();if(!p.repeat)duel();return;}
+          if(t.combat.arena&&(ky(p.code)||petKey(p.code)))return;
+        }
         if(g==="playing" && p.code==="KeyF") {
           p.preventDefault();if(!p.repeat)bite=true;return;
         }
-        if(p.target instanceof HTMLButtonElement && (["bite","minimap","jump","fetch","guide-open","trial-strip","mission-strip"].includes(p.target.id))
+        if(p.target instanceof HTMLButtonElement && (["heal","dodge","challenge","bite","minimap","jump","fetch","guide-open","trial-strip","mission-strip"].includes(p.target.id))
           && (p.code==="Space" || p.code==="Enter"))return;
         if (g === "playing" && (p.code === "Enter" || p.code === "Space") &&
           p.target instanceof HTMLButtonElement && p.target.matches(".settings button[aria-pressed]")) {
@@ -32266,8 +33306,13 @@ function df(i, t) {
     Te("bark").addEventListener("click", (p) => {
       p.detail === 0 && (h = !0);
     }));
-  for(const id of ["jump","fetch"]){
-    const go=()=>{if(id==="jump")jump=true;else fetchBall=true;};
+  for(const id of ["jump","fetch","dodge","heal"]){
+    const go=()=>{
+      if(id==="jump")jump=true;
+      else if(id==="dodge")dodge=true;
+      else if(id==="heal")heal=true;
+      else fetchBall=true;
+    };
     Te(id).addEventListener("pointerdown",event=>{if(!event.button){event.preventDefault();go();}});
     Te(id).addEventListener("click",event=>{if(!event.detail)go();});
   }
@@ -32287,9 +33332,9 @@ function df(i, t) {
       drive: M(-c + m("KeyW", "ArrowUp") - m("KeyS", "ArrowDown")),
       sprint: m("ShiftLeft", "ShiftRight"),
       bark: h,
-      bite, pet, jump, fetch:fetchBall
+      bite, pet, jump, dodge, heal, fetch:fetchBall
     };
-    return ((h = pet = bite = jump = fetchBall = !1), p);
+    return ((h = pet = bite = jump = fetchBall = dodge = heal = !1), p);
   };
 }
 function seededRandom(seed) {
@@ -32750,7 +33795,7 @@ async function Hy() {
   h.guide.setup(gear);
   function y(x) {
     (x ? (n.dataset.ready = "true") : delete n.dataset.ready,
-      (f.disabled = Te("explore").disabled = Te("open-missions").disabled = m.disabled = M.disabled = !x),
+      (f.disabled = Te("explore").disabled = Te("open-missions").disabled = Te("boss-start").disabled = m.disabled = M.disabled = !x),
       (u.hidden = x));
   }
   (n.addEventListener("webglcontextlost", (x) => {
@@ -32816,9 +33861,10 @@ async function Hy() {
       if (s.isContextLost()) return;
       let _ = p === null ? 0 : Math.min(0.05, (x - p) * 0.001);
       p = x;
+      if(h.combat.finished)return;
       if(h.guide.paused && n.dataset.ready){h.photo.render();return;}
       let b = h.tick(n.dataset.ready ? _ : 0, d());
-      h.souvenirs.tick(_,o.position,h.state.phase==="playing"&&h.state.freeRoam&&!h.objectives.busy&&!h.races.active,h.reduced,h.notice,sound);
+      h.souvenirs.tick(_,o.position,h.state.phase==="playing"&&h.state.freeRoam&&!h.combat.locked&&!h.objectives.busy&&!h.races.active,h.reduced,h.notice,sound);
       south.visible=o.position.z>0;
       if(south.visible){
         park.userData.tick(x*.001,h.reduced,o.position);
@@ -32835,7 +33881,7 @@ async function Hy() {
       gardenMynas(_, o.position, h.velocity.length(), h.wave, dashing, playing, h.reduced,h.objectives.court);
       streetCats(_,o.position,playing,h.wave,h.reduced,h.objectives.court);
       streetBikes(_,o.position,playing,h.wave,h.reduced);
-      h.buddy.tick(_,o.position,o.rotation.y,playing&&h.withBuddy,h.wave,h.reduced);
+      h.buddy.tick(_,o.position,o.rotation.y,playing&&!h.combat.locked&&h.withBuddy,h.wave,h.reduced);
       shopkeepers.tick(_, o.position, playing, h.reduced, h.scoldNudge);
       exerciseDogs.tick(_,o.position,h.wave,h.reduced);
       animateNeighbours(_,t.position,h.reduced);
