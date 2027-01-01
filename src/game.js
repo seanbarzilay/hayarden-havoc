@@ -27386,8 +27386,10 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
       get reduced() { return N; },
       observeStreet,
       reset: W,records,
+      settled: false,
       visit([,px,pz,heading]) {
-        if (!a.freeRoam || a.phase !== "playing") return;
+        // Activities place their props on arrival, so the ground there must have loaded.
+        if (!this.settled || !a.freeRoam || a.phase !== "playing") return;
         // A walker may be occupying the landing when the player arrives.
         for (let j=0;j<72;j++) {
           const radius=.31*Math.sqrt(j), angle=2.4*j;
@@ -28547,6 +28549,7 @@ async function Hy() {
     sharpen();
     for (const arrive of arrivals) { await pause(); arrive(); }
     Te("open-missions").disabled = false;
+    h.settled = true;
     const generator = new Rs(e);
     generator.compileEquirectangularShader();
     while (!e.info.programs.every(program => program.isReady())) await pause();
