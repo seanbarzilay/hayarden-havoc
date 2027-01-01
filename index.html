@@ -460,7 +460,7 @@ body.reduced #mission-meter{transition:none}
     #mission-strip[data-rope=go] #mission-meter{background:#0b6b5c}
     #mission-strip[data-rope=retry] #mission-detail{color:#ffd48a}
 </style>
-<link rel="preload" href="assets/game.c9f948cc.js" as="script">
+<link rel="preload" href="assets/game.1b35bad5.js" as="script">
 <link rel="preload" href="assets/street.b34b7849.pack" as="fetch" crossorigin>
 </head>
 <body data-phase="title">
@@ -687,7 +687,7 @@ body.reduced #mission-meter{transition:none}
 // Evaluating the game blocks a phone for a while, so let the title paint first.
 requestAnimationFrame(() => setTimeout(() => {
   document.body.append(Object.assign(document.createElement("script"), {
-    src: "assets/game.c9f948cc.js",
+    src: "assets/game.1b35bad5.js",
     // A page cached before a deploy names a file that is gone.
     onerror() { document.getElementById("scene-error").hidden = false; }
   }));
