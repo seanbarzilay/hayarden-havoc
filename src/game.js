@@ -19466,7 +19466,7 @@ function createTreatHunt(scene) {
   const plane=new ti(.92,.92);
   const models=items.map(({x,z})=>{
     const group=new on(), bone=new de(geometry,biscuit), star=new or(glint), base=new de(plane,shadow);
-    group.position.set(x,Xn(x,z)+.025,z);
+    group.position.set(x,0,z);
     base.rotation.x=-Math.PI/2;
     group.add(base,bone,star); root.add(group);
     return {group,bone,star};
@@ -19490,6 +19490,7 @@ function createTreatHunt(scene) {
       const dx=dogPosition.x-item.x,dz=dogPosition.z-item.z,d2=dx*dx+dz*dz;
       group.visible=!item.found && d2<85*85;
       if(!group.visible) continue;
+      group.position.y=Xn(item.x,item.z)+.025;
       if(d2<1.18*1.18){
         picked=item.found=true; group.visible=false;
         burst.position.copy(group.position); age=0;
