@@ -70,12 +70,13 @@ const server = http.createServer(async (request, response) => {
   const page = request.url === "/";
   if (!page && !fs.existsSync("." + request.url)) { response.writeHead(404); return response.end(); }
   response.setHeader("content-type", page ? "text/html" : request.url.endsWith(".js") ? "text/javascript" : "image/webp");
-  response.end(page ? fs.readFileSync("index.html", "utf8").replace("assets/game.js", "assets/bake.js") : fs.readFileSync("." + request.url));
+  response.end(page ? fs.readFileSync("index.html", "utf8").replaceAll("assets/game.js", "assets/bake.js") : fs.readFileSync("." + request.url));
 }).listen(0);
 const browser = await chromium.launch({ executablePath: process.env.CHROME, channel: process.env.CHROME ? undefined : "chrome" });
 const page = await browser.newPage();
 page.on("pageerror", error => { console.error(error); process.exit(1); });
 await page.goto(`http://localhost:${server.address().port}/`);
+await page.waitForFunction(() => globalThis.bakeStreet);
 const { index, paths, images } = await page.evaluate(async () => {
   await dressed;
   const shared = [], seen = new Set();
