@@ -1,6 +1,6 @@
 # HaYarden Havoc
 
-A 3D browser game set around the real storefronts at #94 HaYarden Street in Ramat Gan. Play as a tan dog with folded ears, white paws and a curled tail. Topple scooters, scatter produce and set off car alarms to start chain reactions.
+A 3D browser game set around the real storefronts at #94 HaYarden Street in Ramat Gan. Play as a tan dog with folded ears, white paws and a curled tail. Leap onto car roofs, scatter produce and start chain reactions in traffic.
 
 Play it at [seanbarzilay.github.io/hayarden-havoc](https://seanbarzilay.github.io/hayarden-havoc/) in a browser with WebGL 2. It is a static site with no third-party requests.
 
@@ -17,7 +17,8 @@ npx http-server .
 | Space | Bark and dash |
 | F or left click | Bite a prop in front of the dog |
 | M or tap the minimap | Pause and open the street map |
-| J | Jump |
+| J | Jump onto cars and street furniture |
+| V | Switch between the normal and low chase cameras |
 | G | Throw the tennis ball in Free roam |
 | C | Open photo mode |
 | Q or tap the objective tracker | Open Objectives |
@@ -29,17 +30,21 @@ Touch controls are available on mobile. Use Mute and Reduce motion to adjust the
 
 **Bite** works at close range. Face a flower bucket outside #94 and press **F**. A bite breaks one prop, even a stand that usually takes two hits, and adds 40 points times the combo. Watch the gold strip on the Bite button for its 0.64-second cooldown. You can still bark and dash while it refills. People and animals are never bite targets.
 
-**Jump** is an animated trick. You can steer during the jump. Walls and cars still block the dog.
+**Jump** toward a car from about two metres away. Press **J** while moving forward, then release forward as you approach the landing. Walk along the hood and roof, jump again or walk off the edge. You can also land on empty benches, picnic tables, bins, crates, café chairs and tables. Break the prop underneath you and you’ll drop to the ground.
+
+**Car damage** works on parked cars and cars in traffic. Ram, bark, bite or land on a car three times. Watch for dented panels, cracked windows, a broken light and steam. Traffic slows with each hit and stops when totaled. A stopped car can back up its lane. Buses and scooters are outside this damage system. Starting a new game repairs the cars.
+
+**Street displays** of parcels, drums and barriers break apart on a sprint, bite or bark wave. Each display counts once toward the combo and Street Rush timer. Try the parcel stacks near the shops at #94.
 
 ## Objectives
 
 Choose **Objectives** on the title screen to open the mission board in Free roam. During play, press **Q**, tap the tracker or open **Menu → Objectives**. Starting a mission from a timed round ends the round. Selecting another destination, a new mission or a time trial ends the current mission.
 
-Each 60-second **Classic** round has three goals drawn from twelve rotating sets. Complete them in any order for 250 points each, plus 500 more for all three. The tracker shows the next unfinished goal. Open the board to check all three. The set changes each round and the final score includes the bonus.
+Each 60-second **Classic** round has three goals drawn from fifteen rotating sets. Complete them in any order for 250 points each, plus 500 more for all three. The tracker shows the next unfinished goal. Open the board to check all three. The set changes each round and the final score includes the bonus.
 
 For **Street Rush**, choose **Menu → Play → Street Rush**. Start with 25 seconds and earn 5 seconds for every three props you wreck. A chain reaction can earn several bonuses. **Play again** restarts the same mode. Classic and Street Rush have separate high scores.
 
-Free roam has **180 replayable missions across 33 activities**. The 15 newest activities appear first. Each has eight challenges. Choose an activity or search across the neighborhood by name, activity or place. Star a mission to add it to **Favorites**. Use **Recent** for the last eight distinct missions you started. **Unfinished** shows what’s left. Use the page arrows to browse eight results at a time. **Surprise me** favors unfinished missions and respects your search and list filters.
+Free roam has **220 replayable missions across 38 activities**. The five Street fair activities appear first. Each has eight challenges. Choose an activity or search across the neighborhood by name, activity or place. Star a mission to add it to **Favorites**. Use **Recent** for the last eight distinct missions you started. **Unfinished** shows what’s left. Use the page arrows to browse eight results at a time. **Surprise me** favors unfinished missions and respects your search and list filters.
 
 Choose any mission to go straight to its start. Follow the mint arrow and minimap line. The line gives the direction to the next target, so you may need to go around buildings. Open the board to retry or end a mission. Your time stops while the menu, photo mode or street map is open. After finishing, **Next up** suggests another unfinished mission in the same activity when possible. In the Cup or Daily tab it prioritizes that challenge set. During precision games, **Space** or **Bark** acts in place so you can keep your aim.
 
@@ -77,13 +82,19 @@ Choose any mission to go straight to its start. Follow the mint arrow and minima
 | Bakery | Walk into mint rings to collect ingredients, then return to the striped cart. A + means any order. Follow the arrows in sequence on later tickets. |
 | Sweeper | Stand in the gold ring. Press J or tap Jump when it turns mint and says JUMP. Follow the ring when it moves. Missed sweeps repeat. |
 | Trick show | Follow the judge in the ring. Release controls to stay. For Air Bark, jump and bark before landing. Quick tricks earn 25 extra points. |
+| Lifeguard | Bark beside the life ring when the dotted arc turns mint. Reel in the toy seals. Missed throws widen the timing window. |
+| Detective | Match the lost item by color and shape. Pause in its ring to inspect it, then return to Lost & Found. Wait for a hint or solve it unaided for 50 extra points. |
+| Toy train | Stand on the gold switch until the signal turns mint. Beat the train to the stop for 50 extra points. The carriage waits if you’re late. |
+| Kites | Run through the gold wind rings in order. Reach one with at least 50% lift for 25 extra points. A low kite takes off again in the next ring. |
+| Pinball | Bark to launch. Bark again when the paddles turn mint for 50 points, or wait for gold for 100. Fill the lights above the table. A missed ball comes back with your score intact. |
 | Extras | Jump, bark and pet in order in **Trick routine**. Fetch two balls in a row in **Double fetch**. Score a football goal in **Top corner**. In **Park walk**, go from the plaza to the promenade, playground and pavilion on foot. |
 
-**Objectives → Cup** offers three seasons, each with twelve chapters of five missions. Pick any trophy to start. Earlier clears count automatically.
+**Objectives → Cup** offers four seasons with 44 chapters of five missions. Pick any trophy to start. Earlier clears count automatically.
 
 - **Original** covers the first 60 missions. Win five chapters for Cup champion, eight for Festival champion and all twelve for Top dog.
 - **Festival** introduces the fifteen new activities. Each set of three chapters takes you through a sports circuit, a neighborhood outing and a performance challenge.
-- **Pro** brings the same activities back with tougher courses, timing and combinations. Finish all 180 missions for HaYarden legend.
+- **Pro** brings the same activities back with tougher courses, timing and combinations. Clear 180 different missions for HaYarden legend.
+- **Fair** adds eight chapters, each with one challenge from every Street fair activity. Clear all 220 missions for Grand marshal.
 
 **Objectives → Relays** starts a three-stage run. Each leg starts automatically after a short break. The clock counts play time only. Each stage counts toward your normal mission records, Cup and daily goals. Use **Q → Restart relay** to start over. Leaving a relay keeps completed mission records. Your relay record updates only when you finish all three stages.
 
@@ -105,12 +116,16 @@ Choose any mission to go straight to its start. Follow the mint arrow and minima
 | Fire and flight | Pro twin jets → Drifting stars → Violet loop | 66 s | Ember |
 | Big leagues | Double switchback → Pro bank final → Long range pro | 44 s | Orchid |
 | Closing night | Halftime rush → Double spin final → Best in show | 88 s | Jade |
+| Day at the fair | Seal school → First departure → First flip | 39 s | Apricot |
+| Wind patrol | Lemon twist → The missing cap → Harbor drill | 48 s | Aqua |
+| Last train | Skipping stations → Orchard breeze → Double trouble | 55 s | Violet |
+| Fair champions | Case of the final whistle → Pro coast guard → Jackpot run | 79 s | Ruby |
 
 Meet the target for gold. Finishing within 150% of the target earns at least silver. Every other finish earns bronze. Tap the tracker at the finish to see your splits and equip the trail. You can switch trails or turn them off under **Gear**. Reduce motion hides all trails.
 
 **Objectives → Relays → Build a relay or enter a code** lets you choose three missions, randomize a lineup or use your first three favorites. A shorter favorites list repeats. Enter **57-41-53** to try Peekaboo, First putt and First skip. For a new challenge, try **061-103-180** for First faceoff, West wing and Best in show. Codes use three digits per stage when any mission number exceeds 99. Older codes still work. Give the code to a friend to play the same lineup offline. Scores stay local and randomized challenges can vary on each run.
 
-Custom relays keep a best total and stage times for each code. Replays show how each stage compares with the previous best run. The builder lists your last five completed codes. Custom stages count toward mission progress. Paw prints and medals come from the sixteen preset relays.
+Custom relays keep a best total and stage times for each code. Replays show how each stage compares with the previous best run. The builder lists your last five completed codes. Custom stages count toward mission progress. Paw prints and medals come from the twenty preset relays.
 
 **Objectives → Daily** offers three missions each day. Complete all three before local midnight to build a streak. Earlier best times stay intact. You can earn daily credit by replaying a mission without beating your record. Skipping a day breaks the streak.
 
@@ -121,10 +136,11 @@ Custom relays keep a best total and stage times for each code. Replays show how 
 | 70, 80, 90, 100 | Sunset Regatta, Crab Cakes, Bubble Sub, Pearl Palace |
 | 110, 120, 130, 140 | Bengal Cub, Tree Frog, Tropical Toucan, King Cobra |
 | 150, 160, 170, 180 | Saturn Express, Moon Mage, Aurora Stag, Supernova Seraph |
+| 190, 200, 210, 220 | Little Engineer, Surf Rescue, Sherlock Bones, Kite Festival |
 
 ## Menu and activities
 
-Press **Esc** or tap **Menu** during play. Turn on **Golden hour** for long shadows, or **Dog companion** for a smaller tricolor dog who follows you and reacts when you bark. **Badges** tracks 63 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately and four unlock as you earn badges. The game saves badges, visits, preferences and records locally when the browser allows storage.
+Press **Esc** or tap **Menu** during play. Turn on **Golden hour** for long shadows, or **Dog companion** for a smaller tricolor dog who follows you and reacts when you bark. **Badges** tracks 79 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately and four unlock as you earn badges. The game saves badges, visits, preferences and records locally when the browser allows storage.
 
 **Photo mode** freezes the action. Drag or use the arrow keys to orbit, zoom with the slider or wheel and use **Turn around** for the opposite view. Toggle **Look here** to have him turn toward the camera with a slight head tilt. Toggle it again to restore his original pose. Zoom all the way in for a portrait. **Save PNG** captures the street and dog with attribution. The grid and controls stay out of the photo. Pedestrians standing between the lens and the dog are hidden for that shot.
 
@@ -140,14 +156,17 @@ Select **Menu → Time trials** and choose a course. Starting a trial leaves the
 * Dog park dash follows HaBiluim and turns north through the passage into Gan HaBiluim.
 * HaYarden run heads north from #94 toward Pinhas Rotenberg.
 * Rosh Pina loop heads north from the promenade, turns east at Pinhas Rotenberg and returns along Shaar Yashuv.
+* National Park lake loop runs 1,086 metres around the lake through 24 gates. Follow the shore when the next gate is across a bend in the water.
 
-Tap the clock to see course options. Visiting another destination ends the current trial and resets any fetch streak. The four routes have 39 gates in total.
+Tap the clock to see course options. Visiting another destination ends the current trial and resets any fetch streak. The five routes have 63 gates in total.
 
 ## Exploring the neighborhood
 
-Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 49 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
+Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 61 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
 
-The minimap keeps north at the top. The gold arrow shows which way the dog faces. Press **M** to pause, then pick a place or tap a street. Visited places have blue-gray dots and check marks in the list. Pick **Nearest unvisited place** to work toward the City guide badge. The mint marker shows the direction and straight-line distance to your waypoint. In Free roam you can also choose **Jump here** for a named destination.
+The minimap keeps north at the top. Use **Zoom in** on the full map to center on your pin or your dog. The gold arrow shows which way the dog faces. Press **M** to pause, then pick a place or tap a street. Visited places have blue-gray dots and check marks in the list. Pick **Nearest unvisited place** to work toward the City guide badge. The mint marker shows the direction and straight-line distance to your waypoint. In Free roam you can also choose **Jump here** for a named destination.
+
+Choose **Objectives → Souvenir hunt** for a list of 12 keepsakes. Pick a missing souvenir to travel to the area and follow the map pin. The collection is saved on this device.
 
 Look for **20 dog biscuits** in Free roam. The first is just north of the flower shop. Walk up to a biscuit to collect it. Choose **Nearest treat** on the map for a hint. The orange markers disappear as you find them. Your collection carries over when you jump between places and resets when you start a new game.
 
@@ -385,9 +404,19 @@ The [Sderot Kdoshei Maalot path](https://www.openstreetmap.org/way/221453105) fo
 
 The west and east garden names in Free roam describe their locations. The [west garden](https://www.openstreetmap.org/way/292684348) has [branching paths](https://www.openstreetmap.org/way/563419369) off HaBiluim. The [east garden](https://www.openstreetmap.org/way/83993250) connects to the [paved loop](https://www.openstreetmap.org/way/487014293) between Arnon and Neve Yehoshua. Tree species, flower beds, lighting and seating are artistic choices.
 
+### Ramat Gan National Park
+
+In **Free roam**, use **Jump to… → National Park** to arrive at the entrance plaza. Choose **Lake House** to start on the curved boardwalk. Other stops include the lakeside café, play pavilion, Bustan orchard and east lakeshore. The dog can jump onto the benches or follow the paths around the water. The lake blocks movement except on the boardwalk and deck.
+
+To get there on foot, head south from HaYarden along [Peretz Bernshtein](https://www.openstreetmap.org/way/221453124) or take Aluf David to Raziel. From Sayeret Haruv Square, follow [San Martin](https://www.openstreetmap.org/way/156143783) to Ahad HaAm, or turn east onto HaTsvi Avenue. There is also an eastern approach from Sderot Ben Zvi via Zalman Shazar. The new road and footway network spans about 6.1 km outside the park. Traffic, pedestrians and parked cars use the same collision and damage systems as the rest of the city.
+
+The [park boundary](https://www.openstreetmap.org/way/45556106), [lake and islands](https://www.openstreetmap.org/relation/5738587), 131 paths and 251 nearby building footprints use OpenStreetMap data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Street widths, the short Hofi connection, untagged building heights, parking bays, trees and seating are approximations. The game uses original geometry and procedural materials.
+
+The [park’s directions](https://www.nprg.co.il/contact) and [visitor information](https://www.nprg.co.il/faq) informed the approaches and entrance. The pavilion and curved walkway draw on [Lake House photographs](https://www.globes.co.il/news/article.aspx?did=1001236943). Other references include the [orchard](https://www.nprg.co.il/attractions/waterfall), [Joy Garden](https://www.joygarden.co.il/), [playground](https://familyans.com/wp-content/uploads/2023/04/%D7%94%D7%A4%D7%90%D7%A8%D7%A7-%D7%94%D7%9C%D7%90%D7%95%D7%9E%D7%99-%D7%A8%D7%9E%D7%AA-%D7%92%D7%9F-5.jpg) and [Egyptian geese at the park](https://commons.wikimedia.org/wiki/File:Gees_in_National_Park,_Ramat_Gan.jpg).
+
 ### Cars and pedestrians
 
-The expanded map has 179 moving vehicles, 367 parked cars and 189 pedestrians, plus shopkeepers and 16 people seated in pairs. The seated characters take turns looking at one another and gesturing, drawing on [research on gaze during conversation](https://pmc.ncbi.nlm.nih.gov/articles/PMC4550266/).
+The expanded map has 233 moving vehicles, 416 parked cars and 301 pedestrians, plus shopkeepers and 16 people seated in pairs. The seated characters take turns looking at one another and gesturing, drawing on [research on gaze during conversation](https://pmc.ncbi.nlm.nih.gov/articles/PMC4550266/).
 
 Seven helmeted commuter cyclists share six circuits. Two ride the promenade between HaYarden and the playground. The others ride near #94 and along the broad northern sidewalks. Four original outfit and bicycle combinations include moving spoke reflectors, cranks, linked knees and feet, plus steering and turn lean. Riders react to barking, steer around walkers where space allows and slow down at tight passes. They are ambient actors without hard collisions, so the dog can still run into them. These are gameplay routes, not real-world cycling directions.
 

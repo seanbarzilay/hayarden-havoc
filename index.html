@@ -152,7 +152,7 @@ body #field-note.below-cups{top:58%}
 #atlas .map-key{font-size:.73rem;color:#dce2cc;margin:8px 0 0}
 #atlas .map-key span{display:flex;align-items:center;gap:5px}
 #atlas .map-key i{background:var(--color);width:9px;height:9px;border-radius:50%}
-#atlas canvas{display:block;width:100%;height:auto;cursor:crosshair;border-radius:9px;margin:12px auto 6px;touch-action:none}
+#atlas canvas{display:block;width:min(100%,max(245px,calc(61dvh - 125px)));height:auto;cursor:crosshair;border-radius:9px;margin:12px auto 6px;touch-action:none}
 #atlas p{font-size:.8rem;margin:7px 0 12px;color:#d0ddcf}
 #atlas .map-state{color:#efc58d;font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.09em}
 #atlas #map-go{background:#ffc577;color:#122220}
@@ -183,7 +183,7 @@ body.touch #bite::after{height:5px;left:18%;right:18%}
   #atlas p{margin-block:16px}
   #atlas .map-key{gap:12px}
   #atlas:not([open]){display:none}
-  #atlas canvas{grid-row:1/5;grid-column:1;width:min(80dvh,710px);max-width:53vw;margin:0}
+  #atlas canvas{grid-row:1/5;grid-column:1;width:min(56dvh,630px);max-width:53vw;margin:0}
 }
 @media(min-height:620px) and (min-aspect-ratio:7/5) and (min-width:930px){
   #atlas{grid-template-rows:auto 1fr auto auto auto}
@@ -412,6 +412,13 @@ body.reduced #mission-meter{transition:none}
   color:var(--paper);background:#0b201d;border:1px solid #c9ebdc52;border-radius:8px;min-width:0;
   font:inherit;font-size:.81rem;font-weight:650;padding:8px 10px;min-height:40px;color-scheme:dark
 }
+#guide #souvenirs{margin:0 0 10px;border:1px solid #efbc725e;background:#102723;border-radius:9px;padding:0 12px}
+#souvenirs summary{cursor:pointer;color:#ffd18c;font-size:.82rem;font-weight:750;padding:11px 0}
+#souvenir-count{float:right;color:#90e8cd;font-variant-numeric:tabular-nums}
+#guide #souvenir-hint{margin:0 0 10px}
+#guide #souvenir-list{margin:0 0 10px}
+#guide #souvenir-list button{width:100%}
+#guide #souvenir-list button:disabled{opacity:.8}
 #guide #activity-picker{color:#95f1d6;flex:1}
 #guide #surprise{background:#453727;color:#ffd18c;font-size:.76rem}
 #guide #mission-search{width:100%;margin-top:8px}
@@ -443,6 +450,7 @@ body.reduced #mission-meter{transition:none}
 #guide #relay-results em{font-size:.7rem;color:#9ad9c8;font-style:normal;margin-left:5px}
 @media(max-width:390px){
   #guide #filters button{font-size:.62rem}
+  #guide #cup-seasons{display:grid;grid-template-columns:1fr 1fr}
   #guide #mission-list>div>button:first-child{gap:5px;padding:8px 7px}
   #guide #mission-list b{font-size:.6rem}
   #guide #mission-list i{width:22px;height:22px;font-size:.65rem}
@@ -467,7 +475,7 @@ body.reduced #mission-meter{transition:none}
 <section class="panel" id="title">
   <div class="eyebrow"><i></i> RAMAT GAN, ISRAEL &nbsp; / &nbsp; <span lang="he">הירדן 94</span></div>
   <h1>HaYarden<br> <span>Havoc</span></h1>
-  <p>Skate through the gardens, lead a duck parade or shoot hoops. Pick from 180 missions or race the clock in a 60-second round.</p>
+  <p>Fly a kite, rescue toy seals or play pinball. Pick from 220 missions or race the clock in a 60-second round.</p>
   <div class="start-actions">
     <button class="primary" id="play" disabled>Play <span aria-hidden="true">→</span></button>
     <button id="explore" type="button" disabled aria-label="Explore without a timer">Free roam</button>
@@ -493,7 +501,7 @@ body.reduced #mission-meter{transition:none}
     <div><small>Best score</small><b id="final-best">0</b></div>
     <div><small>Props wrecked</small><b id="final-hits">0</b></div>
     <div><small>Max combo</small><b id="final-combo">0</b></div>
-    <div><small>Cars triggered</small><b id="final-cars">0</b></div>
+    <div><small>Cars damaged</small><b id="final-cars">0</b></div>
     <div><small>Domino hits</small><b id="final-dominoes">0</b></div>
   </div>
   <p id="bite-result"></p>
@@ -531,14 +539,14 @@ body.reduced #mission-meter{transition:none}
   <span id="map-progress"></span>
   <span id="pin-distance"></span>
 </div>
-<button id="bite" type="button" aria-label="Bite" aria-keyshortcuts="F" title="Bite a nearby prop (F)">
+<button id="bite" type="button" aria-label="Bite" aria-keyshortcuts="F" title="Bite a nearby prop or car (F)">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4Q12 0 22 4L20 13L16 7L13 11L10 7L6 12ZM3 15L7 18L10 14L13 18L17 14L21 16L21 20Q12 24 3 20Z"/></svg>
   BITE <kbd>F</kbd>
 </button>
 <div id="field-note" role="status"></div>
 <dialog id="atlas" aria-labelledby="map-heading">
-  <header><h2 id="map-heading">Ramat Gan</h2><span class="map-state">Paused</span><button type="button" id="map-close" autofocus>Resume</button></header>
-  <canvas width="1280" height="1380" aria-label="Map of Ramat Gan. Choose a landmark below or tap the map to place a pin."></canvas>
+  <header><h2 id="map-heading">Ramat Gan</h2><button type="button" id="map-zoom">Zoom in</button><button type="button" id="map-close" autofocus>Resume</button></header>
+  <canvas width="1760" height="2500" aria-label="Map of Ramat Gan. Choose a landmark below or tap the map to place a pin."></canvas>
   <section id="map-nearby">
     <h3>Nearby</h3>
     <div></div>
@@ -557,7 +565,7 @@ body.reduced #mission-meter{transition:none}
     <button type="button" id="map-go">Jump here</button>
   </footer>
 </dialog>
-<button class="trick" id="jump" aria-keyshortcuts="J">Jump <kbd>J</kbd></button>
+<button class="trick" id="jump" title="Jump onto cars and street furniture (J)" aria-keyshortcuts="J">Jump <kbd>J</kbd></button>
 <button class="trick" id="fetch" aria-keyshortcuts="G"><span>Fetch</span><kbd>G</kbd></button>
 <button id="mission-strip" aria-keyshortcuts="Q" title="Objectives (Q)" aria-haspopup="dialog">
   <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="4.3"/><path d="M12 12 21 3m-4 0v4h4"/></svg>
@@ -573,6 +581,7 @@ body.reduced #mission-meter{transition:none}
       <button id="guide-map">Street map <kbd>M</kbd></button>
       <button id="guide-photo">Photo mode <kbd>C</kbd></button>
       <button id="sunset" aria-pressed="false">Golden hour <span></span></button>
+      <button id="low-view" aria-pressed="false">Low camera <kbd>V</kbd><span></span></button>
       <button id="buddy" aria-pressed="false">Dog companion <span></span></button>
     </div>
     <h3>Timed games</h3>
@@ -598,6 +607,11 @@ body.reduced #mission-meter{transition:none}
       <button>Missions <small id="mission-count"></small></button><button>Cup</button><button>Daily <small id="daily-count"></small></button><button>Gear</button><button>Relays</button>
     </div>
     <section id="book-street">
+      <details id="souvenirs">
+        <summary>Souvenir hunt <span id="souvenir-count"></span></summary>
+        <p id="souvenir-hint" aria-live="polite"></p>
+        <div class="job-list" id="souvenir-list"></div>
+      </details>
       <div id="activity-row">
         <select id="activity-picker" aria-label="Choose an activity"></select>
         <button id="surprise" title="Start a random mission, prioritizing unfinished ones">Surprise me ↗</button>
@@ -618,7 +632,7 @@ body.reduced #mission-meter{transition:none}
     <section id="book-cup" hidden>
       <h3>Neighborhood Cup <span id="cup-count"></span></h3>
       <div id="cup-seasons" role="group" aria-label="Cup season">
-        <button>Original</button><button>Festival</button><button>Pro</button>
+        <button>Original</button><button>Festival</button><button>Pro</button><button>Fair</button>
       </div>
       <div id="cup-path" role="group" aria-label="Cup chapter"></div>
       <p id="chapter-info"></p>
@@ -646,7 +660,7 @@ body.reduced #mission-meter{transition:none}
         <summary>Build a relay or enter a code</summary>
         <div id="relay-picks"></div>
         <div id="mix-tools"><button id="mix-random">Randomize</button><button id="mix-favorites">Use favorites</button></div>
-        <p>Choose three missions or enter a code like 061-103-180. Share your code to race a friend.</p>
+        <p>Choose three missions or enter a code like 181-197-213. Share your code to race a friend.</p>
         <div id="mix-actions"><input id="relay-code" type="text" aria-label="Relay code" autocomplete="off" spellcheck="false"><button id="mix-start" class="continue">Start mix →</button></div>
         <p id="mix-best" aria-live="polite"></p>
         <div id="mix-history"></div>
