@@ -1,7 +1,9 @@
 import { $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
 import { recordStreet } from "./street/record.js";
 import { restoreStreet, startWorker } from "./street/restore.js";
+import { assetUrl } from "./street/pack.js";
 import { latticeNoise, paintSky } from "./sky.js";
+import { createDraft } from "./draft.js";
 const sunlight = new P(0.49, 0.54, -0.78).normalize();
 const horizonHaze = 0xbcd4e9;
 const eveningSun = new P(.29, .225, -.88).normalize();
@@ -329,6 +331,8 @@ function addDogLoft(parent, sections, rows, sides, tint, material, ground, defor
 // Barycentric strand roots follow the loft surface. The four deforming
 // legs replay the same local seed after posing to keep roots attached.
 const guardHair = Qt(0xffffff, { vertexColors: true, roughness: .94, side: en });
+// Combing takes a phone most of a second, so coats made before play starts are combed after it.
+let ungroomed = [];
 function addGuardHairs(mesh, count, length, direction, dynamic = false, style = {}) {
   const { lift = .18, reach, flow } = style;
   const { position, color } = mesh.geometry.attributes;
@@ -379,8 +383,11 @@ function addGuardHairs(mesh, count, length, direction, dynamic = false, style = 
   const hairs = new de(strands, guardHair);
   hairs.receiveShadow = true;
   mesh.add(hairs);
-  if (!dynamic) groom();
-  else hairs.frustumCulled = false;
+  if (dynamic) hairs.frustumCulled = false;
+  else if (ungroomed) {
+    hairs.visible = false;
+    ungroomed.push(() => { groom(); hairs.visible = true; });
+  } else groom();
   return groom;
 }
 
@@ -3725,10 +3732,13 @@ function Pd(i) {
     return c;
   }
   // Columns of differences in tenths of a millimetre compress better than rows of floats.
-  function record() {
-    const rows = [...new Set([...t.values()].flat())].map(({ vertices, y }) => [...vertices.flat(), y]);
-    return Int32Array.from({ length: rows.length * 9 }, (_, j) => Math.round(rows[j % rows.length][Math.floor(j / rows.length)] * 1e4))
-      .map((value, j, all) => j ? value - all[j - 1] : value);
+  // Column by column. Later corners are stored from the first, the last from where a parallelogram would put it.
+  function record(wanted) {
+    const rows = [...new Set([...t.values()].flat())].filter(({ vertices }) => wanted(...vertices[0])).map(({ vertices, y }) => {
+      const [x, z, a, b, c, d, e, f] = vertices.flat().map(v => Math.round(v * 1e4));
+      return [Math.round(y * 1e4), x, z, a - x, b - z, c - a, d - b, e - x - c + a, f - z - d + b];
+    }).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    return Int32Array.from({ length: rows.length * 9 }, (_, j) => rows[j % rows.length][Math.floor(j / rows.length)]);
   }
   return { quad: s, rectangle: r, heightAt: a, clear: () => t.clear(), record };
 }
@@ -5013,8 +5023,7 @@ function addLeafLitter(world) {
   world.add(mesh);
 }
 
-// Scanned, tileable Poly Haven surfaces (CC0). Embedded WebP keeps file://
-// play offline. Only base color is sRGB. Normal and packed AO/roughness
+// Scanned, tileable Poly Haven surfaces (CC0). Only base color is sRGB. Normal and packed AO/roughness
 // channels stay linear, including during mip generation.
 const masonry = new tn();
 // The textures exist at once so the street can refer to them. Small versions
@@ -5039,7 +5048,7 @@ function prepareStreetMaterials() {
   Gx.map = load("plaster", true, masonry);
   const show = suffix => Promise.all(maps.map(async ([key, map]) => {
     const image = new Image();
-    image.src = `assets/${key}${suffix}.webp`;
+    image.src = assetUrl(key + suffix + ".webp");
     await image.decode();
     map.dispose();
     map.image = image;
@@ -8138,6 +8147,12 @@ function leafOutward(mesh, matrix) {
   outward.y *= 1.6;
   return outward;
 }
+// The same bend as leafOutward(), told by the point the leaves grow away from.
+function leafCrown(mesh) {
+  const at = new P().setFromMatrixPosition(mesh.matrixWorld), outward = leafOutward(mesh, mesh.matrixWorld);
+  outward.y /= 1.6;
+  return at.sub(outward);
+}
 function shapeLeafNormals(mesh, geometry, matrix) {
   if (mesh.geometry !== foliageCard || !foliage.includes(mesh.material)) return;
   const { position, normal } = geometry.attributes;
@@ -10038,7 +10053,7 @@ function collectStatics(world, props) {
     if (object.userData.chaseCover) return batchPropMeshes(object);
     if (moving.has(object) || object.userData.animatedStorefront) return;
     if (object.isMesh) statics.push({
-      mesh: object, outward: object.geometry === foliageCard && foliage.includes(object.material) ? leafOutward(object, object.matrixWorld) : null
+      mesh: object, crown: object.geometry === foliageCard && foliage.includes(object.material) ? leafCrown(object) : null
     });
     for (const child of object.children) visit(child);
   }
@@ -26632,7 +26647,6 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
         nt = rf(Us(et.start.x), Us(et.start.z));
       return (o.has(nt) || o.set(nt, []), o.get(nt).push(et), et);
     });
-  l.push(...pedestrians.drops);
   function c(Y, et, nt, Rt) {
     for (let Wt = Us(Y - nt); Wt <= Us(Y + nt); Wt++)
       for (let re = Us(et - nt); re <= Us(et + nt); re++)
@@ -27357,7 +27371,9 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
     r.render(a),
     {
       state: a,
-      vehicles:traffic.vehicles, hunt, notice, races, fetchGame, buddy, objectives,
+      get vehicles(){return traffic.vehicles;},
+      admit(items){for(const prop of items){l.push(prop);d.prepare(prop);}},
+      hunt, notice, races, fetchGame, buddy, objectives,
       framePhoto(point){fadeChaseCovers(point,e.position,1);},
       pauseAudio(paused){s.setMuted(paused || U);},
       canStand:(x,z)=>canMoveDog(x,z,x,z),
@@ -28028,7 +28044,7 @@ const skyColors = evening => ({
   cloudBase: new Zt(evening ? 0x895d79 : 0xc3d1df).toArray(),
   cloudLight: new Zt(evening ? 0xffba76 : 0xfff6e5).toArray()
 });
-function addAfternoonSky(scene, renderer, { width, height, visible, radiance }) {
+function addAfternoonSky(scene, renderer, { width, height, visible, radiance }, generator = new Rs(renderer)) {
   const backdrop = new Ci(visible, width, height);
   backdrop.mapping = Ui;
   backdrop.colorSpace = Je;
@@ -28042,7 +28058,6 @@ function addAfternoonSky(scene, renderer, { width, height, visible, radiance }) 
   source.colorSpace = js;
   source.magFilter = source.minFilter = Oe;
   source.needsUpdate = true;
-  const generator = new Rs(renderer);
   scene.environment = generator.fromEquirectangular(source).texture;
   generator.dispose();
   source.dispose();
@@ -28253,7 +28268,7 @@ function streetCamera(renderer, scene, camera, compact) {
     quad.material = material;
     renderer.render(screen, ortho);
   }
-  return (playing,focus=0) => {
+  return Object.assign((playing,focus=0) => {
     const { width, height } = renderer.domElement;
     if (width !== frame.width || height !== frame.height) {
       frame.setSize(width, height);
@@ -28270,12 +28285,24 @@ function streetCamera(renderer, scene, camera, compact) {
     draw(contact, shade);
     draw(bright, highlights);
     draw(finish, null);
-  };
+  }, { frame });
 }
 
 const glossyMaterials = () => [...carPaint, carGlass, alloy, chromeReflector, shopGlass, caseGlass, displayPane,
   displaySteel, jarGlass, jarLid, mirrorGlass, railingGlass, ...windowGlass, eyeFilm, eyePupil, wetNose, brass];
 async function Hy() {
+  const progress = document.getElementById("scene-progress");
+  const ask = startWorker(assetUrl("worker.js"));
+  const arriving = restoreStreet({
+    ask, shared: bakedObjects(), weatherStreet, setPalette,
+    setGround(data) {
+      groundField.image.data.set(data);
+      groundField.needsUpdate = true;
+    },
+    onProgress: value => { progress.value = value; }
+  });
+  // Lets every request above leave before the long setup below.
+  await null;
   let i = new rr();
   i.fog = new sr(horizonHaze, 0.0049);
   const fill = new Rr(0xbcd8ff, 0xe7b783, 0.78);
@@ -28318,29 +28345,17 @@ async function Hy() {
   r.shadow.normalBias = compact ? 0.028 : 0.016;
   r.shadow.radius = compact ? 1.3 : 2.4;
   i.add(r, r.target);
-  const progress = document.getElementById("scene-progress");
-  const ask = startWorker("assets/worker.js");
-  const sky = ask({ sky: skyColors(false) }).then(painted => addAfternoonSky(i, e, painted));
-  const arriving = restoreStreet({
-    base: "assets/", ask, sky, shared: bakedObjects(), scene: i, weatherStreet, setPalette,
-    setGround(data) {
-      groundField.image.data.set(data);
-      groundField.needsUpdate = true;
-    },
-    onProgress: value => { progress.value = value; }
-  });
   painting = true;
   addDistantSkyline(i);
   i.environmentIntensity = .62;
   asphalt.envMapIntensity = .22;
+  // The worker builds the first view while the dog takes shape here.
+  const scenery = await arriving, around = Promise.all([scenery.open(), dressed]);
   const { dog: o, animate: l, portraitPose, gear } = Ad(i,true);
-  const scenery = await arriving;
-  asphalt.envMap = i.environment;
+  createParkFootball(i);
   const { world, props: a, shopfronts, footObstacles } = scenery.street;
   restoreState(scenery.state);
   i.add(world);
-  createParkFootball(i);
-  const around = Promise.all([scenery.open(), dressed]);
   const reflective = new Set(glossyMaterials());
   for (const material of reflective) material.userData.glossy = true;
   // Glossy surfaces use the street itself once it stands. Keep the moving cast out of the capture.
@@ -28359,23 +28374,33 @@ async function Hy() {
   const portraitX = je(-1, Qd) - 3.81;
   o.position.set(portraitX, Xn(portraitX, Qd), Qd);
   o.rotation.y = 1.84;
-  const sound = Jd(), traffic = createTraffic(world, sound);
-  const pedestrians = createPedestrians(world, shopfronts, footObstacles, traffic, sound);
-  const pigeons = createPigeons(world, shopfronts, footObstacles, sound);
-  const gardenMynas = createGardenMynas(world, footObstacles);
-  const streetCats=createStreetCats(i,footObstacles);
-  const streetBikes=createStreetBikes(i,footObstacles,traffic,pedestrians);
-  const shopkeepers = createShopkeepers(world, shopfronts, footObstacles, sound);
-  const exerciseDogs = parkDogs(world);
-  const animateNeighbours = seatedNeighbours(world);
-  // Traffic and asphalt repairs clone materials. Refresh both probes on GPU recovery.
-  const skyLit = new Set([asphalt]);
-  world.traverse(mesh => {
-    if (mesh.material?.userData.glossy) reflective.add(mesh.material);
-  });
-  for (const material of scenery.materials) if (material.envMap === i.environment) skyLit.add(material);
-  const streetActors = [...a.map(prop => prop.object), ...pedestrians.meshes, ...traffic.vehicles.map(v=>v.object)];
-  const culled = [];
+  const sound = Jd(), streetActors = a.map(prop => prop.object), culled = [], skyLit = new Set([asphalt, ...scenery.skyLit]);
+  // Moving neighbours join one at a time once play can start. These hold their places.
+  const seat = () => ({ vehicles: [], meshes: [], flocks: [], tick() {}, react() {}, reset() {}, blocksDog: () => false });
+  const join = (place, arrived) => Object.defineProperties(place, Object.getOwnPropertyDescriptors(arrived));
+  const traffic = seat(), pedestrians = seat(), pigeons = seat(), shopkeepers = seat(), exerciseDogs = seat();
+  let gardenMynas, streetCats, streetBikes, animateNeighbours;
+  const arrivals = [
+    () => join(traffic, createTraffic(world, sound)),
+    () => {
+      join(pedestrians, createPedestrians(world, shopfronts, footObstacles, traffic, sound));
+      h.admit(pedestrians.drops);
+      streetActors.push(...pedestrians.meshes, ...traffic.vehicles.map(v => v.object));
+    },
+    () => join(pigeons, createPigeons(world, shopfronts, footObstacles, sound)),
+    () => { gardenMynas = createGardenMynas(world, footObstacles); },
+    () => { streetCats = createStreetCats(i, footObstacles); },
+    () => { streetBikes = createStreetBikes(i, footObstacles, traffic, pedestrians); },
+    () => join(shopkeepers, createShopkeepers(world, shopfronts, footObstacles, sound)),
+    () => join(exerciseDogs, parkDogs(world)),
+    () => { animateNeighbours = seatedNeighbours(world); },
+    () => {
+      // Traffic and asphalt repairs clone materials. Refresh both probes on GPU recovery.
+      world.traverse(mesh => {
+        if (mesh.material?.userData.glossy) reflective.add(mesh.material);
+      });
+    }
+  ];
   const photograph = streetCamera(e, i, t, compact);
   function renderStreet(playing,focus=0) {
     {
@@ -28409,7 +28434,10 @@ async function Hy() {
       }
     }
     try {
-      photograph(playing,focus);
+      if (i.overrideMaterial) {
+        e.shadowMap.needsUpdate = false;
+        e.render(i, t);
+      } else photograph(playing,focus);
     } finally {
       for (const actor of culled) actor.visible = true;
       culled.length = 0;
@@ -28427,7 +28455,9 @@ async function Hy() {
     g = 0,
     v = null,
     warmed = false;
-  let dayBackdrop = i.background, eveningBackdrop;
+  i.overrideMaterial = createDraft(i, sunlight, swatches);
+  i.background = i.fog.color;
+  let dayBackdrop, eveningBackdrop;
   h.setSunset = enabled => {
     const evening = !!enabled;
     if (evening === (direction === eveningSun)) return;
@@ -28455,7 +28485,7 @@ async function Hy() {
   h.guide.setup(gear);
   function y(x) {
     (x ? (n.dataset.ready = "true") : delete n.dataset.ready,
-      (f.disabled = Te("explore").disabled = Te("open-missions").disabled = m.disabled = M.disabled = !x),
+      (f.disabled = Te("explore").disabled = m.disabled = M.disabled = !x),
       (u.hidden = x));
   }
   (n.addEventListener("webglcontextlost", (x) => {
@@ -28470,9 +28500,11 @@ async function Hy() {
       dayBackdrop = i.background;
       for (const material of skyLit) material.envMap = i.environment;
       for (const material of reflective) material.envMap = null;
+      i.overrideMaterial = null;
       captureBlock();
       if (restoreEvening) h.setSunset(true);
       e.shadowMap.needsUpdate = true;
+      w();
       await e.compileAsync(i, t);
       warmed = !s.isContextLost();
     }));
@@ -28480,7 +28512,7 @@ async function Hy() {
     t.aspect = innerWidth / innerHeight;
     const x = t.aspect <= 1;
     const budget = compact ? 1050000 : 2304000;
-    const ratio = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(budget / (innerWidth * innerHeight)));
+    const ratio = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(budget / (innerWidth * innerHeight))) * (i.overrideMaterial ? .6 : 1);
     (h.setBaseFov(x ? 55 : 49),
       h.state.phase === "title" &&
         ((t.fov = x ? Math.max(58, 24 / t.aspect) : Math.max(37, 54 / t.aspect)),
@@ -28491,28 +28523,57 @@ async function Hy() {
   }
   w();
   await around;
-  // Compile what the title shows. The rest follows in the background.
-  const warm = new Set();
+  // Programs depend on the target they draw to, so compile for the one the camera uses.
+  const warm = new Set(), pause = () => new Promise(resolve => setTimeout(resolve, 30));
   function compile(meshes) {
     const fresh = new on();
     fresh.children = meshes.filter(({ material }) => !warm.has(material) && warm.add(material));
-    return fresh.children.length ? e.compileAsync(fresh, t, i) : null;
+    if (!fresh.children.length) return null;
+    e.setRenderTarget(photograph.frame);
+    const ready = e.compileAsync(fresh, t, i);
+    e.setRenderTarget(null);
+    return ready;
   }
-  const opening = [], remaining = [];
-  scenery.cull(t.position.x, t.position.z);
-  i.traverse(mesh => {
-    if (mesh.material) (mesh.geometry.attributes.position ? opening : remaining).push(mesh);
-  });
+  async function compileAll(meshes) {
+    for (let j = 0; j < meshes.length; j += 40) { await compile(meshes.slice(j, j + 40)); await pause(); }
+  }
+  // Play starts on plain materials. The street, its people and the real finish follow while the player moves.
+  let furnishing = false, furnished = false;
+  async function furnish() {
+    furnishing = true;
+    const painting = ask({ sky: skyColors(false) });
+    restoreSurfaces(await scenery.settle());
+    sharpen();
+    for (const arrive of arrivals) { await pause(); arrive(); }
+    Te("open-missions").disabled = false;
+    const generator = new Rs(e);
+    generator.compileEquirectangularShader();
+    while (!e.info.programs.every(program => program.isReady())) await pause();
+    addAfternoonSky(i, e, await painting, generator);
+    dayBackdrop = i.background;
+    for (const material of skyLit) material.envMap = i.environment;
+    furnished = true;
+    scenery.loadGround();
+    const meshes = [];
+    i.traverse(mesh => { if (mesh.material && mesh.geometry.attributes.position) meshes.push(mesh); });
+    await compileAll(meshes);
+    i.overrideMaterial = null;
+    e.shadowMap.needsUpdate = true;
+    w();
+    for (const comb of ungroomed) { await pause(); comb(); }
+    ungroomed = null;
+  }
   // Slow frames must not hold up the download, so this has its own clock.
   setInterval(() => {
-    if (!n.dataset.ready || s.isContextLost()) return;
+    if (!furnished || s.isContextLost()) return;
     if (scenery.stream(t.position.x, t.position.z, compile) || !resting || !later.length) return;
     resting = false;
     Promise.resolve(later.shift()()).then(() => { resting = true; });
   }, 100);
-  const later = [() => Promise.all([sharpen(), scenery.finish()]), () => exerciseDogs.add(0), () => exerciseDogs.add(1), captureBlock];
-  while (remaining.length) { const meshes = remaining.splice(0, 400); later.push(() => compile(meshes)); }
-  (Promise.resolve(compile(opening)).then(() => { warmed = !s.isContextLost(); }),
+  const later = [() => exerciseDogs.add(0), () => exerciseDogs.add(1), captureBlock,
+    () => { const meshes = []; i.traverse(mesh => { if (mesh.material) meshes.push(mesh); }); return compileAll(meshes); }];
+  warmed = true;
+  (
     addEventListener("resize", w),
     document.addEventListener("visibilitychange", () => {
       p = null;
@@ -28531,13 +28592,13 @@ async function Hy() {
         h.activeRoadDebris, h.wave, dashing, h.reduced, h.dropTakeout);
       sound.road(traffic.vehicles, o.position, t, playing);
       pigeons.tick(_, o.position, h.velocity.length(), h.wave, dashing, playing, h.reduced);
-      gardenMynas(_, o.position, h.velocity.length(), h.wave, dashing, playing, h.reduced,h.objectives.court);
-      streetCats(_,o.position,playing,h.wave,h.reduced,h.objectives.court);
-      streetBikes(_,o.position,playing,h.wave,h.reduced);
+      gardenMynas?.(_, o.position, h.velocity.length(), h.wave, dashing, playing, h.reduced,h.objectives.court);
+      streetCats?.(_,o.position,playing,h.wave,h.reduced,h.objectives.court);
+      streetBikes?.(_,o.position,playing,h.wave,h.reduced);
       h.buddy.tick(_,o.position,o.rotation.y,playing&&h.withBuddy,h.wave,h.reduced);
       shopkeepers.tick(_, o.position, playing, h.reduced, h.scoldNudge);
       exerciseDogs.tick(_,o.position,h.wave,h.reduced);
-      animateNeighbours(_,t.position,h.reduced);
+      animateNeighbours?.(_,t.position,h.reduced);
       if (!h.reduced) breeze.value += _;
       h.observeStreet();
       (l(_, b),
@@ -28548,7 +28609,7 @@ async function Hy() {
           (g = x)),
         turningGrills.forEach(grill => { grill.rotation.y = x * 0.0013; }),
         renderStreet(h.state.phase !== "title"),
-        !warmed || s.isContextLost() || ((v ??= x), !n.dataset.ready && x - v > 260 && y(!0)));
+        !warmed || s.isContextLost() || (v === null ? v = x : !n.dataset.ready && (y(!0), furnishing || furnish())));
     }));
 }
 // Module state that the street generator fills in besides its scene graph.
@@ -28568,7 +28629,16 @@ function captureState() {
     return Float32Array.from([[from, xs[0]], ...kept].flat());
   }
   return { seed: Xc, carTemplates, castings, roadsidePosts, blockCasters, crownCasters, turningGrills, neighborhoodRows,
-    surfaces: Yr.record(), walks: localWalks.map(([from, to, line, vertical = false]) => ({ from, to, vertical, line: trace(line, from, to) })) };
+    surfaces: Yr.record((x, z) => !farSurface(x, z)), walks: localWalks.map(([from, to, line, vertical = false]) => ({ from, to, vertical, line: trace(line, from, to) })) };
+}
+const farSurface = (x, z) => Math.hypot(x - je(-1, Qd), z - Qd) > 60;
+function restoreSurfaces(columns) {
+  const count = columns.length / 9;
+  for (let j = 0; j < count; j++) {
+    const at = k => columns[k * count + j] / 1e4;
+    const [y, x, z] = [at(0), at(1), at(2)], a = x + at(3), b = z + at(4), c = a + at(5), d = b + at(6);
+    Yr.quad([[x, z], [a, b], [c, d], [x + c - a + at(7), z + d - b + at(8)]], y);
+  }
 }
 function restoreState(state) {
   Xc = state.seed;
@@ -28576,13 +28646,7 @@ function restoreState(state) {
   for (const [list, items] of [[roadsidePosts, state.roadsidePosts], [blockCasters, state.blockCasters],
     [crownCasters, state.crownCasters], [turningGrills, state.turningGrills]]) for (const item of items) list.push(item);
   for (const [row, edges] of state.neighborhoodRows) neighborhoodRows.set(row, edges);
-  const q = state.surfaces;
-  for (let j = 1; j < q.length; j++) q[j] += q[j - 1];
-  const count = q.length / 9;
-  for (let j = 0; j < count; j++) {
-    const at = k => q[k * count + j] / 1e4;
-    Yr.quad([[at(0), at(1)], [at(2), at(3)], [at(4), at(5)], [at(6), at(7)]], at(8));
-  }
+  restoreSurfaces(state.surfaces);
   for (const { from, to, vertical, line } of state.walks) localWalks.push([from, to, x => {
     let low = 0, high = line.length / 2 - 1;
     while (high - low > 1) {
@@ -28608,7 +28672,7 @@ if (BAKE) globalThis.bakeStreet = shared => {
   createStreetBikes(stage, obstacles, traffic, pedestrians);
   createShopkeepers(stage, street.shopfronts, obstacles, sound);
   seatedNeighbours(stage);
-  return recordStreet(statics, { start: { x: je(-1, Qd) - 3.81, z: Qd }, street, graph: { street, state: captureState() },
+  return recordStreet(statics, { start: { x: je(-1, Qd) - 3.81, z: Qd }, street, graph: { street, state: captureState() }, farSurfaces: Yr.record(farSurface),
     propObjects: new Set(street.props.map(prop => prop.object)), paletteMaterials, environment, groundField,
     // These change while the game runs, so they cannot join the palette.
     distinct: new Set([...glossyMaterials(), tailRunning, zd, ...junctionLights.flat(3)]) }, shared);

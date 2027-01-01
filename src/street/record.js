@@ -2,23 +2,32 @@
 import { P, Zt, ne, on, de, or, tn, Le, Qe, Ar, On, _s, dt } from "../three.js";
 import { flags, strides } from "./pack.js";
 
-const cellSize = 96;
+const cellSize = 96, reach = 24;
 // Pieces this close to the first view arrive before play starts.
 const opening = 8;
-// Small pieces stop drawing at these distances.
-const classes = [[.65, 92], [2.25, 144], [4.5, 235], [Infinity, Infinity]];
+// Small pieces stop drawing at these distances. Haze hides everything past the last.
+const classes = [[.65, 92], [2.25, 144], [4.5, 235], [Infinity, 400]];
 const textureFields = ["wrapS", "wrapT", "magFilter", "minFilter", "anisotropy", "colorSpace", "generateMipmaps", "mapping"];
 const defaults = { MeshStandardMaterial: new Ar(), MeshBasicMaterial: new On(), SpriteMaterial: new _s() };
 
 export class Packer {
   constructor() { this.parts = []; this.length = 0; }
-  add(array) {
+  add(array, stride) {
+    const { length } = array, { name, BYTES_PER_ELEMENT: size } = array.constructor;
+    if (stride) {
+      const planes = new Uint8Array(length * size);
+      for (let j = 0; j < length; j++) {
+        const gap = array[j] - (j < stride ? 0 : array[j - stride]) << 32 - 8 * size >> 32 - 8 * size, value = gap << 1 ^ gap >> 31;
+        for (let plane = 0; plane < size; plane++) planes[plane * length + j] = value >> 8 * plane;
+      }
+      array = planes;
+    }
     const pad = -this.length & 7;
     if (pad) this.parts.push(new Uint8Array(pad));
     const at = this.length + pad;
     this.parts.push(new Uint8Array(array.buffer, array.byteOffset, array.byteLength));
     this.length = at + array.byteLength;
-    return [array.constructor.name, at, array.length];
+    return [name, at, length, stride];
   }
   finish(head) {
     const json = new TextEncoder().encode(JSON.stringify(head));
@@ -31,34 +40,29 @@ export class Packer {
   }
 }
 
-// Identical shapes are stored once per pack, quantized against their bounds.
+// Identical shapes are stored once per pack.
 class GeometryLibrary {
-  constructor() { this.keys = new Map(); this.list = []; this.seen = new Map(); }
+  constructor(scales) { this.scales = scales; this.keys = new Map(); this.list = []; this.seen = new Map(); }
   add(geometry) {
     let id = this.seen.get(geometry);
     if (id !== undefined) return id;
-    const shape = quantize(geometry), key = shape.key;
+    const shape = quantize(geometry, this.scales.get(geometry) ?? 1), key = shape.key;
     id = this.keys.get(key);
     if (id === undefined) { id = this.list.length; this.keys.set(key, id); this.list.push(shape); }
     this.seen.set(geometry, id);
     return id;
   }
   pack(packer) {
-    const streams = { wide: [], position: [], normal: [], uv: [], color: [], palette: [], joint: [], weight: [], index: [], index32: [] };
-    const info = [], bounds = [];
+    const streams = {}, info = [], spheres = [];
     for (const { meta, data } of this.list) {
-      info.push(meta.n, meta.i, flags.reduce((sum, key, bit) => sum + (meta[key] ? 1 << bit : 0), 0));
-      bounds.push(...meta.p ?? [], ...meta.uv ?? [], ...meta.sphere ?? []);
-      for (const name in data) streams[name].push(name === "wide" ? data[name] : differences(data[name], strides[name]));
+      info.push(meta.n, meta.i, meta.fine, flags.reduce((sum, key, bit) => sum + (data[key] || meta[key] ? 1 << bit : 0), 0));
+      spheres.push(...meta.sphere ?? []);
+      for (const name in data) (streams[name] ??= []).push(data[name]);
     }
-    const out = { info: packer.add(Uint32Array.from(info)), bounds: packer.add(Float32Array.from(bounds)) };
-    for (const name in streams) if (streams[name].length) out[name] = packer.add(concat(streams[name]));
+    const out = { info: packer.add(Int32Array.from(info), 4), spheres: packer.add(Float32Array.from(spheres)) };
+    for (const name in streams) out[name] = packer.add(concat(streams[name]), strides[name]);
     return out;
   }
-}
-// Neighbouring values are close, so their differences compress far better.
-function differences(array, stride) {
-  return array.map((value, j) => j < stride ? value : value - array[j - stride]);
 }
 function concat(arrays) {
   const out = new arrays[0].constructor(arrays.reduce((sum, a) => sum + a.length, 0));
@@ -71,49 +75,48 @@ function hash(bytes, seed) {
   for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619);
   return h >>> 0;
 }
-const fixed = v => +v.toPrecision(7);
-function quantize(geometry) {
+// Snaps a shape to a grid of 1/1024 of its size, and never coarser than a millimetre in the street.
+function quantize(geometry, scale) {
   const { position, normal, uv, color, palette, skinIndex, skinWeight } = geometry.attributes, n = position.count;
-  const meta = { n, i: geometry.index?.count ?? n }, data = {};
+  const index = geometry.index?.array ?? Uint32Array.from({ length: n }, (_, j) => j);
   geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox;
-  const low = min.toArray(), step = max.clone().sub(min).toArray().map(span => fixed(span / 65535) || .001);
-  const points = new Float32Array(n * 3);
-  for (let j = 0; j < n; j++) points.set([position.getX(j), position.getY(j), position.getZ(j)], j * 3);
-  if (Math.max(...step) > .002) { meta.wide = 1; data.wide = points; } else {
-    meta.p = [...low.map(fixed), ...step];
-    data.position = Uint16Array.from(points, (v, j) => Math.min(65535, Math.round((v - low[j % 3]) / step[j % 3])));
-  }
-  const normals = data.normal = new Int8Array(n * 3);
-  for (let j = 0; j < n; j++) normals.set([normal.getX(j), normal.getY(j), normal.getZ(j)].map(v => Math.round(v * 127)), j * 3);
-  if (uv) {
-    let low = [Infinity, Infinity], high = [-Infinity, -Infinity];
-    for (let j = 0; j < n; j++) [uv.getX(j), uv.getY(j)].forEach((v, k) => { low[k] = Math.min(low[k], v); high[k] = Math.max(high[k], v); });
-    const range = Math.max(high[0] - low[0], high[1] - low[1]) || 1;
-    meta.uv = [...low, range / 65535].map(fixed);
-    data.uv = new Uint16Array(n * 2);
-    for (let j = 0; j < n; j++) data.uv.set([uv.getX(j) - low[0], uv.getY(j) - low[1]].map(v => Math.round(v / range * 65535)), j * 2);
-  }
-  if (color) {
-    meta.c = 1;
-    data.color = new Uint16Array(n * 3);
-    for (let j = 0; j < n; j++) data.color.set([color.getX(j), color.getY(j), color.getZ(j)].map(v => Math.round(v * 32768)), j * 3);
-  }
-  if (palette) { meta.palette = 1; data.palette = palette.array; }
+  const { min, max } = geometry.boundingBox, span = Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
+  const fine = Math.min(18, Math.max(10 + Math.ceil(Math.log2(scale)), Math.floor(Math.log2(1023 / span))));
+  const read = (attribute, size, map) => Array.from({ length: n * size }, (_, j) => Math.round(map(attribute.getComponent(j / size | 0, j % size))));
+  const meta = { n, i: index.length, fine }, data = {
+    position: Int32Array.from(read(position, 3, v => v * 2 ** fine)), normal: Int8Array.from(read(normal, 3, v => v * 127)), index: Int32Array.from(index)
+  };
+  if (uv) data.uv = Int32Array.from(read(uv, 2, v => v * 2048));
+  if (color) data.color = Int16Array.from(read(color, 3, v => Math.sqrt(v) * 1024));
+  if (palette) data.palette = Int16Array.from(palette.array);
   if (skinIndex) {
     // Poses reach past the rest shape, so keep the sphere the generator chose.
-    meta.sphere = [...geometry.boundingSphere.center.toArray(), geometry.boundingSphere.radius].map(fixed);
-    data.joint = Uint8Array.from(skinIndex.array);
-    data.weight = Uint8Array.from(skinWeight.array, v => Math.round(v * 255));
+    meta.sphere = [...geometry.boundingSphere.center.toArray(), geometry.boundingSphere.radius];
+    data.joint = Int8Array.from(skinIndex.array);
+    data.weight = Int16Array.from(skinWeight.array, v => Math.round(v * 255));
   }
-  const index = geometry.index ? geometry.index.array : Uint32Array.from({ length: n }, (_, j) => j);
-  if (n > 65535) { meta.long = 1; data.index32 = Uint32Array.from(index); } else data.index = Uint16Array.from(index);
   let h = 2166136261, g = 5381;
   for (const name in data) {
-    const bytes = new Uint8Array(data[name].buffer, data[name].byteOffset, data[name].byteLength);
+    const bytes = new Uint8Array(data[name].buffer);
     h = hash(bytes, h); g = hash(bytes, g);
   }
   return { meta, data, key: JSON.stringify(meta) + h + ":" + g };
+}
+
+// Floats with 13 significant bits, as integers that compress well.
+const trim = value => Math.round(new Int32Array(Float32Array.of(value).buffer)[0] / 2048);
+const turner = new on().quaternion;
+// Most parts are only moved, turned and resized: three parts of a quaternion and a size per axis say it all.
+// Leaves are sheared by their tree, and there are too many to keep more than 9 bits of each.
+function pose(m, leaf) {
+  const axes = [0, 4, 8].map(k => new P(m[k], m[k + 1], m[k + 2])), size = axes.map(axis => axis.length());
+  if (new ne().fromArray(m).determinant() < 0) size[0] = -size[0];
+  const turn = axes.map((axis, k) => axis.divideScalar(size[k] || 1));
+  const [a, b, c] = turn;
+  if (!size.every(Boolean) || Math.max(Math.abs(a.dot(b)), Math.abs(b.dot(c)), Math.abs(c.dot(a))) > 1e-3) return { kind: 4, full: [0, 1, 2, 4, 5, 6, 8, 9, 10].map(k => leaf ? Math.round(trim(m[k]) / 16) * 16 : trim(m[k])) };
+  const q = turner.setFromRotationMatrix(new ne().makeBasis(a, b, c)).toArray();
+  const kind = q.reduce((best, v, k) => Math.abs(v) > Math.abs(q[best]) ? k : best, 0), sign = Math.sign(q[kind]);
+  return { kind, turn: q.filter((_, k) => k !== kind).map(v => Math.round(v * sign * 32767)), size: size.map(trim) };
 }
 
 const palette = { colors: [], keys: new Map() };
@@ -139,20 +142,21 @@ export function recordStreet(statics, root, shared) {
   const files = {}, images = [], imageIds = new Map(), nodes = [], ids = new Map(), main = new Packer();
   const sharedIds = new Map(shared.map(({ value, path }) => [value, path]));
   const usedPaths = [], pathIds = new Map();
-  const models = new GeometryLibrary(), modelUse = [], placed = [];
+  const scales = new Map();
+  for (const { mesh } of statics) scales.set(mesh.geometry, Math.max(scales.get(mesh.geometry) ?? 0, mesh.matrixWorld.getMaxScaleOnAxis()));
+  const models = new GeometryLibrary(scales), modelUse = [], placed = [];
   const fromStart = (x, z) => Math.hypot(x - root.start.x, z - root.start.z);
   const cellOf = (x, z) => Math.floor((x + 48) / cellSize) + "_" + Math.floor((z + 48) / cellSize);
 
   function image(texture, x, z) {
     const source = texture.source;
-    if (!imageIds.has(source)) { imageIds.set(source, images.length); images.push({ source, flipY: texture.flipY, near: Infinity }); }
+    if (!imageIds.has(source)) { imageIds.set(source, images.length); images.push({ source, flipY: texture.flipY, near: Infinity, cells: new Set() }); }
     const entry = images[imageIds.get(source)];
-    if (x !== undefined) entry.near = Math.min(entry.near, fromStart(x, z));
+    if (x !== undefined) { entry.near = Math.min(entry.near, fromStart(x, z)); entry.cells.add(cellOf(x, z)); }
     return imageIds.get(source);
   }
-  function near(material, x, z) {
-    for (const key in material) if (material[key]?.isTexture && material[key].source.data?.data) image(material[key], x, z);
-  }
+  const painted = material => Object.values(material).filter(value => value?.isTexture && value.source.data?.data);
+  const near = (material, x, z) => painted(material).forEach(texture => image(texture, x, z));
   // Objects referenced by gameplay fields keep their own mesh.
   const held = new Set();
   (function hold(value) {
@@ -215,12 +219,13 @@ export function recordStreet(statics, root, shared) {
   const numbers = a => a.map(v => +v.toFixed(6));
   // Contact clouds repeat between props. The generator already rounds them to a millimetre.
   const clouds = new Map();
-  clouds.pack = new Packer();
-  function contacts(value) {
+  function contacts(value, at) {
     const n = value.length / 3, columns = Int16Array.from(value, (_, j) => Math.round(value[j % n * 3 + Math.floor(j / n)] * 1e3));
     const key = hash(new Uint8Array(columns.buffer), 2166136261) + ":" + n;
-    if (!clouds.has(key)) { clouds.set(key, nodes.length); nodes.push({ mm: clouds.pack.add(columns) }); }
-    return [clouds.get(key)];
+    if (!clouds.has(key)) { clouds.set(key, { id: nodes.length, columns, near: Infinity }); nodes.push({}); }
+    const cloud = clouds.get(key);
+    cloud.near = Math.min(cloud.near, fromStart(at.x, at.z));
+    return [cloud.id];
   }
   function encode(value) {
     if (value === undefined) return null;
@@ -235,12 +240,15 @@ export function recordStreet(statics, root, shared) {
       if (!pathIds.has(path)) { pathIds.set(path, usedPaths.length); usedPaths.push(path); }
       node.s = pathIds.get(path);
       if (value.isMaterial && owner) near(value, owner.x, owner.z);
-    } else if (ArrayBuffer.isView(value)) node.b = main.add(value);
+    } else if (ArrayBuffer.isView(value)) node.b = value instanceof Int32Array ? main.add(value, 1) : main.add(value);
     else if (Array.isArray(value)) {
       const keys = value.length > 20 && value[0] && Object.getPrototypeOf(value[0]) === Object.prototype ? Object.keys(value[0]) : null;
       if (keys && value.every(row => { const own = Object.keys(row); return own.length === keys.length && keys.every(k => typeof row[k] === "number"); })) {
         node.keys = keys;
-        node.rows = main.add(Float32Array.from(value.flatMap(row => keys.map(k => row[k]))));
+        const numbers = value.flatMap(row => keys.map(k => row[k]));
+        // Places need a millimetre. Other tables hold ratios.
+        if (keys.join() === "x,z,radius") node.rows = main.add(Int32Array.from(numbers, v => Math.round(v * 1e3)), 3);
+        else node.rows = main.add(Float32Array.from(numbers));
       } else node.a = value.map(encode);
     } else if (value.isBufferGeometry) place(node, value, "cast");
     else if (value instanceof Map) node.m = [...value].map(([k, v]) => [encode(k), encode(v)]);
@@ -301,16 +309,16 @@ export function recordStreet(statics, root, shared) {
     } else if (Object.getPrototypeOf(value) === Object.prototype) {
       node.d = {};
       for (const key in value) if (value[key] !== undefined)
-        node.d[key] = key === "contacts" || key === "contactPoints" ? contacts(value[key]) : encode(value[key]);
+        node.d[key] = key === "contacts" || key === "contactPoints" ? contacts(value[key], owner ?? new P().setFromMatrixPosition(value.object.matrixWorld)) : encode(value[key]);
     } else throw Error("cannot record " + (value.constructor?.name ?? value) + " " + String(value).slice(0, 80));
     return [id];
   }
 
   // Ribbons and planting that run the length of the map are cut where cells meet.
-  function cut({ mesh, outward }) {
+  function cut({ mesh, crown }) {
     const { geometry } = mesh;
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-    if (geometry.boundingSphere.radius < 110 || geometry.attributes.position.count < 600) return [{ mesh, outward }];
+    if (geometry.boundingSphere.radius < 110 || geometry.attributes.position.count < 600) return [{ mesh, crown }];
     const world = geometry.clone().applyMatrix4(mesh.matrixWorld), { position } = world.attributes, parts = new Map();
     const index = world.index?.array ?? Uint32Array.from({ length: position.count }, (_, j) => j);
     for (let j = 0; j < index.length; j += 3) {
@@ -332,12 +340,12 @@ export function recordStreet(statics, root, shared) {
       const part = new de(piece, mesh.material);
       part.castShadow = mesh.castShadow;
       part.receiveShadow = mesh.receiveShadow;
-      return { mesh: part, outward, always: true };
+      return { mesh: part, crown, always: true };
     });
   }
 
   const groups = [], batches = new Map(), at = new P();
-  for (const { mesh, outward, always } of statics.flatMap(cut)) {
+  for (const { mesh, crown, always } of statics.flatMap(cut)) {
     const m = mesh.matrixWorld.elements, geometry = mesh.geometry;
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
     const extent = geometry.boundingSphere.radius * mesh.matrixWorld.getMaxScaleOnAxis();
@@ -346,12 +354,12 @@ export function recordStreet(statics, root, shared) {
     near(mesh.material, at.x, at.z);
     const blended = geometry.attributes.color ? null : plain(mesh.material, root);
     const needsUV = !blended && Object.values(mesh.material).some(v => v?.isTexture && v !== root.environment);
-    const key = [blended ? "palette" + blended.side : mesh.material.id, +mesh.castShadow, +mesh.receiveShadow, +!!geometry.attributes.color, +!!outward, range].join();
+    const key = [blended ? "palette" + blended.side : mesh.material.id, +mesh.castShadow, +mesh.receiveShadow, +!!geometry.attributes.color, +!!crown, range].join();
     if (!batches.has(key)) {
-      batches.set(key, { group: groups.length, range, items: [] });
+      batches.set(key, { group: groups.length, material: mesh.material, range, items: [] });
       groups.push({ material: encode(blended ?? mesh.material), cast: +mesh.castShadow, receive: +mesh.receiveShadow, blended: +!!blended, uv: +needsUV });
     }
-    batches.get(key).items.push({ geometry, m, outward, extent, x: at.x, y: at.y, z: at.z, tint: blended ? swatch(mesh.material) : 0 });
+    batches.get(key).items.push({ geometry, m, crown, extent, x: at.x, y: at.y, z: at.z, tint: blended ? swatch(mesh.material) : 0 });
   }
   // Each chunk is one draw. Split a batch only while it is heavy or sprawling.
   function split(items, size) {
@@ -368,7 +376,7 @@ export function recordStreet(statics, root, shared) {
     return [...parts.values()].flatMap(part => split(part, size / 2));
   }
   const cells = new Map();
-  for (const { group, range, items } of batches.values()) for (const part of split(items, range < 2 ? cellSize : cellSize * 4)) {
+  for (const { group, material, range, items } of batches.values()) for (const part of split(items, range < 2 ? cellSize : cellSize * 4)) {
     const chunk = { group, range, near: Infinity, items: part, min: new P(1e9, 1e9, 1e9), max: new P(-1e9, -1e9, -1e9) };
     for (const { x, y, z, extent } of part) {
       chunk.near = Math.min(chunk.near, fromStart(x, z) - extent);
@@ -376,10 +384,11 @@ export function recordStreet(statics, root, shared) {
       chunk.max.max(at.set(x + extent, y + extent, z + extent));
     }
     const center = chunk.center = chunk.min.clone().add(chunk.max).multiplyScalar(.5);
-    const cell = cellOf(center.x, center.z) + (range < 2 ? "f" : "c");
-    if (!cells.has(cell)) cells.set(cell, { library: new GeometryLibrary(), list: [] });
+    const cell = chunk.near < opening ? "start" : cellOf(center.x, center.z) + (range < 2 ? "f" : "c");
+    if (!cells.has(cell)) cells.set(cell, { library: new GeometryLibrary(scales), list: [] });
     for (const item of part) item.shape = cells.get(cell).library.add(item.geometry);
     cells.get(cell).list.push(chunk);
+    if (chunk.near < opening) for (const texture of painted(material)) images[image(texture)].near = 0;
   }
   const chunks = [];
   for (const [name, { library, list }] of cells) {
@@ -387,24 +396,22 @@ export function recordStreet(statics, root, shared) {
     for (const chunk of list) {
       const { center } = chunk, radius = chunk.max.distanceTo(chunk.min) / 2;
       const limit = classes[chunk.range][1];
-      chunks.push([name, runs.length, chunk.group, ...[center.x, center.y, center.z, radius].map(v => +v.toFixed(2)), limit === Infinity ? 0 : limit, +(chunk.near < opening)]);
+      chunks.push([name, runs.length, chunk.group, ...[center.x, center.y, center.z, radius].map(v => +v.toFixed(2)), limit, +(chunk.near < opening)]);
       runs.push([items.length, chunk.items.length]);
-      chunk.items.sort((a, b) => a.shape - b.shape);
+      // Alike pieces sit together, and leaves with the crown they grow from.
+      chunk.items.sort((a, b) => a.shape - b.shape || (a.crown && b.crown ? a.crown.x - b.crown.x || a.crown.z - b.crown.z || a.crown.y - b.crown.y : 0) || a.m[13] - b.m[13] || a.m[12] - b.m[12] || a.m[14] - b.m[14]);
       items.push(...chunk.items);
     }
-    const n = items.length, place = new Float32Array(n * 3), scale = new Float32Array(n), basis = new Int16Array(n * 9);
-    const shape = new Uint32Array(n), tint = new Uint16Array(n), leaves = [];
-    items.forEach(({ m, shape: id, tint: color, outward }, j) => {
-      shape[j] = id; tint[j] = color;
-      const axes = [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]], top = Math.max(...axes.map(Math.abs));
-      scale[j] = top;
-      for (let k = 0; k < 9; k++) basis[k * n + j] = Math.round(axes[k] / top * 32767);
-      for (let k = 0; k < 3; k++) place[k * n + j] = m[12 + k];
-      if (outward) leaves.push(j, outward.x, outward.y, outward.z);
-    });
+    const grid = (x, y, z) => [x, y, z].map(v => Math.round(v * 1024)), poses = items.map(({ m, crown }) => pose(m, crown));
+    const add = (type, values, stride) => packer.add(type.from(values), stride);
     files[name] = packer.finish({
-      library: library.pack(packer), runs, count: n, shape: packer.add(shape), tint: packer.add(tint), place: packer.add(place),
-      scale: packer.add(scale), basis: packer.add(basis), leaves: packer.add(Float32Array.from(leaves))
+      library: library.pack(packer), runs,
+      shape: add(Int32Array, items.map(item => item.shape), 1), tint: add(Int16Array, items.map(item => item.tint), 1),
+      place: add(Int32Array, items.flatMap(({ m }) => grid(m[12], m[13], m[14])), 3),
+      crown: add(Int32Array, items.flatMap(({ crown }) => crown ? grid(...crown) : []), 3),
+      kind: add(Int8Array, poses.map(({ kind }, j) => kind + (items[j].crown ? 8 : 0)), 1),
+      turn: add(Int16Array, poses.flatMap(({ turn }) => turn ?? []), 3),
+      size: add(Int32Array, poses.flatMap(({ size }) => size ?? []), 3), full: add(Int32Array, poses.flatMap(({ full }) => full ?? []), 9)
     });
   }
   const graph = encode(root.graph);
@@ -413,7 +420,7 @@ export function recordStreet(statics, root, shared) {
   for (const [model, { owner }] of modelUse.entries()) weight.set(owner, (weight.get(owner) ?? 0) + models.list[model].meta.n);
   for (const [model, { cells, owner, near }] of modelUse.entries()) {
     const name = cells.size === 1 ? "p" + [...cells][0] : owner === null || weight.get(owner) < 2000 ? "common" : "m" + owner;
-    if (!packs.has(name)) packs.set(name, new GeometryLibrary());
+    if (!packs.has(name)) packs.set(name, new GeometryLibrary(scales));
     const library = packs.get(name), { list } = library;
     library.near = Math.min(library.near ?? Infinity, near);
     slots[model] = [name, list.length];
@@ -426,9 +433,17 @@ export function recordStreet(statics, root, shared) {
     const packer = new Packer();
     files[name] = packer.finish({ library: library.pack(packer) });
   }
-  files.contacts = clouds.pack.finish({});
-  const ground = new Packer();
-  files.ground = ground.finish({ field: ground.add(root.groundField.image.data) });
-  const index = { nodes, graph, groups, chunks, props: propIndex, packs: packNames.map(name => [name, +(packs.get(name).near < opening)]), palette: main.add(Float32Array.from([...palette.colors.map(entry => entry.slice(0, 4)), ...palette.colors.map(entry => entry.slice(4))].flat())) };
+  // The dog cannot reach the far ones before they arrive.
+  const contactPacks = [new Packer(), new Packer()];
+  for (const { id, columns, near } of clouds.values()) {
+    const far = +(near > reach);
+    nodes[id] = { mm: contactPacks[far].add(columns, 1), far };
+  }
+  const soon = chunks.filter(chunk => chunk.at(-1));
+  files.contacts = contactPacks[0].finish({});
+  files.later = contactPacks[1].finish({ chunks: chunks.filter(chunk => !chunk.at(-1)), surfaces: contactPacks[1].add(root.farSurfaces, 1) });
+  const { data, width, height } = root.groundField.image;
+  files.ground = data;
+  const index = { ground: { width, height }, nodes, graph, groups, chunks: soon, props: propIndex, packs: packNames.map(name => [name, +(packs.get(name).near < opening)]), palette: main.add(Float32Array.from([...palette.colors.map(entry => entry.slice(0, 4)), ...palette.colors.map(entry => entry.slice(4))].flat())) };
   return { files, images, index, main, paths: usedPaths };
 }

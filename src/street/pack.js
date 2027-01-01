@@ -1,5 +1,8 @@
 const arrays = { Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array };
 
+// ASSETS maps each file to the hash in its name. The build fills it in.
+export const assetUrl = name => new URL("assets/" + name.replace(".", `.${ASSETS[name]}.`), document.baseURI).href;
+
 // Phones drop requests. Retry for a few seconds before giving up.
 export async function download(url) {
   for (let pause = 500; ; pause *= 2) {
@@ -21,10 +24,18 @@ export async function openPack(url) {
   const length = new DataView(buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length)));
   const start = 8 + length + (-length & 7);
-  return { head, view: ([type, at, count]) => new arrays[type](buffer, start + at, count) };
+  return { head, view: ([type, at, count, stride]) => stride ? restore(new Uint8Array(buffer, start + at), new arrays[type](count), stride) : new arrays[type](buffer, start + at, count) };
+}
+// Neighbouring values are close, so recorded arrays hold zigzag differences, one byte plane after another.
+function restore(bytes, out, stride) {
+  const { length, BYTES_PER_ELEMENT: size } = out;
+  for (let j = 0; j < length; j++) {
+    let value = 0;
+    for (let plane = 0; plane < size; plane++) value |= bytes[plane * length + j] << 8 * plane;
+    out[j] = (value >>> 1 ^ -(value & 1)) + (j < stride ? 0 : out[j - stride]);
+  }
+  return out;
 }
 
-// Components per vertex in each geometry stream.
-export const strides = { wide: 3, position: 3, normal: 3, uv: 2, color: 3, palette: 1, joint: 4, weight: 4, index: 1, index32: 1 };
-// Bits of the third number stored per shape.
-export const flags = ["wide", "p", "uv", "c", "palette", "sphere", "long"];
+export const strides = { position: 3, normal: 3, uv: 2, color: 3, palette: 1, joint: 4, weight: 4, index: 1 };
+export const flags = ["uv", "color", "palette", "sphere"];

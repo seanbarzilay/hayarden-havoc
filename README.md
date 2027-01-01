@@ -189,7 +189,7 @@ Golden hour lowers the sun and warms the sky, fog and direct light. The street r
 
 ### Loading and the build
 
-`index.html` loads `assets/game.js`. The street generator does not ship with it. `npm run build` runs the generator once in Chrome and stores the result in `assets`, which is committed so GitHub Pages can serve it as is. Run the build after changing anything in `src`:
+`index.html` loads the game from `assets`. The street generator does not ship with it. `npm run build` runs the generator once in Chrome and stores the result in `assets`, which is committed so GitHub Pages can serve it as is. Run the build after changing anything in `src`:
 
 ```sh
 npm ci
@@ -197,9 +197,10 @@ CHROME=/path/to/chrome npm run build
 ```
 
 * `src/game.js` holds the game and the generator, and `src/three.js` the parts of Three.js it uses. `build.mjs` drops code that only the generator reaches.
-* `src/street/record.js` writes the generated street into gzipped packs. Each pack stores a shape once, followed by its placements.
-* `src/street/worker.js` downloads packs and merges placements into vertex buffers away from the main thread. `src/street/restore.js` adds the nearest pieces first and releases small details once they are far behind.
-* Play unlocks when the area around the title view is ready. Distant buildings, full-size textures, baked ground shade and reflections follow in the background.
+* Every file in `assets` has a hash of its content in its name, and the build writes the current names into `index.html`. Browsers never combine files from two releases. Builds are repeatable, so a commit only adds the files that changed.
+* `src/street/record.js` writes the generated street into gzipped packs. Each pack stores a shape once, followed by its placements. Coordinates are rounded to small integers and stored as differences, which compress well.
+* `src/street/worker.js` downloads packs and merges placements into vertex buffers away from the main thread. It keeps only the last few packs in memory. `src/street/restore.js` adds the nearest pieces and sharpens the nearest textures first, and releases pieces once they are far behind.
+* Play unlocks when the area around the title view is ready. Until the real shaders have compiled, `src/draft.js` draws everything with one simple shader. People, traffic, fur, distant buildings, full-size textures, baked ground shade and reflections follow in the background.
 * Opaque surfaces without textures share one material. Each vertex points to its color, finish and glow in a small palette texture.
 
 ## Street details and sources
@@ -408,4 +409,4 @@ The pedestrians are fictional. Their faces, hair, clothes and shoes are built fr
 
 ### Materials
 
-The street uses [CC0 scans from Poly Haven](https://polyhaven.com/license). [Asphalt 02](https://polyhaven.com/a/asphalt_02) by Rob Tuytel and [Herringbone Pavement](https://polyhaven.com/a/herringbone_pavement) by Charlotte Baglioni supply the road and sidewalk. Both use sRGB color, OpenGL normals and a packed linear texture with ambient occlusion in red and roughness in green. The blue metalness channel is unused. [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel supplies the plaster color and larger weathering patterns. All maps are embedded as WebP in `index.html`.
+The street uses [CC0 scans from Poly Haven](https://polyhaven.com/license). [Asphalt 02](https://polyhaven.com/a/asphalt_02) by Rob Tuytel and [Herringbone Pavement](https://polyhaven.com/a/herringbone_pavement) by Charlotte Baglioni supply the road and sidewalk. Both use sRGB color, OpenGL normals and a packed linear texture with ambient occlusion in red and roughness in green. The blue metalness channel is unused. [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel supplies the plaster color and larger weathering patterns. The maps are WebP files in `src/textures`.
