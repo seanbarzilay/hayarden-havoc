@@ -714,7 +714,14 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
 #title .hero-links #boss-start{margin:0}
 #hero-start{border:1px solid #ffd08588;background:#192c2af2;border-radius:8px;color:#ffdfa9;font-weight:750;font-size:.86rem;padding:7px 14px}
 #hero-start:hover{background:#285049}
-#hunt-lineup{grid-template-columns:repeat(4,minmax(0,1fr))}
+#hunt-lineup button:nth-child(5){--glow:#945036}
+#hunt-lineup button:nth-child(6){--glow:#36678c}
+#hunt-lineup button:nth-child(7){--glow:#126a74;grid-column:1/-1;flex-direction:row;align-items:center}
+#hunt-lineup button:nth-child(7) img{width:32%;height:110px;margin:0}
+#matriarch[data-boss=catfish] #boss-track{border-color:#62ebee}
+#matriarch[data-boss=ibex] #boss-track{border-color:#e79551}
+#matriarch[data-boss=hoopoe] #boss-track{border-color:#64d6ff}
+@media(min-width:900px){#hunt-lineup img{height:clamp(88px,15vh,150px)}}
 #hunt-lineup button:nth-child(4){--glow:#936119}
 #hunts{width:min(940px,95vw)}
 #vitals{display:grid;grid-template-columns:auto auto;gap:5px 10px}
@@ -778,15 +785,16 @@ body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
 @media(max-height:350px) and (orientation:landscape){
  body.touch #navigator{left:calc(var(--safe-left) + 120px)}
 }
+body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
 </style>
-<link rel="preload" href="assets/game.js?v=2" as="script">
-<link rel="preload" href="assets/street.pack?v=2" as="fetch" crossorigin>
+<link rel="preload" href="assets/game.js?v=3" as="script">
+<link rel="preload" href="assets/street.pack?v=3" as="fetch" crossorigin>
 </head>
 <body data-phase="title">
 <section class="panel" id="title">
   <div class="eyebrow"><i></i> RAMAT GAN, ISRAEL &nbsp; / &nbsp; <span lang="he">הירדן 94</span></div>
   <h1>HaYarden<br> <span>Havoc</span></h1>
-  <p>Hunt four bosses across Ramat Gan, track wildlife or take on 220 missions.</p>
+  <p>Hunt seven bosses across Ramat Gan, track wildlife or take on 220 missions.</p>
   <div class="start-actions">
     <button class="primary" id="play" disabled>Play <span aria-hidden="true">→</span></button>
     <button id="explore" type="button" disabled aria-label="Explore without a timer">Free roam</button>
@@ -795,7 +803,7 @@ body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
   <div class="hero-links">
   <button id="boss-start" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 6 6 4-9 4 9 6-6-3 12H5Zm3 14h14v2H5Z"/></svg>
-    Boss hunts <span>4 bosses →</span>
+    Boss hunts <span>7 bosses →</span>
   </button>
   <button id="hero-start" disabled>Stats &amp; weapons</button>
   </div>
@@ -906,10 +914,10 @@ body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
   <div id="bark-status">Bark <span id="pulse"></span></div>
 </div>
 <dialog id="hunts" aria-labelledby="hunt-heading">
-  <header><div><div class="eyebrow">Ramat Gan · Four arenas</div>
+  <header><div><div class="eyebrow">Ramat Gan · Seven arenas</div>
     <h2 id="hunt-heading">Boss hunts</h2></div><button id="hunt-back">Back</button></header>
   <div id="hunt-lineup"></div>
-  <button id="rush-hunt"><b>Four crowns</b><span>Fight all four in order with one life bar. Recover 25 life and one biscuit between battles.</span><strong id="hunt-time"></strong></button>
+  <button id="rush-hunt"><b>Seven crowns</b><span>Fight all seven in order with one life bar. Recover 25 life and one biscuit between battles.</span><strong id="hunt-time"></strong></button>
   <details id="patrol"><summary>Wildlife contracts <span id="contract-count"></span></summary>
     <p>Choose a target to travel nearby. Drive it off with bites, barks or a landing. Progress saves across outings.</p>
     <div id="patrol-list"></div>
@@ -972,13 +980,14 @@ body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
       <button id="guide-map">Street map <kbd>M</kbd></button>
       <button id="guide-photo">Photo mode <kbd>C</kbd></button>
       <button id="sunset" aria-pressed="false">Golden hour <span></span></button>
+      <button id="rain" aria-pressed="false">Rain <span></span></button>
       <button id="low-view" aria-pressed="false">Low camera <kbd>V</kbd><span></span></button>
       <button id="hero-menu">Stats &amp; weapons <kbd>I</kbd></button>
       <button id="buddy" aria-pressed="false">Dog companion <span></span></button>
     </div>
     <button id="leave-duel" hidden>Leave arena</button>
     <button id="goose-menu"><b id="goose-title">Boss hunts →</b>
-      <small>Four bosses across the city, a boss rush and 18 wildlife contracts. Bark to break guards and attack during openings.</small>
+      <small>Seven bosses across the city, a boss rush and 24 wildlife contracts. Bark to break guards and attack during openings.</small>
       <small>X or right click to dodge · H to heal · F to attack · I for weapons</small>
     </button>
     <h3>Timed games</h3>
@@ -1098,7 +1107,7 @@ body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
 <script>
 // Evaluating the game blocks a phone for a while, so let the title paint first.
 requestAnimationFrame(() => setTimeout(() => {
-  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=2" }));
+  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=3" }));
 }));
 </script>
 </body>

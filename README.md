@@ -21,7 +21,7 @@ npx http-server .
 | B | Challenge the nearby boss |
 | I | Open stats and weapons |
 | M or tap the minimap | Pause and open the street map |
-| J | Jump onto cars and street furniture |
+| J | Jump on land or paddle harder in the lake |
 | V | Switch between the normal and low chase cameras |
 | G | Throw the tennis ball in Free roam |
 | C | Open photo mode |
@@ -146,7 +146,7 @@ Custom relays keep a best total and stage times for each code. Replays show how 
 
 ## Menu and activities
 
-Press **Esc** or tap **Menu** during play. Turn on **Golden hour** for long shadows, or **Dog companion** for a smaller tricolor dog who follows you and reacts when you bark. **Badges** tracks 91 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
+Press **Esc** or tap **Menu** during play. Turn on **Golden hour** for long shadows. **Rain** adds overcast skies, falling drops, puddles and rain sounds. Both settings work together. **Dog companion** brings a smaller tricolor dog who follows you on land and reacts when you bark. **Badges** tracks 100 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
 
 **Photo mode** freezes the action. Drag or use the arrow keys to orbit, zoom with the slider or wheel and use **Turn around** for the opposite view. Toggle **Look here** to have him turn toward the camera with a slight head tilt. Toggle it again to restore his original pose. Zoom all the way in for a portrait. **Save PNG** captures the street and dog with attribution. The grid and controls stay out of the photo. Pedestrians standing between the lens and the dog are hidden for that shot.
 
@@ -168,9 +168,9 @@ Tap the clock to see course options. Visiting another destination ends the curre
 
 ## Stats & weapons
 
-Choose **Stats & weapons** on the title screen, press **I** in play or tap the level under the life bar. The character screen pauses the action. Choose from 24 weapons and compare reach, stamina cost, damage and attack time. Wild Fangs, Bronze Sword and Reed Bow are available immediately. The last weapon unlocks at level 11.
+Choose **Stats & weapons** on the title screen, press **I** in play or tap the level under the life bar. The character screen pauses the action. Choose from 30 weapons and compare reach, stamina cost, damage and attack time. Wild Fangs, Bronze Sword and Reed Bow are available immediately. The last weapon unlocks at level 12.
 
-Gain 25 XP for a street enemy, 55 XP for a park elite and 30 XP the first time you clear each mission. Bosses award 125–200 XP and finishing Four Crowns adds 200 more. Each level up to 30 gives one point to spend. Refund all points for free to try another build.
+Gain 25 XP for a street enemy, 55 XP for a park elite and 30 XP the first time you clear each mission. Bosses award 125–275 XP and finishing Seven Crowns adds 200 more. Each level up to 30 gives one point to spend. Refund all points for free to try another build.
 
 | Attribute | Each point adds |
 | --- | --- |
@@ -181,13 +181,22 @@ Gain 25 XP for a street enemy, 55 XP for a park elite and 30 XP the first time y
 
 Each attribute accepts up to ten points. Enemy life and damage increase with your level. Your character, equipment, contracts and records save in this browser when storage is available.
 
-The dog carries 18 weapons in his mouth. His jaw adjusts to each handle and his head follows the attack. The bow, crossbow, sling, orb and Sun Disc keep their separate mounts.
+The dog carries 24 weapons in his mouth. He plants his paws before a swing, lunges into a bite and recoils after a shot. Jaw closure and the end of a thrust line up with the hit. The bow, crossbow, sling, orb and Sun Disc keep their separate mounts.
 
 **F**, left click or the touch attack button uses your equipped weapon in Free roam and boss battles. Try the Gate Shield to block during a bash, the Sun Disc to hit on the way back, or the Ember Staff to charge a bolt with a bark. Weapon descriptions explain each special move. Timed games and missions retain their usual bite controls.
 
+| Weapon | Level | How to use it |
+| --- | --- | --- |
+| Glass Rapier | 2 | Time a perfect dodge, then thrust for triple damage. |
+| Anchor Hook | 3 | Pull wildlife into reach. Hit again within two metres for double damage. |
+| Silk Parasol | 5 | Catch an incoming attack just as you open the parasol to regain 25 stamina. |
+| Brass Auger | 7 | Keep landing hits to double your attack speed. |
+| Howl Totem | 10 | Bark, then land a hit for double damage and another bark. |
+| Dusk Hourglass | 12 | Land the first pulse, then move to aim its stronger echo. |
+
 ## Boss hunts and wildlife contracts
 
-Choose **Boss hunts** from the title, Play menu or Objectives. Pick a portrait for a duel. To approach on foot, follow a gold crown on the map, then press **B** or tap the challenge button. Each arena is also a **Jump to…** destination.
+Choose **Boss hunts** from the title, Play menu or Objectives. Pick a portrait for a duel. To find an arena yourself, follow a gold crown on the map, then press **B** or tap the challenge button. Each arena is also a **Jump to…** destination.
 
 | Boss | Arena | Soundtrack | What to watch for |
 | --- | --- | --- | --- |
@@ -195,8 +204,11 @@ Choose **Boss hunts** from the title, Play menu or Objectives. Pick a portrait f
 | Glass Scorpion | HaRoe quarry | Glass chimes and frame drums | Move out of venom circles after a sting. |
 | Sunset Jackal | Aluf David ruins | Galloping strings and oud | Jump the expanding sun ring and watch for a second rush. |
 | Amber Queen | Ben Zvi apiary | Organ waltz | Avoid the amber traps and dodge both stings. |
+| Crowned Ibex | Beer Ora ridge | Low horns, strings and hoofbeats | Sidestep a charge. Jump the aftershock or stand between the cracks. |
+| Storm Hoopoe | Gan HaEm wind court | Flutes, reeds and thunder drums | Stay inside the blue ring during the gale. |
+| The Lake Leviathan | National Park, south basin | Low brass and surging strings | Paddle away from the undertow. Dodge through the blue wave. |
 
-The quarry, ruins and apiary are fictional arenas connected to the neighborhood streets.
+The quarry, ruins, apiary, ridge and wind court are fictional arenas connected to the neighborhood streets. The Leviathan fight takes place on the lake inside a ring of floating buoys.
 
 The camera locks onto the boss. Use **A/D** to circle and **W/S** to close the gap or back off. The stick does both on touchscreens. Watch the red ground markings before the attack lands.
 
@@ -206,13 +218,13 @@ The camera locks onto the boss. Use **A/D** to circle and **W/S** to close the g
 - Each boss changes attacks at half life. Each fight has its own original music. The score changes at half life, with a second movement for Mother Goose and a faster reprise for each of the other bosses. **Boss music** on the hunt screen controls it separately from the main mute button.
 - **Retry** restarts the fight. **Menu → Leave arena** returns you to the arena entrance. Defeat Mother Goose to unlock the Lake Gold collar. Each boss has a separate badge for winning without using a biscuit.
 
-**Four Crowns** challenges you to win all four fights in order. Carry over your life and biscuits, recovering up to 25 life and one biscuit after each victory. Your total fight time is recorded after the fourth win. Defeat restarts the rush from the first boss.
+**Seven Crowns** challenges you to win all seven fights in order. Carry over your life and biscuits, recovering up to 25 life and one biscuit after each victory. The game saves your best times after four, six and seven wins, including records from earlier versions. Defeat restarts the rush from the first boss.
 
-Open **Wildlife contracts** to travel near any of 18 species. The arrow points toward your target. Watch for a warning ring or lane, then attack, bark or land a jump nearby. Each enemy you drive away restores life and gives a biscuit if you have fewer than three. These supplies are separate from the 20 collectible treats. Life gradually returns out of combat. Respawning after a wildlife defeat returns you to the shops at #94. Wildlife pauses during missions, time trials and boss battles.
+Open **Wildlife contracts** to travel near any of 24 species. The six new targets are the Hoopoe Scout, Egyptian Mongoose, Crested Porcupine, Chameleon, White-throated Kingfisher and Praying Mantis. The arrow points toward your target. Watch for a warning ring or lane, then attack, bark or land a jump nearby. Each enemy you drive away restores life and gives a biscuit if you have fewer than three. These supplies are separate from the 20 collectible treats. Life gradually returns out of combat. Respawning after a wildlife defeat returns you to the shops at #94. Wildlife pauses during missions, time trials and boss battles.
 
 ## Exploring the neighborhood
 
-Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 65 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
+Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 69 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
 
 The minimap keeps north at the top. Use **Zoom in** on the full map to center on your pin or your dog. The gold arrow shows which way the dog faces. Press **M** to pause, then pick a place or tap a street. Visited places have blue-gray dots and check marks in the list. Pick **Nearest unvisited place** to work toward the City guide badge. The mint marker shows the direction and straight-line distance to your waypoint. In Free roam you can also choose **Jump here** for a named destination.
 
@@ -249,7 +261,7 @@ On supported GPUs, an HDR pass uses scene depth to darken contacts between nearb
 
 The implementation draws on the Three.js guides to [physically based materials](https://threejs.org/docs/pages/MeshStandardMaterial.html), [filtered environment maps](https://threejs.org/docs/pages/PMREMGenerator.html) and [post-processing](https://threejs.org/manual/pages/post-processing.html), plus McGuire, Mara and Luebke’s [Scalable Ambient Obscurance](https://research.nvidia.com/publication/2012-06_scalable-ambient-obscurance).
 
-Golden hour lowers the sun and warms the sky, fog and direct light. The street reflections still use the daylight capture.
+Golden hour lowers the sun and warms the sky, fog and direct light. On supported GPUs, puddles and the lake reflect nearby objects using the scene depth buffer. Reflections fade at the edges of the screen. The lake also uses distance to the shore to tint the shallows, with overlapping wind ripples and rain rings.
 
 ### How the street is lit
 
@@ -460,7 +472,11 @@ The west and east garden names in Free roam describe their locations. The [west 
 
 ### Ramat Gan National Park
 
-In **Free roam**, use **Jump to… → National Park** to arrive at the entrance plaza. Choose **Lake House** to start on the curved boardwalk. Other stops include the lakeside café, play pavilion, Bustan orchard and east lakeshore. The dog can jump onto the benches or follow the paths around the water. The lake blocks movement except on the boardwalk and deck.
+In **Free roam**, use **Jump to… → National Park** to arrive at the entrance plaza. Choose **Lake House** to start on the curved boardwalk. Other stops include the lakeside café, play pavilion, Bustan orchard and east lakeshore. The dog can jump onto the benches or follow the paths around the water. Choose **Lake swim** to start at the south bank.
+
+Walk or jump into the water to start swimming. Steer normally, hold **Shift** to swim faster or press **J** or tap **Paddle** for a burst. Stop to tread water. Swim toward an open bank to climb out. The wet coat dries gradually. Swim 25 metres in one outing to earn **Water dog**. Timed courses and active missions keep their land routes.
+
+Swim toward the buoys and press **B** to challenge **The Lake Leviathan**, or pick its portrait in **Boss hunts**. During the fight, hold **S** and paddle to resist the current. Use **X** or the dodge button to cross the expanding wave.
 
 To get there on foot, head south from HaYarden along [Peretz Bernshtein](https://www.openstreetmap.org/way/221453124) or take Aluf David to Raziel. From Sayeret Haruv Square, follow [San Martin](https://www.openstreetmap.org/way/156143783) to Ahad HaAm, or turn east onto HaTsvi Avenue. There is also an eastern approach from Sderot Ben Zvi via Zalman Shazar. The new road and footway network spans about 6.1 km outside the park. Traffic, pedestrians and parked cars use the same collision and damage systems as the rest of the city.
 

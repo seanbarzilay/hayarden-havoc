@@ -25,11 +25,13 @@ export function latticeNoise(x, y) {
 }
 
 // Equirectangular pixels of the sky, plus linear radiance for reflections by day.
-export function paintSky({ evening, direction, low, high, glow, limestone, sunTint, cloudBase, cloudLight }) {
+export function paintSky({ evening, overcast = false, direction, low, high, glow, limestone, sunTint, cloudBase, cloudLight }) {
   const width = 1024,
     height = 512;
+  const mist = evening ? [.56,.41,.44] : [.42,.53,.62];
+  const ceiling = evening ? [.155,.15,.23] : [.17,.23,.31];
   const visible = new Uint8Array(width * height * 4);
-  const radiance = evening ? null : new Float32Array(width * height * 4);
+  const radiance = evening || overcast ? null : new Float32Array(width * height * 4);
   const encode = value => value <= .0031308 ? value * 12.92 : 1.055 * Math.min(value, 1) ** (1 / 2.4) - .055;
   for (let y = 0; y < height; y++) {
     const altitude = Math.PI * ((y + 0.5) / height - 0.5);
@@ -65,6 +67,12 @@ export function paintSky({ evening, direction, low, high, glow, limestone, sunTi
         cloud = 0.75 * thickness * smoothstep(up, 0.022, 0.16);
         cloudSun = 0.72 - 0.46 * thickness + 0.28 * forwardLobe;
       }
+      if (overcast) {
+        // A low cloud ceiling erases the solar disc but leaves a warm band
+        // under the clouds at sundown.
+        cloud = smoothstep(up, .015, .24) * (.6 + .4*cloud);
+        cloudSun = .12 + .32 * cloudSun;
+      }
       const terrain = up < 0 ? (latticeNoise(dx * 9 + 4, dz * 9 - 8) - 0.5) * 0.065 * groundWeight : 0;
       const index = (y * width + x) * 4;
       for (let channel = 0; channel < 3; channel++) {
@@ -75,6 +83,10 @@ export function paintSky({ evening, direction, low, high, glow, limestone, sunTi
         color = lerp(color, lerp(cloudBase[channel], cloudLight[channel], cloudSun), cloud);
         color = lerp(color, sunTint[channel], Math.min(1, scatter + 0.45 * aureole + disc));
         if (evening) color += glow[channel] * (.65 * aureole + 1.3 * scatter);
+        if (overcast) {
+          const skylight = ceiling[channel] * (.58 + 1.6*cloudSun);
+          color = lerp(mist[channel], skylight, cloud) + forwardLobe*(evening ? .23 : .09)*sunTint[channel];
+        }
         visible[index + channel] = Math.round(255 * encode(color));
         if (radiance) radiance[index + channel] = color + (aureole * 0.48 + disc * 8) * sunTint[channel];
       }
