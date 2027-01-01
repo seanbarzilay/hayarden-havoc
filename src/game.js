@@ -28298,6 +28298,7 @@ async function Hy() {
     setGround(data) {
       groundField.image.data.set(data);
       groundField.needsUpdate = true;
+      if (direction === eveningSun) projectStreetShade(direction);
     },
     onProgress: value => { progress.value = value; }
   });
@@ -28551,6 +28552,7 @@ async function Hy() {
     while (!e.info.programs.every(program => program.isReady())) await pause();
     addAfternoonSky(i, e, await painting, generator);
     dayBackdrop = i.background;
+    if (direction === eveningSun) i.background = eveningBackdrop;
     for (const material of skyLit) material.envMap = i.environment;
     furnished = true;
     scenery.loadGround();
