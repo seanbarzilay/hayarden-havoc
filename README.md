@@ -179,6 +179,8 @@ Gain 25 XP for a street enemy, 55 XP for a park elite and 30 XP the first time y
 
 Each attribute accepts up to ten points. Enemy life and damage increase with your level. Your character, equipment, contracts and records save in this browser when storage is available.
 
+The dog carries 18 weapons in his mouth. His jaw adjusts to each handle and his head follows the attack. The bow, crossbow, sling, orb and Sun Disc keep their separate mounts.
+
 **F**, left click or the touch attack button uses your equipped weapon in Free roam and boss battles. Try the Gate Shield to block during a bash, the Sun Disc to hit on the way back, or the Ember Staff to charge a bolt with a bark. Weapon descriptions explain each special move. Timed games and missions retain their usual bite controls.
 
 ## Boss hunts and wildlife contracts
@@ -232,6 +234,10 @@ The reachable streets and parks span about 1,230 m north to south and 1,085 m we
 ## Rendering
 
 The game combines scanned street surfaces with a procedural sky, foliage and fur. The sky lights the street, while glass and car paint reflect a filtered capture of the block made once the street has loaded. This keeps the cost of rendering six reflection views out of the game loop. Moving traffic won't appear in these reflections.
+
+The lawns combine a scanned surface with clusters of tapered blades. The dog parts the blades as he runs. They spring back along his trail. The renderer reuses small patches around the camera and reduces the blade count in the distance. Paths, water and play surfaces stay clear, and the grass is cut short over boss markings. **Reduce motion** stops the wind in the grass and leaves.
+
+The approach draws on [an instanced Three.js grass demo](https://al-ro.github.io/projects/grass/), [Eric Wohllaib’s GDC talk on procedural grass](https://www.gdcvault.com/play/1027033/Advanced-Graphics-Summit-Procedural-Grass) and [GPU Gems on vegetation animation and shading](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis).
 
 The player dog uses a sculpted head with a separate animated jaw, folded ears and a curled tail. A small grid of coat colors sampled from a reference photo follows the contours of the face. The original photos are not bundled with the game. The body, ruff and tail each have a different fur length and direction. The legs use the same strand positions on each animation frame so the fur moves with the skin.
 
@@ -481,4 +487,4 @@ The pedestrians are fictional. Their faces, hair, clothes and shoes are built fr
 
 ### Materials
 
-The street uses [CC0 scans from Poly Haven](https://polyhaven.com/license). [Asphalt 02](https://polyhaven.com/a/asphalt_02) by Rob Tuytel and [Herringbone Pavement](https://polyhaven.com/a/herringbone_pavement) by Charlotte Baglioni supply the road and sidewalk. Both use sRGB color, OpenGL normals and a packed linear texture with ambient occlusion in red and roughness in green. The blue metalness channel is unused. [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel supplies the plaster color and larger weathering patterns. All maps are embedded as WebP in `index.html`.
+The street uses [CC0 scans from Poly Haven](https://polyhaven.com/license). [Asphalt 02](https://polyhaven.com/a/asphalt_02) by Rob Tuytel and [Herringbone Pavement](https://polyhaven.com/a/herringbone_pavement) by Charlotte Baglioni supply the road and sidewalk. Both use sRGB color, OpenGL normals and a packed linear texture with ambient occlusion in red and roughness in green. The blue metalness channel is unused. [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) by Rob Tuytel supplies the plaster color and larger weathering patterns. [Leafy Grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni supplies the lawn color and OpenGL normals. These maps ship as WebP files in `assets`.

@@ -1,4 +1,5 @@
 import { $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
+import { createGrass, dressLawn } from "./grass.js";
 import { createBattleScore } from "./battle-score.js";
 import { recordStreet } from "./street/record.js";
 import { restoreStreet, startWorker } from "./street/restore.js";
@@ -714,7 +715,7 @@ function sculptDogHead(body) {
   tongue.castShadow = false;
   const mouth = Re(jaw, lip, 0, 0.003, 0.17, 0.072, 0.01, 0.152);
   mouth.castShadow = false;
-  return { head, jaw, ears, eyes, skull };
+  return { head, jaw, tongue, ears, eyes, skull };
 }
 
 const pawShadowMaterial = new On({
@@ -2523,8 +2524,31 @@ function Ad(scene, personal=false) {
     const tag=al(pendant,new fn(.024,.024,.0065,16),brass,0,-.024,0,1,1,1);
     tag.rotation.x=Math.PI*.38;
   }
-  const { head, jaw, ears, eyes, skull } = sculptDogHead(body);
+  const { head, jaw, tongue, ears, eyes, skull } = sculptDogHead(body);
   const headRest = head.position.clone();
+  // Seat the handle just behind the canines. Its diameter is in metres,
+  // whereas the jaw hinge and the upper lip are in sculpt coordinates.
+  const grip = personal ? be(head,0,-.084,.345) : null;
+  const headAxes = grip && head.matrix.clone(), unstretch = grip && body.matrix.clone();
+  if (grip) {
+    grip.name = "Mouth grip";
+    grip.matrixAutoUpdate = false;
+    dog.userData.weaponGrip = grip;
+    dog.userData.gripWidth = dog.userData.gripSwing = 0;
+  }
+  function fitGrip() {
+    if (!grip) return;
+    // Cancel the head's fixed proportions and the torso's animated squash
+    // in their respective axes. A rigid blade keeps its length in a lunge.
+    const h=head.scale, b=body.scale;
+    headAxes.makeRotationFromQuaternion(head.quaternion);
+    unstretch.makeScale(1/b.x,1/b.y,1/b.z);
+    grip.matrix.makeScale(1/(h.x*dogScale),1/(h.y*dogScale),1/(h.z*dogScale))
+      .multiply(headAxes.transpose()).multiply(unstretch).multiply(headAxes.transpose())
+      .setPosition(grip.position);
+    grip.matrixWorldNeedsUpdate = true;
+  }
+  fitGrip();
   // Each arch is one mesh, with the lower row riding the existing jaw hinge.
   const enamel = Qt(0xffefcd, { roughness: .38 });
   function dentalArch(parent, upper) {
@@ -2708,8 +2732,19 @@ function Ad(scene, personal=false) {
     head.rotation.y *= 1 - strength * focus;
     head.rotation.z += strength * (.074 * gape - .092 * strike);
     jaw.rotation.x = jawOpen * (1 - focus) + gape * (motion.reduced ? .42 : .69);
+    const holding = dog.userData.gripWidth > 0;
+    if (holding) {
+      const swing = dog.userData.gripSwing * strength;
+      head.rotation.y = .25 * head.rotation.y + .44 * swing;
+      head.rotation.z += .12 * swing;
+      const width = dog.userData.gripWidth / (dogScale * body.scale.y * head.scale.y);
+      grip.position.y = -.084 - width * .5;
+      const clampAngle = Math.atan2(.018 + width, grip.position.z - jaw.position.z);
+      jaw.rotation.x = clampAngle + .16 * Math.max(0, jaw.rotation.x - clampAngle);
+    }
+    tongue.position.z = holding ? .132 : .205;
     // Conceal enamel behind the lips on closure and during the normal pant.
-    const reveal = smoothstep(gape, .06, .48);
+    const reveal = holding ? 0 : smoothstep(gape, .06, .48);
     upperTeeth.visible = lowerTeeth.visible = palate.visible = reveal > 0;
     upperTeeth.scale.y = lowerTeeth.scale.y = reveal;
     palate.scale.y = .017 * reveal;
@@ -2749,6 +2784,7 @@ function Ad(scene, personal=false) {
         ear.rotation.z += side * (.44 * jump.flutter + .13 * jump.reach);
       }
     });
+    if (holding) fitGrip();
     const blinkPhase = time % 4.83;
     const blink = blinkPhase > 4.65 ? Math.sin(((blinkPhase - 4.65) / 0.18) * Math.PI) : 0;
     for (const eye of eyes) eye.scale.y = (1 - blink * 0.91) * (1 - .32 * strength * strike);
@@ -2776,7 +2812,7 @@ function Ad(scene, personal=false) {
       head.rotation.copy(rest);
       eyes.forEach((eye,j) => eye.scale.y = lids[j]);
       ears.forEach((ear,j) => ear.rotation.z = folds[j]);
-      if (!point) return;
+      if (!point) { fitGrip(); return; }
       const view = body.worldToLocal(point.clone()).sub(head.position);
       const yaw = Math.atan2(view.x,view.z);
       const pitch = Math.atan2(view.y,Math.hypot(view.x,view.z));
@@ -2789,6 +2825,7 @@ function Ad(scene, personal=false) {
       eyes.forEach((eye,j) => eye.scale.y = lerp(lids[j],1,weight));
       ears[0].rotation.z -= .085*weight;
       ears[1].rotation.z += .19*weight;
+      fitGrip();
     };
   }
   if(personal)head.name="muzzle";
@@ -4351,21 +4388,50 @@ function nationalStreetContains(x,z,except=null,pad=null){
   return false;
 }
 
+// Shared leaf sprays for the park, orchard and adjoining boulevards. Branches
+// hang down in the eucalyptus groves and radiate out in the broad crowns.
+const parkSprays=new Map();
+function parkLeaves(gum=false){
+  if(parkSprays.has(gum))return parkSprays.get(gum);
+  const map=sn(448,448,c=>{
+    const rand=seededRandom(gum?50129:51243),tau=Math.PI*2;
+    const palette=gum?["#283b2d","#364b39","#41583f","#556b4d","#738258","#adb66c"]:
+      ["#213520","#344925","#40562b","#586e35","#76883f","#9baa56"];
+    for(let i=0;i<43;i++){
+      const a=i*2.39996,d=Math.sqrt(rand()),x=224+155*d*Math.sin(a),y=194+142*d*Math.cos(a);
+      const x0=225+.32*(x-225),y0=gum?y*.47:210+.31*(y-210);
+      c.strokeStyle="#4e4a32";c.lineWidth=1+rand()*1.3;
+      c.beginPath();c.moveTo(x0,y0);c.quadraticCurveTo(x,y0,x,y);c.stroke();
+      const tone=rand()*1.7+1.4*d;
+      for(let j=0;j<34;j++){
+        const r=rand()*41,b=rand()*tau,px=x+r*Math.sin(b),py=y+r*Math.cos(b);
+        const l=gum?23+rand()*28:13+rand()*15,w=gum?3+rand()*4:5+rand()*6;
+        c.save();c.translate(px,py);c.rotate(gum?.33*Math.sin(b)+rand()-.5:b);
+        c.fillStyle=palette[Math.floor(tone+rand()*2.9)];
+        c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-w,l*.31,-w,l*.66,w*.3,l);
+        c.quadraticCurveTo(w,l*.34,0,0);c.fill();
+        c.fillStyle="#e0ebac31";c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-w,l*.56,w*.3,l);c.fill();c.restore();
+      }
+    }
+  });
+  const mat=Qt(0xffffff,{map,side:en,alphaTest:.38,roughness:.91});
+  mat.defines.CLUSTERED_LEAVES=1;
+  shadeLeaves(mat);parkSprays.set(gum,mat);
+  return mat;
+}
+function parkLeafCard(){
+  const g=new ti(1,1),p=g.attributes.position,n=g.attributes.normal;
+  for(let i=0;i<4;i++){
+    const normal=new P(p.getX(i),p.getY(i)+.48,.61).normalize();
+    n.setXYZ(i,normal.x,normal.y,normal.z);
+  }
+  return g;
+}
+
 function addNationalStreets(world){
   const {cos,sin,PI}=Math,random=seededRandom(221453124);
   const neutral=Qt(0xffffff,{roughness:.87}),batches=new Map(),paving=new Map();
-  const branch=new fn(.68,1,1,7),cap=new Pi(1,8,5),card=new ti(1,1);
-  const leaves=Qt(0xffffff,{side:en,alphaTest:.46,roughness:1,map:sn(384,384,c=>{
-    const rand=seededRandom(472);
-    for(let i=0;i<125;i++){
-      const a=rand()*PI*2,r=Math.sqrt(rand())*142,x=192+r*cos(a),y=192+r*sin(a);
-      for(let j=0;j<49;j++){
-        const b=rand()*PI*2,l=Math.sqrt(rand())*40;
-        c.fillStyle=['#aabd73','#7e9144','#738347','#506336','#455c35','#536934'][Math.min(5,Math.floor(rand()*3+y/124))];
-        c.beginPath();c.ellipse(x+l*cos(b),y+l*sin(b),3+rand()*6,2+rand()*2,b,0,PI*2);c.fill();
-      }
-    }
-  })});
+  const branch=new fn(.68,1,1,7),card=parkLeafCard(),leaves=parkLeaves();
   const pose=new Be(),tint=new Zt(),up=new P(0,1,0),dir=new P();
   function tile(x,z){return Math.floor(x/150)*1024+Math.floor(z/150)}
   function part(g,color,x,y,z,w,h,d,yaw=0,pitch=0,roll=0,orient=null){
@@ -4390,7 +4456,7 @@ function addNationalStreets(world){
       limb(x,h*.66,z,dx,h*.58,dz,.10*scale);
       for(let j=0;j<3;j++)part(card,color,x+dx,h*1.39+random()*.7,z+dz,(3+random())*scale,(2.4+random())*scale,1,a+j*PI/3,.46-j*.56,random()-.5);
     }
-    part(cap,0x506235,x,h*1.45,z,1.45*scale,1.14*scale,1.45*scale);
+    for(let j=0;j<3;j++)part(card,color,x,h*1.7,z,3.25*scale,2.66*scale,1,j*PI/3,.32);
   }
   function lamp(x,z,yaw,side){
     part(Fx,0x8a9390,x,3.55,z,.066,7.1,.066);
@@ -4447,7 +4513,7 @@ function addNationalStreets(world){
       tree(x,z,1.38);
       for(let j=0;j<15;j++){
         const a=j*2*PI/15;
-        part(cap,j%3?0x646e38:0x8d993e,x+cos(a)*3.9,.39,z+sin(a)*3.9,1.27,.59,1.03,a);
+        for(let k=0;k<3;k++)part(card,j%3?0xc3d697:0xffeda3,x+cos(a)*3.9,.54,z+sin(a)*3.9,2.38,1.19,1,a+k*PI/3,k*.37);
       }
     }
     function along(d){
@@ -4783,7 +4849,7 @@ function nationalWater(x,z,margin=0){
 }
 
 function addNationalTerrain(world,obstacles=[]){
-  const park=be(world,0,0,0),rng=seededRandom(45556106),{sin,cos,PI}=Math;
+  const park=be(world,0,0,0),rng=seededRandom(1628787311),{sin,cos,PI}=Math;
   park.name="Ramat Gan National Park";
   const {boundary,lake,islands,plaza,boardwalk,paths}=nationalMap;
   const tex=(size,draw)=>{
@@ -4796,29 +4862,7 @@ function addNationalTerrain(world,obstacles=[]){
       c.fillRect(rng()*size,rng()*size,.45+rng()*s,.33+rng()*s);
     }
   };
-  const lawn=tex(512,(c,n)=>{
-    c.fillStyle="#849755";c.fillRect(0,0,n,n);
-    for(let j=0;j<125;j++){
-      const x=rng()*n,y=rng()*n,r=8+rng()*78;
-      for(const a of [-n,0,n])for(const b of [-n,0,n]){
-        if(x+a< -r||y+b< -r||x+a>n+r||y+b>n+r)continue;
-        const grad=c.createRadialGradient(x+a,y+b,0,x+a,y+b,r);
-        grad.addColorStop(0,j%2?"#38582f88":"#e9c36b77");grad.addColorStop(1,"#8a9d6100");
-        c.fillStyle=grad;c.fillRect(x+a-r,y+b-r,2*r,2*r);
-      }
-    }
-    speckle(c,n,61000,1.7);
-    for(let j=0;j<26000;j++){
-      const x=rng()*n,y=rng()*n;
-      c.strokeStyle=j%2?"#3e591c99":"#d7d99288";
-      c.beginPath();c.moveTo(x,y);c.lineTo(x+rng()*6-3,y+rng()*4);c.stroke();
-    }
-  });
-  const grass=Qt(0xffffff,{map:lawn,bumpMap:lawn,bumpScale:.031});
-  grass.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace("#include <map_fragment>",' #include <map_fragment>\n diffuseColor.rgb *= (.56+1.5*texture2D(map,vMapUv*.146).rgb);');
-  };
-  grass.customProgramCacheKey=()=>"national-lawn";
+  const grass=parkTurf;
   const paving=tex(256,(c,n)=>{
     c.fillStyle="#6d6b63";c.fillRect(0,0,n,n);
     for(let i=0;i<10;i++)for(let j=-1;j<=5;j++){
@@ -4928,66 +4972,82 @@ function addNationalTerrain(world,obstacles=[]){
     pose.position.set(x,.063,z);pose.scale.set(s,.49*s,s*.79);pose.rotation.set(.29,a,.12);
     m.setColorAt(i,new Zt().setScalar(.47+rng()*.52));
   });
-  // Build three reusable silhouettes. Each tree uses one mesh for branches
-  // and one for its leaf sprays, instanced by location with crown-scale normals.
-  const leaves=sn(256,256,c=>{
-    for(let j=0;j<46;j++){
-      const a=j*2.4,l=61+rng()*48;
-      c.save();c.translate(128,128);c.rotate(a);
-      c.strokeStyle="#685c33";c.lineWidth=1.6;c.beginPath();c.moveTo(0,0);c.lineTo(0,l);c.stroke();
-      for(let k=0;k<24;k++){
-        const x=(rng()-.5)*33,y=l*(.21+rng()*.8);
-        c.fillStyle=["#607535","#78924b","#557334","#9cb363","#3c612f"][Math.floor(rng()*5)];
-        c.beginPath();c.ellipse(x,y,4+rng()*4,7+rng()*9,-x*.062,0,PI*2);c.fill();
-      }
-      c.restore();
+  // Keep the original obstacle radii independent of material painting.
+  const sites=seededRandom(1777995143),growth=seededRandom(112491);
+  const bark=sn(256,512,(c,w,h)=>{
+    c.fillStyle="#eee8de";c.fillRect(0,0,w,h);
+    for(let i=0;i<1400;i++){
+      const x=growth()*w,y=growth()*h,length=6+growth()*82,width=1+growth()**4*16;
+      c.fillStyle=["#6947354a","#d4c8b790","#fffcf497","#5545325a","#8652386e"][i%5];
+      c.beginPath();c.moveTo(x,y);
+      for(let k=0;k<=8;k++)c.lineTo(x+width*growth(),y+length*k/8);
+      c.lineTo(x,y+length);c.fill();
     }
   });
-  const leafMat=Qt(0xffffff,{map:leaves,side:en,alphaTest:.46,roughness:.87});
-  const woodMat=Qt(0xffffff,{vertexColors:true,roughness:.96});
-  const limb=new fn(.67,1,1,7,1,true),axis=new P(0,1,0),plane=new ti(1,1);
+  const trunkMat=Qt(0xffffff,{map:bark,bumpMap:bark,bumpScale:.014,vertexColors:true,roughness:.96});
+  const limb=new fn(.67,1,1,6,1,true),axis=new P(0,1,0),plane=new ti(1,1);
   function treeForm(t){
-    const {part,finish}=coloredParts(),cards=[];
+    const {part,finish}=coloredParts(),cards=[],gum=t!==0;
     function branch(a,b,r){
       const dir=new P().subVectors(b,a),len=dir.length(),mid=a.clone().lerp(b,.5);
       pose.rotation.order="XYZ";
       pose.quaternion.setFromUnitVectors(axis,dir.normalize());
-      part(limb,t===1?0x8c8066:0x70604d,mid.x,mid.y,mid.z,r,len,r,...pose.rotation.toArray().slice(0,3));
+      const barkColor=t===1?0xd9dce2:t===2?0xada59c:0x867d71;
+      const segment=part(limb,barkColor,mid.x,mid.y,mid.z,r,len+r*.65,r,...pose.rotation.toArray().slice(0,3));
+      const uv=segment.attributes.uv;
+      for(let k=0;k<uv.count;k++){
+        uv.setXY(k,uv.getX(k),.035+uv.getY(k)*Math.min(.93,len*.31));
+      }
     }
-    const fork=new P(.08,2.3+rng(),.07),tall=t===2;
-    branch(new P(0,-.09,0),fork,tall?.235:.31);
+    // Offset successive forks up the trunk, then let each scaffold limb
+    // support its own pair of twigs instead of radiating from one point.
+    const fork=new P(.18,gum?3.89:2.86,.16),tall=t===2;
+    const foot=new P(-.05,.48,.04),scaffolds=[];
+    branch(new P(0,-.12,0),foot,tall?.315:.40);
+    branch(foot,fork,tall?.21:.27);
+    for(let j=0;j<3;j++){
+      const a=j*2.09,reach=(tall?.5:.84)+growth()*.48;
+      const joint=new P(reach*sin(a),fork.y+[.78,1.38,2.1][j],reach*cos(a));
+      const origin=foot.clone().lerp(fork,[.69,.85,.99][j]);
+      branch(origin,joint,(tall?.132:.175)+j*.009);
+      scaffolds.push(joint);
+    }
     for(let j=0;j<7;j++){
-      const angle=j*2.399,reach=(.8+rng()*1.85)*(tall?.49:1);
-      const h=tall?4.5+j*.63:4.2+rng()*2;
+      const origin=scaffolds[j%3],angle=(j%3)*2.09+.84*(Math.floor(j/3)-.54);
+      const reach=(1.72+growth()*2.04)*(tall?.62:1);
+      const h=gum?6.1+j*(tall?.87:.53)+growth():4.68+growth()*2.66;
       const tip=new P(reach*sin(angle),h,reach*cos(angle));
-      const knuckle=fork.clone().lerp(tip,.58);
-      knuckle.x+=.22*cos(angle);
-      branch(fork,knuckle,.141);branch(knuckle,tip,.098);
-      for(let i=0;i<9;i++){
-        const card=plane.clone(),r=.48+rng()*.8;
-        pose.position.copy(tip).add(new P(r*sin(i*2.4),rng()*1.8-.76,r*cos(i*2.4)));
-        pose.rotation.set((rng()-.5)*2.2,rng()*PI,(rng()-.5)*1.4,"YXZ");
-        pose.scale.set(2.25+rng()*1.18,2.02+rng()*1.04,1);
+      if(j<4){
+        const knuckle=origin.clone().lerp(tip,.54);
+        knuckle.x+=.39*cos(angle);knuckle.y-=.36;
+        branch(origin,knuckle,.106);branch(knuckle,tip,.073);
+      }else branch(origin,tip,.087);
+      for(let i=0;i<8;i++){
+        const card=plane.clone(),a=i*2.4+angle,r=.38+growth()*.92;
+        pose.position.copy(tip).add(new P(r*sin(a),growth()*2.12-1.09,r*cos(a)));
+        pose.rotation.set((growth()-.5)*(gum?1.25:2.4),a,(growth()-.5)*(gum?.79:1.5),"YXZ");
+        pose.scale.set((gum?2.44:2.94)+growth(),(gum?3.12:2.34)+growth(),1);
         pose.updateMatrix();card.applyMatrix4(pose.matrix);
-        const p=card.attributes.position,n=card.attributes.normal;
+        const {position:p,normal:n}=card.attributes;
         for(let k=0;k<4;k++){
-          const normal=new P(p.getX(k),Math.max(.5,p.getY(k)-3.4),p.getZ(k)).normalize();
+          const normal=new P(p.getX(k)-tip.x*.53,p.getY(k)-tip.y+.99,p.getZ(k)-tip.z*.53).normalize();
           n.setXYZ(k,normal.x,normal.y,normal.z);
         }
         cards.push(card);
       }
     }
     const crown=Ed(cards);cards.forEach(g=>g.dispose());
-    return {trunk:finish(),crown};
+    return {trunk:finish(),crown,material:parkLeaves(gum)};
   }
   const forms=[0,1,2].map(treeForm);
+  const brush=parkLeafCard();
   const tufts=coloredParts();
   for(let j=0;j<15;j++){
     const a=j*2.4,h=.32+rng()*.5;
     tufts.part(new fn(.001,.027,1,3,1,true),j%3?0x71863e:0xb0a153,
       sin(a)*.14,h/2,cos(a)*.14,1,h,1,rng()*.49,a);
   }
-  batch(park,tufts.finish(),woodMat,reeds,([x,z,a,s])=>{
+  batch(park,tufts.finish(),Qt(0xffffff,{vertexColors:true}),reeds,([x,z,a,s])=>{
     pose.position.set(x,.04,z);pose.rotation.y=a;pose.scale.setScalar(s);
   });
   const shade=new On({color:0x0f2108,transparent:true,depthWrite:false,opacity:.42,
@@ -4998,21 +5058,37 @@ function addNationalTerrain(world,obstacles=[]){
     })});
   for(const [x,z] of nationalTrees){
     const a=Math.floor(x/142),b=Math.floor(z/142),key=a+":"+b;
-    if(!tiles.has(key))tiles.set(key,{x:a*142+71,z:b*142+71,trees:[[],[],[]],node:be(park,0,0,0)});
-    const tile=tiles.get(key),type=rng()<.24?2:rng()<.42?1:0,s=.75+rng()*.82;
-    tile.trees[type].push([x,z,rng()*PI*2,s]);
+    if(!tiles.has(key))tiles.set(key,{x:a*142+71,z:b*142+71,trees:[[],[],[]],shrubs:[],node:be(park,0,0,0)});
+    const tile=tiles.get(key),type=sites()<.24?2:sites()<.42?1:0,s=.75+sites()*.82;
+    tile.trees[type].push([x,z,sites()*PI*2,s,.94+.14*sin(.21*x+.56*z)]);
+    // Low, staggered suckers under occasional trees. No extra colliders.
+    if(growth()<.29&&!parkBosses.some(b=>Math.hypot(x-b.x,z-b.z)<b.r+6)
+        &&!paths.some(p=>nationalNear(p.points,x,z,p.width*.5+1.75))
+        &&!nationalWater(x,z,1.6)&&!nationalInside(plaza,x,z)){
+      const a=growth()*PI*2,size=.44+growth()*.57;
+      for(let j=0;j<7;j++){
+        const angle=a+j*2.4,d=.35+growth()*.42,h=size*(.58+growth()*.52);
+        tile.shrubs.push([x+cos(angle)*d,z+sin(angle)*d,angle,h]);
+      }
+    }
     obstacles.push({x,z,radius:s*(type===2?.22:.29)});
   }
   for(const tile of tiles.values()){
     tile.trees.forEach((trees,type)=>{
       if(!trees.length)return;
-      function site([x,z,a,s]){
-        pose.position.set(x,.08,z);pose.rotation.y=a;pose.scale.setScalar(s);
+      function site([x,z,a,s,aspect]){
+        pose.position.set(x,.08,z);pose.rotation.y=a;pose.scale.set(s,s*aspect,s);
       }
-      batch(tile.node,forms[type].trunk,woodMat,trees,site,true);
-      batch(tile.node,forms[type].crown,leafMat,trees,(item,i,m)=>{
-        site(item);m.setColorAt(i,new Zt().setRGB(.74+rng()*.49,.77+rng()*.28,.64+rng()*.34));
+      batch(tile.node,forms[type].trunk,trunkMat,trees,site,true);
+      batch(tile.node,forms[type].crown,forms[type].material,trees,(item,i,m)=>{
+        site(item);
+        const light=.8+growth()*.43;
+        m.setColorAt(i,new Zt().setRGB(light*(.81+growth()*.34),light,light*(.78+growth()*.33)));
       },true);
+    });
+    if(tile.shrubs.length)batch(tile.node,brush,parkLeaves(),tile.shrubs,([x,z,a,h],i,m)=>{
+      pose.position.set(x,.08+h*.38,z);pose.rotation.set(-.42,a,.17,"YXZ");pose.scale.set(1.29*h,h,1);
+      m.setColorAt(i,new Zt(i%3?0xc2dabb:0xffedab));
     });
     batch(tile.node,pawShadowPlane,shade,tile.trees.flat(),([x,z,a,s])=>{
       pose.position.set(x-1.15*s,.112,z-1.7*s);pose.scale.set(9.6*s,1,11*s);
@@ -5041,7 +5117,7 @@ function addNationalLandmarks(world){
   }
   function flush(){
     for(const [geo,instances] of draws){
-      const mesh=new lr(geo,geo===pane?shopGlass:neutral,instances.length);
+      const mesh=new lr(geo,geo===pane?shopGlass:geo===spray?parkLeaves():neutral,instances.length);
       for(const [j,[matrix,color]] of instances.entries()){
         mesh.setMatrixAt(j,matrix);
         if(geo!==pane)mesh.setColorAt(j,tint.setHex(color));
@@ -5050,7 +5126,7 @@ function addNationalLandmarks(world){
       district.add(mesh);
     }
   }
-  const pane=Dx.clone();
+  const pane=Dx.clone(),spray=parkLeafCard();
   function shape(geo,color,x,y,z,w,h,d,yaw=0,pitch=0,roll=0){
     pose.position.set(x,y,z);pose.scale.set(w,h,d);
     if(yaw===null)pose.quaternion.setFromUnitVectors(up,aim.normalize());
@@ -5314,10 +5390,7 @@ function addNationalLandmarks(world){
     [-470.6, 1511.5], [-460.9, 1512.5],
   ];
   const tuft=new Pi(1,5,4);
-  const citrus=[0x39552b,0x44672d,0x628036,0x6c8c36];
-  const ruby=[0x344c2e,0x4a672e,0x668039,0x77943b];
-  const carob=[0x243e2a,0x2a4c2b,0x3e5b2a,0x48612f];
-  const almond=[0x537448,0x6c854d,0x7a9854,0x91a864];
+  const citrus=0xd4e38e,ruby=0xbdd890,carob=0x91ad96,almond=0xe2ebc8;
   for(const [j,[x,z]] of trees.entries()){
     const leaves=[citrus,ruby,carob,almond][j%4],big=leaves===carob;
     const scale=(big?1.52:1)*(.9+rand()*.21),bark=big?0x514134:0x71553b;
@@ -5329,10 +5402,10 @@ function addNationalLandmarks(world){
       const yaw=i*T/6+rand()*.327,w=(1+rand()*.27)*scale;
       const a=x+w*cos(yaw),b=z+w*sin(yaw),h=(2.19+rand()*.72)*scale;
       pipe(bark,trunkX,1.07*scale,trunkZ,a,h,b,.074*scale);
-      ball(leaves[i%3],a,h,b,w,.824*w,w,yaw);
+      shape(spray,leaves,a,h,b,2.43*w,2*w,1,yaw,.21);
       for(let k=0;k<7;k++){
         const t=k*T/7,dy=(rand()-.45)*.66;
-        shape(tuft,leaves[1+k%3],a+w*.79*cos(t),h+dy*w,b+w*.79*sin(t),.483*w,.49*w,.62*w,t);
+        shape(spray,leaves,a+w*.63*cos(t),h+dy*w,b+w*.63*sin(t),1.51*w,1.61*w,1,t,.77*dy,t*.1);
       }
       if(leaves===citrus||leaves===ruby){
         for(let k=-2;k<=2;k++){
@@ -5341,10 +5414,10 @@ function addNationalLandmarks(world){
         }
       }
     }
-    ball(leaves[2],x,3.23*scale,z,1.33*scale,.886*scale,1.33*scale);
+    for(let k=0;k<4;k++)shape(spray,leaves,x,3.15*scale,z,2.8*scale,2.1*scale,1,k*.785,.49);
     for(let i=0;i<13;i++){
       const t=i*T/13,l=scale*(.83+rand()*.35);
-      shape(tuft,i%3?0x748663:0x62775c,x+cos(t)*l,.187,z+sin(t)*l,.29,.18+rand()*.25,.295,t);
+      shape(spray,i%3?0xe9df9b:0xc4d791,x+cos(t)*l,.27,z+sin(t)*l,.83,.38+rand()*.4,1,t,-.46);
     }
   }
   flush();
@@ -6008,16 +6081,10 @@ function addLakeSeats(world,obstacles){
 }
 
 function addNationalVerges(world){
-  const rng=seededRandom(90419),{sin,cos,PI}=Math,tiles=new Map();
+  const rng=seededRandom(3761267571),{sin,cos,PI}=Math,tiles=new Map();
   const pose=new Be(),tint=new Zt(),card=new ti(1,1),shaft=new fn(.61,1,1,7);
   const bark=Qt(0xffffff,{roughness:1});
-  const lawn=Qt(0xffffff,{roughness:1,map:sn(256,256,c=>{
-    c.fillStyle='#90965a';c.fillRect(0,0,256,256);
-    for(let j=0;j<26000;j++){
-      c.fillStyle=['#bfb47d77','#54583466','#4d623c88','#d1ca9377'][j%4];
-      c.fillRect(rng()*256,rng()*256,1+rng()*2,1+rng()*4);
-    }
-  })});
+  const lawn=parkTurf;
   function foliage(hedge){
     return Qt(0xffffff,{side:en,roughness:1,alphaTest:.44,map:sn(384,384,c=>{
       const rand=seededRandom(hedge?93:127),palette=['#465632','#526634','#5e773f','#728842','#819750','#9ba857'];
@@ -7120,6 +7187,8 @@ function addLeafLitter(world) {
 // play offline. Only base color is sRGB. Normal and packed AO/roughness
 // channels stay linear, including during mip generation.
 const masonry = new tn();
+const parkTurf = Qt(0xffffff,{roughness:.98});
+const grassPlots = [];
 // The textures exist at once so the street can refer to them. Small versions
 // arrive before play and sharpen() swaps in the full ones.
 function prepareStreetMaterials() {
@@ -7140,6 +7209,9 @@ function prepareStreetMaterials() {
   surface(asphalt, "road", 7.3 / 4.4, .67);
   surface(pavers, "brick", 1.56 / 2.12, .77);
   Gx.map = load("plaster", true, masonry);
+  parkTurf.map = load("turfColor", true);
+  parkTurf.normalMap = load("turfNormal");
+  dressLawn(parkTurf, streetNoise);
   const show = suffix => Promise.all(maps.map(async ([key, map]) => {
     const image = new Image();
     image.src = `assets/${key}${suffix}.webp`;
@@ -10171,56 +10243,92 @@ const soil = wornFinish("soil", [67, 56, 43], 59821, 0.97, 0.019);
 const palmCrown = Qt(0x62533a, { map: palmBark.map, bumpMap: palmBark.bumpMap, bumpScale: 0.035 });
 const foliageCard = new ti(1, 1);
 const foliagePalettes = [
-  ["#39452b", "#4f6134", "#647748", "#798c52", "#85915b"],
-  ["#414932", "#5b694a", "#707d57", "#829078", "#a4a88a"],
-  ["#3f4627", "#556339", "#64794a", "#81965a", "#a08799"]
+  ["#304527", "#466031", "#607d39", "#779245", "#99ae5c"],
+  ["#364336", "#4b6041", "#68794e", "#879260", "#a5af95"],
+  ["#253e2a", "#35562f", "#567535", "#709344", "#a5b852"]
 ];
+
+// The painted sprays are baked only once. Keep the tip, midrib and both
+// sides of a folded blade on the same curve, even on the narrow olive leaves.
+function paintSpray(ctx, size, palette, species) {
+  const random = seededRandom(838354 + species * 4512);
+  const olive = species === 1, hedge = species === 2;
+  ctx.scale(size / 256, size / 256);
+  ctx.lineCap = "round";
+  function leaf(x,y,a,t) {
+    const length = (olive ? 14 : hedge ? 10 : 12) + random() * 12;
+    const w = length * (olive ? .21 : hedge ? .5 : .4) * (.58 + .62 * random());
+    const bend = (random() - .5) * w * .88;
+    const hue = olive && random() < .22 ? 4 : Math.min(4, Math.floor(random()*3.35 + t*1.4));
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(a);
+    const grad = ctx.createLinearGradient(0,0,length,0);
+    grad.addColorStop(0,palette[Math.max(0,hue-2)]);
+    grad.addColorStop(.61,palette[hue]);
+    grad.addColorStop(1,palette[Math.min(4,hue+1)]);
+    const light = random() < .5 ? -1 : 1;
+    for (const side of [-light, light]) {
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.bezierCurveTo(length*.2,bend + side*w*.63,length*.63,bend + side*w*.68,length,0);
+      ctx.quadraticCurveTo(length*.48,bend*1.55,0,0);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.fillStyle = side === light ? "#ffffc11c" : "#101e1d42";
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#dfdf966e";
+    ctx.lineWidth = .51;
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(length*.48,bend*1.55,length,0);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function stem(x,y,u,v,width) {
+    ctx.lineWidth=width;
+    ctx.strokeStyle=width>1?"#645237":"#77753d";
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
+  }
+  // Each secondary shoot starts on a leader. Render complete shoots in
+  // depth order so the twigs disappear beneath nearer layers of leaves.
+  for (let branch = 0; branch < 6; branch++) {
+    const angle=branch*2.39996 + random()*.26;
+    const dx=Math.cos(angle), dy=Math.sin(angle);
+    const bx=128 + dx*44, by=132 + dy*41;
+    const base=128;
+    stem(base,152,bx,by,1.55);
+    for (let j=1;j<7;j++) {
+      const t=j/7;
+      leaf(pn.lerp(base,bx,t),pn.lerp(152,by,t),angle+(j%2?1:-1)*1.1,.05);
+    }
+    for (let shoot = -1; shoot <= 1; shoot++) {
+      let x=bx,y=by;
+      let a=angle + shoot*(.76 + random()*.44);
+      const steps = olive ? 10 : 8;
+      const step=(44 + random()*13 + (shoot ? 7 : 0))/steps;
+      for (let j=0;j<steps;j++) {
+        const t=j/steps, u=x+Math.cos(a)*step,v=y+Math.sin(a)*step;
+        stem(x,y,u,v,1.15-t*.67);
+        for (const side of [-1,1]) {
+          if (!olive && random()<.13) continue;
+          const s=(!olive && side<0) ? .5 : 1;
+          leaf(pn.lerp(x,u,s),pn.lerp(y,v,s),a + side*(.55 + random()*.78 - t*.29),t);
+        }
+        x=u;y=v;a+=(random()-.5)*.44;
+      }
+      leaf(x,y,a,1);
+    }
+  }
+}
 const foliage = foliagePalettes.map((palette, species) =>
   Qt(0xffffff, {
-    map: sn(256, 256, (ctx, size) => {
-      const random = seededRandom(838354 + species * 4512);
-      ctx.lineCap = "round";
-      for (let twig = 0; twig < 20; twig++) {
-        const azimuth = twig * 2.39996 + random() * 0.24;
-        const x = 128 + Math.cos(azimuth) * (50 + random() * 63);
-        const y = 128 + Math.sin(azimuth) * (46 + random() * 65);
-        ctx.strokeStyle = twig % 2 ? "#625640" : "#5d6040";
-        ctx.lineWidth = 0.9 + random() * 1.4;
-        ctx.beginPath();
-        ctx.moveTo(128 + Math.cos(azimuth) * 9, 160);
-        ctx.quadraticCurveTo(128 + (x - 128) * 0.78, 129 + (y - 128) * 0.38, x, y);
-        ctx.stroke();
-        for (let node = 1; node <= 14; node++) {
-          const t = node / 14;
-          const reach = (node % 2 ? -1 : 1) * (4 + random() * 20);
-          const lx = pn.lerp(128, x, t) + Math.sin(azimuth) * reach;
-          const ly = pn.lerp(155, y, t) - Math.cos(azimuth) * reach;
-          const a = azimuth + Math.sign(reach) * (0.35 + random() * 1.08);
-          const length = (species === 1 ? 10 : 12) + random() * 15;
-          const width = length * (species === 1 ? 0.22 : 0.39);
-          ctx.save();
-          ctx.translate(lx, ly);
-          ctx.rotate(a);
-          ctx.fillStyle = palette[Math.floor(random() * (species === 2 && random() < 0.15 ? 5 : 4))];
-          ctx.beginPath();
-          ctx.moveTo(-length * 0.6, 0);
-          ctx.quadraticCurveTo(-length * 0.12, -width, length * 0.6, 0);
-          ctx.quadraticCurveTo(0, width * 0.9, -length * 0.6, 0);
-          ctx.fill();
-          ctx.strokeStyle = "#d8d59c55";
-          ctx.lineWidth = 0.5;
-          ctx.beginPath();
-          ctx.moveTo(-length * 0.49, 0);
-          ctx.lineTo(length * 0.38, 0);
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    }),
+    map: sn(512, 512, (ctx, size) => paintSpray(ctx, size, palette, species)),
     alphaTest: 0.45,
     side: en,
     defines: { CLUSTERED_LEAVES: 1 },
-    roughness: 0.89
+    roughness: 0.79
   })
 );
 
@@ -10299,39 +10407,52 @@ function taperBranch(parent, material, start, end, radius) {
     midpoint.y,
     midpoint.z,
     radius,
-    axis.length(),
+    axis.length() + radius * .66,
     radius
   );
   limb.quaternion.setFromUnitVectors(new P(0, 1, 0), axis.normalize());
   return limb;
 }
 
-const frondFoliage = ["#5c6134", "#666d3e", "#747a3e"].map((base, layer) =>
+const frondFoliage = ["#87814b", "#6b804b", "#87a654"].map((base, layer) =>
   Qt(0xffffff, {
     side: en,
     alphaTest: 0.45,
-    roughness: 0.87,
+    roughness: 0.78,
+    defines: { PALM_FROND: 1 },
     map: sn(256, 512, (ctx, width, height) => {
       const random = seededRandom(7476 + layer * 83);
-      ctx.fillStyle = "#898454";
+      const mid = width/2;
+      ctx.fillStyle = "#968856";
       ctx.beginPath();
-      ctx.moveTo(124, height);
-      ctx.lineTo(132, height);
-      ctx.lineTo(128, 1);
+      ctx.moveTo(mid-4,height);ctx.lineTo(mid+4,height);ctx.lineTo(mid,2);
       ctx.fill();
-      for (let leaf = 0; leaf < 39; leaf++) {
-        const f = (leaf + 2) / 42,
-          reach = Math.sin(Math.PI * f) ** 0.64;
-        for (const side of [-1, 1]) {
-          const y = height * (1 - f) + (side < 0 ? 2 : -2);
-          const x = 128 + side * reach * (101 + random() * 24);
-          const tip = Math.max(0, y - 26 - 38 * reach - random() * 22);
-          ctx.fillStyle = random() > 0.64 ? base : layer === 1 ? "#505b36" : "#647444";
+      for (let leaf = 0; leaf < 43; leaf++) {
+        const t = (leaf+2)/46, reach = Math.sin(Math.PI*t)**.63;
+        for (const side of [-1,1]) {
+          const dry = layer===0 && random()<.23;
+          const y = height*(1-t) + (random()-.5)*8;
+          const len = reach*(89+random()*36)*(dry ? .46+random()*.55 : 1);
+          const lift = Math.min(y-2, 12+reach*(16+random()*61));
+          const x = mid+side*len, h = y-lift;
+          const u = mid+side*len*.52, v = y-lift*(.07+random()*.52);
+          const w = 3.4+random()*2.5;
+          const grad = ctx.createLinearGradient(mid,y,x,h);
+          grad.addColorStop(0,"#404a26");
+          grad.addColorStop(.59,random()<.68 ? base : "#59743d");
+          grad.addColorStop(1,dry ? "#c29557" : "#99a465");
+          ctx.fillStyle=grad;
           ctx.beginPath();
-          ctx.moveTo(128, y + 3);
-          ctx.quadraticCurveTo(x - side * 18, y - 11, x, tip);
-          ctx.quadraticCurveTo(x - side * 31, y - 18, 128, y - 2.8);
+          ctx.moveTo(mid,y+w);
+          ctx.quadraticCurveTo(u,v+w*1.33,x,h);
+          ctx.quadraticCurveTo(u,v-w,mid,y-w);
           ctx.fill();
+          ctx.strokeStyle="#1c271e68";
+          ctx.lineWidth=1.25;
+          ctx.beginPath();
+          ctx.moveTo(mid,y);
+          ctx.quadraticCurveTo(u,v,x,h);
+          ctx.stroke();
         }
       }
     })
@@ -10389,7 +10510,7 @@ function streetTree(world, x, z, scale, palm, heading, base) {
       crown = [0.34, 5.36, 0.11];
     taperBranch(tree, palmBark, foot, bend, 0.245);
     taperBranch(tree, palmBark, bend, crown, 0.172);
-    const shaft = new de(new fn(0.22, 0.295, 0.65, 12), palmCrown);
+    const shaft = new de(new fn(0.32, 0.2, 0.65, 12), palmCrown);
     shaft.position.set(crown[0], crown[1] - 0.12, crown[2]);
     shaft.castShadow = shaft.receiveShadow = true;
     tree.add(shaft);
@@ -10399,9 +10520,9 @@ function streetTree(world, x, z, scale, palm, heading, base) {
       const geometry = palmFrond(
         (upper ? 1.52 : 2.04) + random() * 0.76,
         0.63 + random() * 0.27,
-        (upper ? 0.85 : 0.43) + random() * 0.31,
-        (upper ? 0.22 : 0.89) + random() * 0.28,
-        (random() - 0.5) * 0.45
+        (upper ? 0.9 : 0.31) + random() * (upper ? .64 : .44),
+        (upper ? 0.13 : .8) + random() * (upper ? .32 : .88),
+        (random() - 0.5) * 0.77
       );
       const frond = new de(geometry, frondFoliage[upper ? 2 : i % 2]);
       frond.position.set(crown[0], crown[1] + (upper ? 0.22 : 0.04), crown[2]);
@@ -10415,20 +10536,26 @@ function streetTree(world, x, z, scale, palm, heading, base) {
   const leaf = foliage[olive ? 1 : 0];
   // Local anchor just below the mass of the crown, before tree scaling and yaw.
   tree.userData.leafCenter = new P(0, olive ? 3.73 : 4.04, 0);
-  const fork = [0.1, 2.09 + random() * 0.34, -0.055];
-  taperBranch(tree, streetBark, [0, 0, 0], [0.015, 0.67, 0.04], olive ? 0.29 : 0.25);
-  taperBranch(tree, streetBark, [0.015, 0.67, 0.04], fork, 0.18);
+  const knee = [olive ? -.12 : -.055, .67, .065];
+  const fork = [.07 + heading*.18, 2.09 + random() * 0.34, -.11];
+  taperBranch(tree, streetBark, [0, 0, 0], knee, olive ? .31 : .26);
+  taperBranch(tree, streetBark, knee, fork, olive ? .207 : .18);
   for (let i = 0; i < 6; i++) {
     const a = i * 2.39996 + random() * 0.52;
     const reach = 1.03 + random() * 1.04;
     const x = Math.cos(a) * reach,
       z = Math.sin(a) * reach;
-    const y = (olive ? 3.04 : 3.45) + random() * 0.88;
-    const junction = [x * 0.57, 0.48 * (y + fork[1]) + 0.27, z * 0.58];
+    const y = (olive ? 2.91 : 3.26) + random() * 1.27;
+    // Stagger the forks along the actual trunk. A tangential dogleg gives
+    // each bough a different elbow without another segment per limb.
+    const height = i < 2 ? 1 : .57 + .075*i;
+    const start = knee.map((v,j)=>pn.lerp(v,fork[j],height));
+    const twist = .28 * Math.sin(3*a);
+    const junction = [x*.54 - twist*Math.sin(a), pn.lerp(start[1],y,.44+.18*Math.cos(a*2)), z*.54 + twist*Math.cos(a)];
     taperBranch(
       tree,
       streetBark,
-      i % 2 ? fork : [fork[0] * 0.77, fork[1] - 0.41, fork[2]],
+      start,
       junction,
       0.075 + random() * 0.051
     );
@@ -10439,7 +10566,7 @@ function streetTree(world, x, z, scale, palm, heading, base) {
       const dx = Math.cos(angle),
         dz = Math.sin(angle);
       const span = 0.73 + random() * 0.79;
-      const tip = [x + dx * span, y + 0.24 + random() * 0.48, z + dz * span];
+      const tip = [x + dx * span, y + .1 + random() * .69 + (j===1?.34:0), z + dz * span];
       taperBranch(tree, streetBark, top, tip, 0.027);
       for (let k = 0; k < 4; k++) {
         const h = 0.42 + k * 0.26;
@@ -12156,24 +12283,43 @@ function collectStatics(world, props) {
   return statics;
 }
 
-// One opaque, indexed mesh. Wait for all the paving and play surfaces
-// to register in Yr before sampling the promenade and both garden lawns.
+// Wait for all paving and play surfaces to register in Yr. Keep clumps
+// local so the street baker can batch and distance-cull the fine detail.
 function addGroundFlora(world) {
   const {pits,trees,beds}=world.userData.floraSites;
   delete world.userData.floraSites;
   const rand=seededRandom(387491), positions=[], colors=[], indices=[];
-  const grass=[0x738339,0x98a44d,0x97a052,0xbca35b,0x697734].map(c=>new Zt(c));
-  const weeds=[0x597632,0x729441,0x52682d].map(c=>new Zt(c));
+  const material=Qt(0xffffff,{vertexColors:true,roughness:.97,side:en});
+  const grass=[0x73834b,0x909e54,0x879759,0xb9a465,0x65753c].map(c=>new Zt(c));
+  const weeds=[0x4d713c,0x70904b,0x53693a].map(c=>new Zt(c));
   const dry=[0xb78643,0x916439,0xd0a657,0x886034,0x927642].map(c=>new Zt(c));
+  const plumes=[0xded0a4,0xc0ac74,0xe6dcbf].map(c=>new Zt(c));
+  const gold=new Zt(0xf5bf31), pollen=new Zt(0xc88921), ivory=new Zt(0xffedbe);
   const pick=list=>list[Math.floor(rand()*list.length)];
+  function flush(){
+    if(!indices.length)return;
+    const geometry=new Le();
+    geometry.setAttribute("position",new se(positions,3));
+    geometry.setAttribute("color",new se(colors,3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const mesh=new de(geometry,material);
+    mesh.receiveShadow=true;
+    world.add(mesh);
+    positions.length=colors.length=indices.length=0;
+  }
+  function vertex(x,y,z,tint,light){
+    positions.push(x,y,z);
+    colors.push(tint.r*light,tint.g*light,tint.b*light);
+    return positions.length/3-1;
+  }
 
   // A bent ribbon with a pinched tip. Change the width profile and pitch
   // for low plantain rosettes, then fold the same strip into shed leaves.
   function blade(x,y,z,a,tint,base,width,bend,rise,reach,tip) {
     const c=Math.cos(a), s=Math.sin(a), i=positions.length/3;
     function point(u,v,h,light) {
-      positions.push(x+c*u-s*v,y+h,z+s*u+c*v);
-      colors.push(tint.r*light,tint.g*light,tint.b*light);
+      vertex(x+c*u-s*v,y+h,z+s*u+c*v,tint,light);
     }
     point(0,-base,0,.41);
     point(0,base,0,.51);
@@ -12182,15 +12328,61 @@ function addGroundFlora(world) {
     point(reach,0,tip,1.13);
     indices.push(i,i+1,i+2, i+2,i+1,i+3, i+2,i+3,i+4);
   }
-  function tuft(x,y,z,size) {
-    const broad=rand()<.23, a=rand()*6.283, tint=pick(broad?weeds:grass);
+  // Crown daisies have a raised gold disc and a shallow, uneven cup of
+  // ray florets. Tilt each head so they also read from the low chase view.
+  function daisy(x,y,z,a,r){
+    const tint=rand()<.07?ivory:gold, tilt=rand()*.57-.285;
+    const center=vertex(x,y+r*.21,z,pollen,1);
+    function ring(angle,d,h,color,light){
+      const u=Math.cos(angle)*r*d,v=Math.sin(angle)*r*d;
+      return vertex(x+u,y+h*r+tilt*u,z+v,color,light);
+    }
+    for(let j=0;j<10;j++){
+      const angle=a+j*Math.PI/5;
+      const rim=ring(angle,.39,0,pollen,.88);
+      const h=.06+rand()*.25;
+      const tip=ring(angle+.1,.87+rand()*.16,h,tint,1);
+      ring(angle+.52,.95,h+.05,tint,1.12);
+      const next=j===9?center+1:rim+3;
+      indices.push(center,next,rim,rim,next,tip,tip,next,tip+1);
+    }
+  }
+  // Crossed strips keep the stem and the pale, egg-shaped hare's-tail
+  // seed head visible at grazing angles without alpha textures.
+  function spray(x,y,z,a,size,bloom,tint){
+    const h=size*(1.55+rand()*.74),d=size*(.19+rand()*.49);
+    const u=x+d*Math.cos(a),v=z+d*Math.sin(a),w=size*.017;
+    const seed=pick(plumes),stem=bloom?tint:grass[3];
+    for(const angle of [a,a+Math.PI/2]){
+      const dx=w*Math.cos(angle),dz=w*Math.sin(angle);
+      const k=vertex(x-dx,y,z-dz,stem,.43);
+      vertex(x+dx,y,z+dz,stem,.58);
+      vertex(u-dx*.67,y+h,v-dz*.67,stem,.91);
+      vertex(u+dx*.67,y+h,v+dz*.67,stem,1);
+      indices.push(k,k+1,k+2,k+2,k+1,k+3);
+      if(bloom)continue;
+      vertex(u-4*dx,y+h+.095*size,v-4*dz,seed,.85);
+      vertex(u+4*dx,y+h+.095*size,v+4*dz,seed,1);
+      vertex(u-2.7*dx,y+h+.247*size,v-2.7*dz,seed,1.04);
+      vertex(u+2.7*dx,y+h+.247*size,v+2.7*dz,seed,1.08);
+      vertex(u,y+h+.31*size,v,seed,1.16);
+      indices.push(k+2,k+3,k+4,k+4,k+3,k+5,k+4,k+5,k+6,k+6,k+5,k+7,k+6,k+7,k+8);
+    }
+    if(bloom){
+      blade(x+(u-x)*.43,y+h*.43,z+(v-z)*.43,a+2.3,tint,w,w*4,d*.65,d*.24,d,d*.48);
+      daisy(u,y+h,v,a,size*(.17+rand()*.06));
+    }
+  }
+  function tuft(x,y,z,size,heads=0,bloom=false) {
+    const broad=heads?bloom:rand()<.23, a=rand()*6.283, tint=pick(broad?weeds:grass);
     for(let j=0;j<(broad?5:7);j++) {
       const dir=a+j*2.4+rand()*.37, r=size*(.44+.54*rand());
       const reach=broad?r:r*(.25+.66*rand());
       const h=broad?r*(.2+.38*rand()):r*(1.6-.86*reach/r);
       blade(x,y-.002,z,dir,!broad && rand()<.19?grass[3]:tint,
-        r*.046,r*(broad?.167:.064),reach*(broad?.6:.29),h*(broad?1.05:.68),reach,h);
+        r*.032,r*(broad?.156:.046),reach*(broad?.6:.29),h*(broad?1.05:.76),reach,h);
     }
+    for(let j=0;j<heads;j++)spray(x,y,z,a+2.4*j+rand()*.4,size,bloom,tint);
   }
   function fallen(x,y,z,tint,size,petal=false) {
     const a=rand()*6.283;
@@ -12199,20 +12391,23 @@ function addGroundFlora(world) {
       size*.054,size,size*(.04+rand()*.14));
   }
   // Work in each rotated pit's local frame, inside its iron edging.
-  for(const {x,y,z,yaw,halfW,halfL} of pits) {
-    const c=Math.cos(yaw),s=Math.sin(yaw),phase=rand()*6.283;
-    for(let j=0;j<6;j++) {
-      const a=phase+j*2.4, size=j<2?.095+rand()*.045:.063+rand()*.045;
+  for(const {x,y,z,yaw,halfW,halfL,phase} of pits) {
+    const c=Math.cos(yaw),s=Math.sin(yaw),flower=rand()<.24;
+    for(let j=0;j<8;j++) {
+      const a=phase+(j<2?j*.58:j*2.4), size=j<2?.106+rand()*.049:.054+rand()*.051;
       const inset=.082+(j<2?size:size*.55);
       const u=(halfW-inset)*Math.cos(a), v=(halfL-inset)*Math.sin(a);
       const px=x+c*u+s*v,pz=z-s*u+c*v;
-      if(j<2) tuft(px,y,pz,size);
+      if(j<2) tuft(px,y,pz,size,j===0||rand()<.35?2+Math.floor(rand()*2):0,flower);
       else fallen(px,y,pz,pick(dry),size);
     }
+    flush();
   }
   function lawn(x,z,r) {
     const y=Zx(x,z);
     if(y!==.124 || insideBuilding(x,z,r)) return;
+    for(const post of nearbyObstacles(roadsidePosts,x,z,r))
+      if((x-post.x)**2+(z-post.z)**2<(post.radius+r)**2)return;
     for(const dx of [-r,0,r]) for(const dz of [-r,0,r])
       if(Zx(x+dx,z+dz)!==y) return;
     for(const bed of beds) {
@@ -12222,34 +12417,38 @@ function addGroundFlora(world) {
     return y;
   }
   for(const {x,z,scale} of trees) {
-    const drift=rand()*6.283;
+    const drift=rand()*6.283,flower=rand()<.31;
     for(let j=0;j<24;j++) {
       const standing=j<8, size=standing?.105+rand()*.14:.064+rand()*.081;
-      const a=drift+(j%3?rand()*6.283:rand()*1.25);
-      const d=.34*scale+rand()**2*(standing?1.16:2.15);
+      const a=drift+(j<4||j%3===0?rand()*.88:rand()*6.283);
+      const d=.34*scale+rand()**2*(j<4?.52:standing?1.16:2.15);
       const px=x+d*Math.cos(a),pz=z+d*Math.sin(a);
       const y=lawn(px,pz,standing?size:size*.55);
       if(!y) continue;
-      if(standing) tuft(px,y,pz,size);
+      if(standing) tuft(px,y,pz,size,j<3?2:0,flower);
       else fallen(px,y,pz,pick(dry),size);
     }
+    flush();
   }
   for(const {x,z,length,angle,tint} of beds) {
     const c=Math.cos(angle),s=Math.sin(angle);
+    // The mower leaves uneven islands at the foot of the stone border.
+    for(const dir of [-1,1]){
+      const center=(rand()-.5)*(length-1.4),flower=rand()<.55;
+      for(let j=0;j<7;j++){
+        const u=center+rand()*1.4-.7,v=dir*(.85+rand()**2*.42);
+        const px=x+c*u+s*v,pz=z-s*u+c*v,size=.115+rand()*.092;
+        const y=lawn(px,pz,size);
+        if(y)tuft(px,y,pz,size,j%2?0:2,flower);
+      }
+    }
     for(let j=0;j<7;j++) {
       const u=(rand()-.5)*length,v=(j%2?1:-1)*(.68+rand()**2*.46);
       const px=x+c*u+s*v,pz=z-s*u+c*v,y=lawn(px,pz,.04);
       if(y) fallen(px,y,pz,tint,.036+rand()*.028,true);
     }
+    flush();
   }
-  const geometry=new Le();
-  geometry.setAttribute("position",new se(positions,3));
-  geometry.setAttribute("color",new se(colors,3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const mesh=new de(geometry,Qt(0xffffff,{vertexColors:true,roughness:.97,side:en}));
-  mesh.receiveShadow=true;
-  world.add(mesh);
 }
 const pitStone = facadeFinish("stone", [149, 143, 129], 41282);
 const municipalIron = Qt(0x383c3b, { metalness: 0.51, roughness: 0.62 });
@@ -12264,10 +12463,14 @@ function addTreePit(world, x, z, scale) {
   const yaw = Math.atan2(je(side, z + 0.5) - je(side, z - 0.5), 1);
   const pit = be(world, x, Math.max(0.167, Zx(x, z)), z, yaw);
   const halfW = 0.56 * scale, halfL = 0.67 * scale;
-  world.userData.floraSites.pits.push({x,z,y:pit.position.y+.005,yaw,halfW,halfL});
-  const random = seededRandom(Math.floor(z * 83129));
-  for (let i = 0; i < 7; i++) {
-    succulent(pit, halfW * .67 * Math.cos(i*2.4), .01, halfL * .65 * Math.sin(i*2.4), .10 + .12 * random(), random);
+  const random = seededRandom(Math.floor(z * 83129 + x * 1349));
+  const phase=random()*Math.PI*2;
+  world.userData.floraSites.pits.push({x,z,y:pit.position.y+.005,yaw,halfW,halfL,phase});
+  // Leave a gap in the rosettes for the volunteer plants and leaf litter.
+  const count=2+Math.floor(random()*3);
+  for (let i = 0; i < count; i++) {
+    const a=phase+1.31+(i+random()*.34)*3.56/(count-.5),size=.09+.10*random();
+    succulent(pit, (halfW-size-.067)*Math.cos(a), .01, (halfL-size-.067)*Math.sin(a), size, random);
   }
   roadOverlay(pit, pitSoil, 0, 0.005, 0, 2 * halfW, 2 * halfL);
   for (const edge of [-1, 1]) {
@@ -12786,16 +12989,41 @@ const noticeBoardFaces = [0, 1, 2].map(variant => Qt(0xffffff, {
 }));
 // Use world coordinates so crossing a batch boundary doesn't interrupt a gust.
 const breeze = { value: 0 };
-for (const material of [...foliage, ...frondFoliage]) {
+function shadeLeaves(material) {
   material.onBeforeCompile = shader => {
     shader.uniforms.breeze = breeze;
-    shader.vertexShader = "uniform float breeze;\n" + shader.vertexShader.replace(
+    const tint = "varying float vLeafTint;\n";
+    shader.vertexShader = tint + "uniform float breeze;\n" + shader.vertexShader.replace(
       "#include <begin_vertex>", `#include <begin_vertex>
-        vec3 p = (modelMatrix * vec4(position, 1.)).xyz;
+        mat4 plant = modelMatrix;
+        #ifdef USE_INSTANCING
+          plant = plant * instanceMatrix;
+        #endif
+        vec3 p = (plant * vec4(position, 1.)).xyz;
+        vLeafTint = sin(dot(p.xz,vec2(.44,.27)) + p.y*.42);
         float wave = sin(.83*breeze + dot(p.xz,vec2(.47,.26)));
         float flutter = sin(3.1*breeze + p.x*3.9 + p.y*4.2 + p.z);
-        transformed.xz += vec2(.068, .034) * (wave + .23*flutter) * smoothstep(1.8, 6.3, p.y);`);
-    shader.fragmentShader = shader.fragmentShader
+        // Pin the palm's stem to the trunk. Keep low hedges much quieter
+        // than exposed branches and add a smaller, faster vertical flutter.
+        #ifdef PALM_FROND
+          float flex = uv.y*uv.y;
+        #else
+          float flex = .14*smoothstep(.15,1.2,p.y) + .86*smoothstep(1.8,6.3,p.y);
+        #endif
+        vec3 gust = vec3(.073, .009, .036) * wave + vec3(.012,.019,.009)*flutter;
+        // Convert the world displacement back to local units. Instance
+        // matrices have orthogonal axes, but often have non-uniform scale.
+        mat3 axes = mat3(plant);
+        vec3 scale2 = vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
+        transformed += (gust * axes) * flex / max(scale2,vec3(.00001));`);
+    shader.fragmentShader = tint + shader.fragmentShader
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        // At distance the mip filter averages narrow blades with empty
+        // space. Gently bias coverage and soften dark fringes there.
+        float fineLeaves = smoothstep(.018,.12,length(fwidth(vMapUv)));
+        diffuseColor.rgb *= (1. + .3 * (1.-diffuseColor.a) * fineLeaves)
+                          * (vec3(1.) + vec3(.16,.07,-.11)*vLeafTint);
+        diffuseColor.a *= 1. + .075 * fineLeaves;`)
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
         // Broadleaf normals describe the cluster, independent of triangle winding.
         // Palms retain the usual two-sided normals of their curved fronds.
@@ -12811,7 +13039,10 @@ for (const material of [...foliage, ...frondFoliage]) {
           float back = saturate(.32 - .68 * dot(N, light.direction));
           float forward = saturate(-dot(V, light.direction));
           forward *= forward;
-          float scattered = back * (.19 + .53 * forward * forward);
+          // Use the pigment difference as a cheap thickness cue. The brown
+          // stems scatter less sunlight than the thin green blades.
+          float blade = saturate(.26 + 14. * (mat.diffuseContribution.g-mat.diffuseContribution.r));
+          float scattered = back * (.18 + .72 * forward * forward) * blade;
           sum.directDiffuse += light.color * BRDF_Lambert(mat.diffuseContribution)
             * vec3(.87, 1., .52) * scattered;
         }
@@ -12819,7 +13050,9 @@ for (const material of [...foliage, ...frondFoliage]) {
         #define RE_Direct leafDirect
       `);
   };
+  return material;
 }
+for (const material of [...foliage, ...frondFoliage]) shadeLeaves(material);
 
 // Folded blades radiating from a central rosette. Reuse the same few
 // geometries for the verges, window boxes and the bases of older trees.
@@ -14687,17 +14920,6 @@ function dogPark(world,footObstacles,props) {
   const run=[garden[9],garden[8],[-140.354,-55.307],[-166.543,-59.987]];
   const teal=Qt(0x16686a), green=Qt(0x234940), yellow=Qt(0xffb338), coral=Qt(0xd75b39);
   const sand=Qt(0xe3c998,{side:en}), lagoon=Qt(0x318486,{side:en});
-  const turf=weatheredSurface(256,78185,(c,n,r,k)=>{
-    c.fillStyle=["#82924e","#838383","#ededed"][k];
-    c.fillRect(0,0,n,n);
-    if (!k) surfacePatches(c,n,r,["#c4af6644","#37492358"],83,5,54);
-    for(let i=0;i<12500;i++) {
-      c.fillStyle=(k?["#43434350","#dadada69"]:["#2438196b","#e6d89562"])[i%2];
-      c.fillRect(r()*n,r()*n,.5+r(),1+2*r());
-    }
-  },.029);
-  const carpet=turf.clone();
-  carpet.color.set(0xb8ffd3);
   const rubber=wornFinish("soil",[165,92,65],992,.91,.024);
 
   // Reuse the renderer's triangulation so even the long concave wing
@@ -14708,8 +14930,9 @@ function dogPark(world,footObstacles,props) {
     const at=i=>[p.getX(index[i]),p.getZ(index[i])];
     for(let i=0;i<index.length;i+=3) Yr.quad([at(i),at(i+1),at(i+2),at(i+2)],y);
   }
-  floor(garden,.155,turf,3.75);
-  floor(run,.191,carpet,1.94);
+  grassPlots.push({outline:garden,height:.155});
+  floor(garden,.155,parkTurf,3.75);
+  floor(run,.191,parkTurf,1.94);
   function path(nodes,width,y) {
     const edges=[[],[]];
     for(let i=0;i<nodes.length;i++) {
@@ -14731,7 +14954,7 @@ function dogPark(world,footObstacles,props) {
     floor(Array.from({length:32},(_,i)=>[x+rx*Math.cos(i*tau/32),z+rz*Math.sin(i*tau/32)]),y,mat,2.8);
   }
   oval(-171,-37,9.3,10.8,.166,rubber);
-  oval(-148,-36,6.1,8.9,.166,carpet);
+  oval(-148,-36,6.1,8.9,.166,parkTurf);
 
   // Local frame along the north fence. Keep a clear lane down the middle.
   const yaw=-Math.atan2(4.68,26.18), co=Math.cos(yaw), si=Math.sin(yaw);
@@ -15054,16 +15277,11 @@ function promenade(world,footObstacles,props) {
   };
   const green=Qt(0x226453,{metalness:.24,roughness:.6});
   const melon=Qt(0xe65a35,{side:en}), gold=Qt(0xfab62c,{side:en}), teal=Qt(0x008991,{side:en});
-  const grass=weatheredSurface(256,84013,(ctx,size,rand,channel)=>{
-    ctx.fillStyle=["#77864d","#949494","#e6e6e6"][channel];
-    ctx.fillRect(0,0,size,size);
-    if(channel===2) return;
-    surfacePatches(ctx,size,rand,channel?["#31313152","#dcdcdc44"]:["#384d22a0","#bfaa6e93"],90,8,61);
-    paintAggregate(ctx,size,rand,channel,21200,.38);
-  },.023);
+  const grass=parkTurf;
   // Reuse the rendered triangles for ground contact, including the recessed
   // northern edges of the garden between the apartment blocks.
   function surface(points,y,mat,repeat) {
+    if(mat===parkTurf)grassPlots.push({outline:points,height:y});
     const {index,attributes:{position:p}}=ll(world,points,y,mat,repeat).geometry;
     for(let i=0;i<index.count;i+=3) {
       const tri=[0,1,2].map(j=>{
@@ -16456,7 +16674,7 @@ function loopsSouth(world,footObstacles,props) {
     footObstacles.push(post);
   };
   const white=Qt(0xe1dccb),sage=Qt(0x305348),slate=Qt(0x454747),olive=Qt(0x3a5228);
-  const lawn=Qt(0x73804c,{roughness:1});
+  const lawn=parkTurf;
   const magenta=Qt(0xbd4588,{side:en}), purple=Qt(0x8163c9,{side:en});
   const screen=Qt(0xffffff,{map:sn(512,192,(c,w,h)=>{
     c.fillStyle="#584b38";c.fillRect(0,0,w,h);
@@ -33237,8 +33455,62 @@ function createWildlife(scene,canStand,courts=[]){
   return {tick,reset,strike,nearest,target};
 }
 
-// The spirit armoury lives in world units, independent of the dog's model scale.
-function createDogArms(scene,dog){
+// Tool sizes are in model units. Each entry gives the carry scale, handle
+// diameter and the point along its local +Y axis that sits between the teeth.
+// The bow, sling, crossbow, orb and spinning disc retain their free mounts.
+function createMouthCarry(dog){
+  const fit={
+    sword:[.52,.067,-.047], dagger:[.45,.067,-.058], axe:[.47,.069,-.03],
+    hammer:[.46,.082,-.033], spear:[.49,.058,0], whip:[.49,.068,-.029],
+    staff:[.49,.063,0], shield:[.43,.069,.225], wand:[.55,.062,-.044],
+    katana:[.44,.082,-.059], greatsword:[.44,.082,-.069], scythe:[.37,.082,-.021],
+    flail:[.34,.082,-.04], trident:[.43,.082,-.019], lance:[.49,.058,-.196],
+    fan:[.45,.062,-.158], bell:[.39,.072,.395], lantern:[.37,.072,.452]
+  };
+  const socket=be(dog.userData.weaponGrip,0,0,0),point=new P();
+  socket.name="Mouth carry";socket.visible=false;
+  function attach(id,mesh){
+    const [, ,center]=fit[id];
+    mesh.position.set(0,-center,id==="shield"?.29:0);
+    // Carry the sickle's curved tip upwards, away from the pavement.
+    if(id==="scythe")mesh.rotation.y=Math.PI;
+    mesh.name=id;
+    mesh.traverse(part=>{if(part.isMesh)part.castShadow=true;});
+    socket.add(mesh);
+  }
+  function pose(id,u,reduced){
+    const spec=fit[id];
+    socket.visible=!!spec;
+    dog.userData.gripWidth=spec?spec[0]*spec[1]:0;
+    dog.userData.gripSwing=0;
+    if(!spec)return;
+    for(const child of socket.children)child.visible=child.name===id;
+    socket.scale.setScalar(spec[0]);
+    const hanging=id==="bell"||id==="lantern"||id==="shield";
+    const magic=id==="staff"||id==="wand";
+    const heavy=id==="hammer"||id==="axe"||id==="greatsword";
+    const draw=pn.smoothstep(u,0,.16)*(1-pn.smoothstep(u,.16,.36));
+    const cut=pn.smoothstep(u,.16,.36)*(1-pn.smoothstep(u,.44,.97));
+    const swing=draw*.68-cut;
+    dog.userData.gripSwing=swing*(hanging?.34:magic?.55:1);
+    const strength=reduced?.22:1;
+    if(hanging){
+      // The crossbar stays fixed while the weight swings below it.
+      socket.rotation.set(-.22+(.17*draw-.48*cut)*strength,0,0);
+    }else{
+      const lift=heavy?.28*draw-.13*cut:id==="flail"?.09*(1-cut):.085*draw;
+      socket.rotation.set(0,-.084+.25*swing*strength,-Math.PI/2+.057+lift*strength,"YZX");
+    }
+  }
+  // Project a physical tip into the horizontal attack frame. Keep the spell
+  // and lash endpoints in that frame even as the dog's head turns.
+  function tip(mesh,y,root){
+    return root.worldToLocal(mesh.localToWorld(point.set(0,y,0)));
+  }
+  return {attach,pose,tip};
+}
+
+function createDogArms(scene,dog,mouth){
   const root=be(scene,0,0,0),grip=be(root,0,0,0),cache=new Map();
   root.name="Spirit armoury";
   root.visible=false;
@@ -33331,6 +33603,8 @@ function createDogArms(scene,dog){
       ball(jewel,0,.466,0,.108);
       part(sun,bright,0,.466,0,.158,.158,.158,.9,.38);
     }else if(id==="shield"){
+      part(rod,hide,0,.225,-.29,.0345,.285,.0345,0,0,half);
+      for(const s of [-1,1])part(rod,gold,s*.123,.225,-.16,.021,.277,.021,half);
       part(rod,iron,0,0,0,.337,.092,.337,half);
       for(const s of [-1,1]){
         part(sun,gold,0,0,.053*s,.353,.353,1);
@@ -33348,7 +33622,10 @@ function createDogArms(scene,dog){
       for(const s of [-1,1])line(gem.bow,0,-.194,s*.063,-.322,.025);
     }
     const mesh=new de(finish(),metal);
-    (id==="arrow"?root:grip).add(mesh);cache.set(id,mesh);return mesh;
+    if(id==="arrow")root.add(mesh);
+    else if(id==="bow")grip.add(mesh);
+    else mouth.attach(id,mesh);
+    cache.set(id,mesh);return mesh;
   }
   // A reusable tapered ribbon for cuts, lash and projectile wakes.
   const n=32,verts=new Float32Array((n+1)*6),triangles=[];
@@ -33379,7 +33656,7 @@ function createDogArms(scene,dog){
     const draw=ramp(0,.19)*(1-ramp(.19,.36)),cut=ramp(.16,.36)*(1-ramp(.43,1));
     const through=ramp(.36,.54)*(1-ramp(.54,1)),fade=ramp(.17,.34)*(1-ramp(.46,.88));
     const bob=reduced?0:.03*sin(3.8*time),h=.493+bob+(id==="staff"||id==="bow"?.11:0);
-    const aim=id==="bow"||id==="staff",blade=id==="sword"||id==="axe"||id==="dagger";
+    const aim=id==="bow"||id==="staff";
     const arrow=cache.get("arrow");
     if(arrow)arrow.visible=false;
     trail.visible=pulse.visible=spark.visible=false;
@@ -33393,12 +33670,16 @@ function createDogArms(scene,dog){
       pulse.material.opacity=alpha*(reduced?.4:.77);
     }
     const lash=id==="whip";
+    const tip=lash||id==="staff"?mouth.tip(held,lash?.23:.466,root):null;
     if(aim){
       const bow=id==="bow",flight=ramp(.22,.66),release=ramp(.1,.24)*(1-ramp(.61,.72));
-      grip.position.set(-.455+.171*cut,h+.073*draw,.083+.266*cut);
-      grip.rotation.set(bow?0:.29-.46*draw+.83*cut,bow?-.91:.21,bow?.21*(1-cut):.17,"YXZ");
-      const z=.36+(bow?8.64:6.64)*flight,y=h+.173+sin(PI*flight)*(bow?.41:.094);
-      const x=grip.position.x*(1-flight);
+      if(bow){
+        grip.position.set(-.455+.171*cut,h+.073*draw,.083+.266*cut);
+        grip.rotation.set(0,-.91,.21*(1-cut),"YXZ");
+      }
+      const x=(bow?grip.position.x:tip.x)*(1-flight);
+      const y=(bow?h+.173:pn.lerp(tip.y,h+.173,flight))+sin(PI*flight)*(bow?.41:.094);
+      const z=pn.lerp(bow?.36:tip.z,bow?9:7,flight);
       if(bow){
         const dart=arrow||build("arrow");
         dart.visible=u<.67;dart.rotation.set(half+.18*(flight*2-1),0,.03);
@@ -33407,24 +33688,11 @@ function createDogArms(scene,dog){
       glint(x,y,z,(bow?.055:.14)*release);
       ring(0,h+.173,bow?9:7,.19+.42*ramp(.66,.99),ramp(.6,.66)*(1-ramp(.66,.99)));
     }else if(id==="hammer"){
-      grip.position.set(-.469+.286*cut,h+.32*draw-.188*cut,.063+.71*cut);
-      grip.rotation.set(.36-1.06*draw+1.36*cut,.05,.244*(1-cut),"YXZ");
-      ring(-.167,.045,1.24,.06+1.56*ramp(.35,.91),ramp(.31,.37)*(1-ramp(.48,.91)),true);
+      ring(0,.045,1.24,.06+1.56*ramp(.35,.91),ramp(.31,.37)*(1-ramp(.48,.91)),true);
     }else if(id==="shield"){
-      grip.position.set(-.535+.44*cut,h+.084*draw,.088-.17*draw+.854*cut);
-      grip.rotation.set(.07+.21*draw,-.8+.81*cut,.16*draw,"YXZ");
       ring(0,h,.44+1.12*cut,.18+.27*ramp(.29,.75),fade);
     }else if(id==="spear"){
-      grip.position.set(-.423+.32*cut,h+.134*draw,.17-.48*draw+1.067*cut);
-      grip.rotation.set(.78+.54*draw+.79*cut,.16*(1-cut),.088*(1-cut),"YXZ");
-      ring(-.1,h,.67+1.37*cut,.11+.25*ramp(.29,.67),fade);
-    }else if(lash){
-      grip.position.set(-.482,h+.17*draw,.1-.17*draw+.36*cut);
-      grip.rotation.set(.467-1.01*draw+1.091*cut,.04,.22*(1-cut),"YXZ");
-    }else if(blade){
-      const dir=id==="dagger"?-1:1;
-      grip.position.set(-.42+.28*cut+dir*.412*through,h+.17*draw-.097*through,.139+.516*cut);
-      grip.rotation.set(.336+.45*draw+1.173*cut,dir*(.21-1.28*draw+1.26*through),.26*(1-cut),"YXZ");
+      ring(0,h,.67+1.37*cut,.11+.25*ramp(.29,.67),fade);
     }
     if(!lash&&(reduced||u<.14||u>.89||id==="hammer"||id==="shield"))return;
     const travel=ramp(.22,.66);
@@ -33435,15 +33703,17 @@ function createDogArms(scene,dog){
       let x,y,z,side=0,width=w;
       if(lash){
         const a=f*7.44;
-        const tipZ=.224*sin(grip.rotation.x),tipY=.224*cos(grip.rotation.x);
-        x=-.482-.048*(1-cut)-.22*sin(a)*(1-cut)+.478*f*cut+.16*cut*bell*sin(f*11-u*21);
-        y=grip.position.y+tipY+(cos(a)-1)*.215*(1-cut)+cut*.18*bell*sin(f*9-u*13);
-        z=grip.position.z+tipZ+f*(.34+cut*2.976);
+        x=tip.x+(.11*sin(a)+.08*f)*(1-cut)-tip.x*f*cut+.16*cut*bell*sin(f*11-u*21);
+        y=tip.y+(cos(a)-1)*.137*(1-cut)+cut*.18*bell*sin(f*9-u*13);
+        z=tip.z+f*(.17+cut*2.97);
         width=.025-.016*f;side=width*.56;
         if(i===n)glint(x,y,z,.04+.052*cut);
       }else if(aim){
         const q=Math.max(0,travel-(1-f)*.21);
-        x=grip.position.x*(1-q);y=h+.173+sin(PI*q)*(id==="bow"?.41:.094);z=.36+(id==="bow"?8.64:6.64)*q;
+        const bow=id==="bow";
+        x=(bow?grip.position.x:tip.x)*(1-q);
+        y=(bow?h+.173:pn.lerp(tip.y,h+.173,q))+sin(PI*q)*(bow?.41:.094);
+        z=pn.lerp(bow?.36:tip.z,bow?9:7,q);
         width=w*.47;side=width*.78;
       }else if(id==="spear"){
         x=-.103;z=.32+f*1.82*cut;y=h;
@@ -33452,7 +33722,7 @@ function createDogArms(scene,dog){
         x=(f-.5)*.89;y=.39+.27*bell;z=.39+.76*bell;
         width=w*.4+(i===7||i===25?.12:i===5||i===27?.064:0);
       }else{
-        const a=(id==="dagger"?-1:1)*(f*1.86-1.56+.44*cut+.77*through);
+        const a=1.56-f*1.86-.44*cut-.77*through;
         const r=id==="dagger"?.997:1.338;
         x=r*sin(a);y=h+.13-.17*f;z=.24+r*cos(a);
         side=w*sin(a);
@@ -33465,24 +33735,24 @@ function createDogArms(scene,dog){
   return {tick};
 }
 
-function createMeleeArms(scene,dog){
-  const root=be(scene,0,0,0),grip=be(root,0,0,0),cache=new Map();
+function createMeleeArms(scene,dog,mouth){
+  const root=be(scene,0,0,0),cache=new Map();
   root.name="Spirit melee";root.visible=false;
   const {PI,sin,cos}=Math,half=PI/2;
-  // Length runs from the floating grip along local +Y. Yaw sweeps around the dog.
+  // The spectral cut continues past the physical blade to the hit radius.
   const weapons={
-    scythe:    {color:0x70ffac,reach:3,  length:1.23,wind:-2.17,end:4.113,finish:.71,pitch:.48},
-    katana:    {color:0xff659b,reach:2.7,length:1.21,wind:-1.54,end:1.58,finish:.46,pitch:.77},
-    flail:     {color:0xff8c32,reach:2.6,length:1.62,wind:-1.93,end:2.21,finish:.56,pitch:.46},
-    trident:   {color:0x34eeff,reach:3.3,length:1.42,wind:0,end:0,finish:.47,pitch:.66},
-    greatsword:{color:0xba88ff,reach:2.8,length:1.49,wind:-1.63,end:1.7,finish:.61,pitch:.39}
+    scythe:    {color:0x70ffac,reach:3,  wind:-2.17,end:4.113,finish:.71},
+    katana:    {color:0xff659b,reach:2.7,wind:-1.54,end:1.58,finish:.46},
+    flail:     {color:0xff8c32,reach:2.6,wind:-1.93,end:2.21,finish:.56},
+    trident:   {color:0x34eeff,reach:3.3,wind:0,end:0,finish:.47},
+    greatsword:{color:0xba88ff,reach:2.8,wind:-1.63,end:1.7,finish:.61}
   };
   const gold=0xe79a32,light=0xffe7a1,steel=0x283257,silver=0xe6f7ff;
   const metal=Qt(0xffffff,{vertexColors:true,metalness:.3,roughness:.33,side:en});
   const sphere=new Pi(1,10,7),rod=new fn(1,1,1,10),tip=new dr(1,1,6),box=new Bn();
   const linkPose=new on();
   function build(id,spec){
-    const model=be(grip,0,0,0),jewel=spec.color;
+    const model=new on(),jewel=spec.color;
     model.name=id;
     const {part,finish}=coloredParts();
     function band(y,r,h,c){part(rod,c,0,y,0,r,h,r);}
@@ -33567,7 +33837,7 @@ function createMeleeArms(scene,dog){
       const weight=new de(head.finish(),metal);model.add(weight);
       model.chain={links,weight};
     }
-    model.add(new de(finish(),metal));cache.set(id,model);return model;
+    model.add(new de(finish(),metal));mouth.attach(id,model);cache.set(id,model);return model;
   }
 
   // Sample the stroke analytically so a fast slash still leaves a continuous
@@ -33604,31 +33874,22 @@ function createMeleeArms(scene,dog){
       return t<.36?spec.wind*(1-q*q):spec.end*q*(2-q);
     }
     function height(a){return h+(quick?.235:heavy?-.24:.066)*sin(a);}
-    const a=angle(u),r=spec.reach-spec.length;
-    const thrust=ease(u,start,.36),travel=fork?-.33+(r+.33)*thrust:r;
-    const radius=travel-(fork?0:(heavy?.91:.77)*draw);
-    const idle=-.49,restYaw=-.13,turn=id==="scythe"?2*PI*release:0;
-    grip.position.set(idle*(1-swing)+swing*(radius*sin(a)-(fork?.46*draw:0)),
-      h+(height(a)-h)*swing+(heavy?.59:.17)*draw,.09*(1-swing)+radius*cos(a)*swing);
-    grip.rotation.set(spec.pitch*(1-swing)+half*swing-(heavy?.52:.17)*draw,
-      restYaw*(1-swing)+a*swing+turn,.21*(1-swing),"YXZ");
-    grip.scale.setScalar(.84+.16*swing);
     if(held.chain){
       const {links,weight}=held.chain;
-      let y=.51,z=0;
-      // Let the chain hang only once the haft is upright again.
+      let y=.51,x=0;
+      // Local +X is down when the haft is held crosswise.
       const slack=(1-swing)**3+draw*.29;
       for(let i=0;i<8;i++){
-        const bend=slack*(1.52+.092*i+(reduced?0:.117*sin(time*4-i*.32)));
-        const dy=.088*cos(bend),dz=.088*sin(bend);
-        linkPose.position.set(0,y+dy*.5,z+dz*.5);
-        linkPose.rotation.set(bend,i%2?1.19:-.38,0);
+        const bend=slack*(.75+.076*i+(reduced?0:.117*sin(time*4-i*.32)));
+        const dy=.088*cos(bend),dx=.088*sin(bend);
+        linkPose.position.set(x+dx*.5,y+dy*.5,0);
+        linkPose.rotation.set(0,i%2?1.19:-.38,-bend,"ZYX");
         linkPose.scale.set(.044,.065,1);linkPose.updateMatrix();links.setMatrixAt(i,linkPose.matrix);
-        y+=dy;z+=dz;
+        y+=dy;x+=dx;
       }
       links.instanceMatrix.needsUpdate=true;
-      weight.position.set(0,y+.136*cos(linkPose.rotation.x),z+.136*sin(linkPose.rotation.x));
-      weight.rotation.x=linkPose.rotation.x;
+      weight.position.set(x-.136*sin(linkPose.rotation.z),y+.136*cos(linkPose.rotation.z),0);
+      weight.rotation.z=linkPose.rotation.z;
     }
     const duration=quick?.23:.18,end=fork?.36:spec.finish;
     const fade=ease(u,start,start+.085)*(1-ease(u,end,end+duration));
@@ -33646,7 +33907,7 @@ function createMeleeArms(scene,dog){
           points.setXYZ(k,x-w,h-w,z);points.setXYZ(k+1,x+w,h+w,z);
         }
       }else{
-        const b=angle(t),wind=1-ease(t,start,.36),outer=spec.reach-(heavy?1.1:.8)*wind;
+        const b=-angle(t),wind=1-ease(t,start,.36),outer=spec.reach-(heavy?1.1:.8)*wind;
         const inner=outer-width*(heavy?.81:quick?.32:.52),y=height(b)+(heavy?1.23:.28)*wind;
         points.setXYZ(i*2,inner*sin(b),y-.086*width,inner*cos(b));
         points.setXYZ(i*2+1,outer*sin(b),y+.086*width,outer*cos(b));
@@ -33657,7 +33918,7 @@ function createMeleeArms(scene,dog){
   return {tick};
 }
 
-function createRangedArms(scene,dog){
+function createRangedArms(scene,dog,mouth){
   const root=be(scene,0,0,0),cache=new Map(),{sin,cos,PI}=Math,half=PI/2;
   root.name="Ranged spirit arms";
   root.visible=false;
@@ -33751,7 +34012,8 @@ function createRangedArms(scene,dog){
     }
     const held=id==="chakram"?null:new de(body.finish(),metal);
     const projectile=new de(ammo.finish(),id==="orb"||id==="wand"?magic:metal);
-    if(held)group.add(held);
+    if(id==="wand")mouth.attach(id,held);
+    else if(held)group.add(held);
     group.add(projectile);
     group.name=id;projectile.name=id+" projectile";
     const model={group,held,projectile};
@@ -33798,7 +34060,7 @@ function createRangedArms(scene,dog){
     const h=.51+(reduced?0:.024*sin(time*3.8)),x=bow?-.55:-.456,y=h+(orb?.08:0);
     const z=.15-.11*wind-(reduced?0:.077*kick);
     lines.count=0;
-    if(held)held.position.set(x,y,z);
+    if(held&&!wand)held.position.set(x,y,z);
     let X=x,Y=y,Z=z;
     if(sling||bow){
       const w=bow?.363:.148,offset=bow?.041:0;
@@ -33807,8 +34069,8 @@ function createRangedArms(scene,dog){
       for(let s=-1;s<=1;s+=2)line(x+s*w,Y,z+offset,x,Y,Z,sling?.013:.007,sling?0xff8942:light);
       if(bow)Z+=.278;
     }else if(wand){
-      const tilt=.36-.4*wind+.77*clamp(u/.22)*(1-back);
-      held.rotation.x=tilt;Y+=.326*cos(tilt);Z+=.326*sin(tilt);
+      const tip=mouth.tip(held,.326,root);
+      X=tip.x;Y=tip.y;Z=tip.z;
     }else if(orb)Y+=.119;
     // The disk follows a separate return arc. Other missiles reload at the grip.
     const flight=u>=.22&&(u<=.66||disk||wand);
@@ -33861,7 +34123,7 @@ function createRangedArms(scene,dog){
 }
 
 // Spirit relics. Build only equipped meshes, and reuse one effect batch per relic.
-function createRelicArms(scene,dog){
+function createRelicArms(scene,dog,mouth){
   const root=be(scene,0,0,0),cache=new Map(),{PI,sin,cos}=Math,half=PI/2;
   root.visible=false;root.name="Spirit relics";
   const metal=Qt(0xffffff,{vertexColors:true,roughness:.33,metalness:.32,side:en});
@@ -33899,7 +34161,8 @@ function createRelicArms(scene,dog){
         wave.part(feather,i%2?0x52fcfb:0xcfacff,x*.716,y,z*.716,.025,.276,.055,half,0,-a*.827);
         wave.part(rod,rim,x*.79,y,z*.79,.005,.306,.005,half,0,-a*.827);
       }
-      band(ink,-.068,.031,.181);
+      band(ink,-.129,.031,.286);
+      band(rim,-.264,.043,.034);
       part(bead,gold,0,.014,-.053,.083,.083,.038);
       part(bead,0xa63dc2,0,.014,-.079,.046,.048,.027);
     }else if(id==="lantern"){
@@ -33936,38 +34199,37 @@ function createRelicArms(scene,dog){
       }
       for(const z of [.53,.71,.89])wave.part(new Sr(.87,1,24),0xff92ae,0,0,z,.173,.173,1);
     }
+    if(id==="bell"||id==="lantern"){
+      const y=id==="bell"?.395:.452;
+      part(rod,ink,0,y,0,.036,.32,.036,0,0,half);
+      for(const side of [-1,1]){
+        part(rod,bronze,side*.075,y-.045,0,.019,.17,.019,0,0,-side*1.03);
+        part(bead,gold,side*.155,y,0,.042,.042,.042);
+      }
+    }
     const held=new de(finish(),metal);
     const fx=new de(wave.finish(),new On({vertexColors:true,side:en,transparent:true,depthWrite:false,toneMapped:false}));
     fx.material.forceSinglePass=true;
-    mount.add(held,fx);
-    const relic={mount,held,fx};cache.set(id,relic);return relic;
+    mouth.attach(id,held);mount.add(fx);
+    const relic={mount,fx};cache.set(id,relic);return relic;
   }
-  let last,time=0;
+  let last;
   function tick(dt,active,id,attack,dx,dz,reduced){
     root.visible=active&&(id==="bell"||id==="fan"||id==="lantern"||id==="lance");
     if(!root.visible)return;
     const next=cache.get(id)||build(id);
     if(last!==next){if(last)last.mount.visible=false;last=next;last.mount.visible=true;}
-    const {held,fx}=next,u=attack||0;
+    const {fx}=next,u=attack||0;
     root.position.copy(dog.position);root.rotation.y=Math.atan2(dx,dz);
-    time+=dt;
     function ease(a,b){const t=Math.min(1,Math.max(0,(u-a)/(b-a)));return t*t*(3-2*t);}
-    const load=ease(0,.18)*(1-ease(.18,.36)),strike=ease(.17,.36)*(1-ease(.397,.903));
     const wave=ease(.19,.36),fade=ease(.19,.297)*(1-ease(.36,.738));
-    const h=.521+(reduced?0:.026*sin(time*4));
     fx.visible=fade>.001;fx.material.opacity=fade*(reduced?.37:.8);
     if(id==="lance"){
-      held.position.set(-.477+.391*strike,h+.091*load,.12-.316*load+.811*strike);
-      held.rotation.set(.68+.47*load+.89*strike,.135*(1-strike),.128*(1-strike),"YXZ");
-      fx.position.set(-.08,h,.714);fx.scale.set(1,1,3.686*wave);
+      fx.position.set(0,.52,.714);fx.scale.set(1,1,3.686*wave);
     }else if(id==="fan"){
-      held.position.set(-.507+.44*strike,h-.127,.11+.498*strike);
-      held.rotation.set(.21+strike*.89,-.98*load+.413*strike,.24-.41*strike,"YXZ");
       fx.scale.set(4*wave,1,4*wave);
     }else{
       const bell=id==="bell";
-      held.position.set(-.464+.164*strike,h+.241*load-.122*strike,.077+.357*strike);
-      held.rotation.set(.062+.721*load-.454*strike,reduced?0:.28*sin(1.83*time),bell?.712*load-.321*strike:.08);
       const radius=(bell?4:3)*wave;
       fx.scale.set(radius,1,radius);
     }
@@ -34291,7 +34553,8 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     }
   }
   function clearZones(){for(const h of hazards)h.group.visible=false;}
-  const racks=[createDogArms(scene,dog),createRangedArms(scene,dog),createMeleeArms(scene,dog),createRelicArms(scene,dog)];
+  const mouth=createMouthCarry(dog);
+  const racks=[createDogArms,createRangedArms,createMeleeArms,createRelicArms].map(build=>build(scene,dog,mouth));
   let weapon=armory[0],chain=0,lastHit=-10,primed=false,block=0,evaded=0,parried=0;
   let returning=null,frozen=0,oldMax=loadout.hpMax;
   function setWeapon(){
@@ -34301,7 +34564,11 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       lastHit=-10;
     }
   }
-  function arm(dt,u,yaw){
+  function arm(u){
+    mouth.pose(active&&!over()?weapon.id:null,u,reduced);
+  }
+  // Use the head's final animated pose for the weapon tips and effects.
+  function drawArms(dt,u,yaw){
     for(const rack of racks)rack.tick(dt,active&&!over(),weapon.id,u,Math.sin(yaw),Math.cos(yaw),reduced);
   }
   function prepareAttack(){
@@ -34665,7 +34932,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     if(over()&&age>=duration&&!result.open)report();
   }
   reset();
-  return {tick,strike:combatHit,reset,start,leave,replenish,loadout,journal,arm,prepareAttack,
+  return {tick,strike:combatHit,reset,start,leave,replenish,loadout,journal,arm,drawArms,prepareAttack,
     track(name){tracked=name;},target:name=>wildlife.target(name)||elites.target(name),
     get ready(){return active&&!over();},get near(){return near;},get index(){return index;},
     get rush(){return rush;},get advance(){return advanceRun;},
@@ -35647,7 +35914,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers) {
         ? ((f.speed = zt(Rt, et)), (f.turn = v), (f.lunge = p / ef), It(Rt))
         : (f.freeze = Y > 0),
       damage.tick(Y,N),
-      combat.arm(Y,f.bite,S),
+      combat.arm(f.bite),
       breakables?.tick(Y,e.position,publishedWave,N,smashDisplay),
       a.freeRoam && parkFootball.tick(Y,e.position,M,publishedWave,N,celebrateGoal),
       a.freeRoam && races.tick(Y,e.position,N,notice),
@@ -36828,6 +37095,8 @@ async function Hy() {
   addNationalVerges(south);
   const park=addNationalTerrain(south,roadsidePosts);
   const lakeBirds=addLakeBirds(park);
+  const updateGrass=createGrass({scene:i,map:nationalMap,courts:parkBosses,ground:Yr.heightAt,plots:scenery.state.grassPlots,
+    noise:streetNoise,wind:breeze,dog:o.position,compact,seededRandom});
   roadsidePosts.push(...addNationalLandmarks(south));
   addParkEntry(south,roadsidePosts);
   parkSeats=addLakeSeats(park,roadsidePosts);
@@ -36873,6 +37142,7 @@ async function Hy() {
   const culled = [];
   const photograph = streetCamera(e, i, t, compact);
   function renderStreet(playing,focus=0) {
+    updateGrass(t.position);
     {
       const { x, z } = t.position;
       scenery.cull(x, z);
@@ -37043,6 +37313,7 @@ async function Hy() {
       if (!h.reduced) breeze.value += _;
       h.observeStreet();
       (l(_, b),
+        h.combat.drawArms(_,b.bite,o.rotation.y),
         h.state.phase !== "ended" &&
           x - g > (playing ? (compact ? 100 : 48) : 125) &&
           (centerSun(o.position.x, o.position.z),
@@ -37069,7 +37340,7 @@ function captureState() {
     })(0, count);
     return Float32Array.from([[from, xs[0]], ...kept].flat());
   }
-  return { seed: Xc, carTemplates, castings, roadsidePosts, blockCasters, crownCasters, turningGrills, neighborhoodRows,
+  return { seed: Xc, carTemplates, castings, roadsidePosts, blockCasters, crownCasters, turningGrills, neighborhoodRows, grassPlots,
     surfaces: Yr.record(), walks: localWalks.map(([from, to, line, vertical = false]) => ({ from, to, vertical, line: trace(line, from, to) })) };
 }
 function restoreState(state) {
