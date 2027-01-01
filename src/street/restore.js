@@ -19,21 +19,26 @@ function fill(geometry, { position, normal, uv, color, palette, joint, weight, s
   return geometry;
 }
 
-// Rebuilds the recorded street and streams its geometry and textures around the camera.
-export async function restoreStreet({ base, shared, scene, weatherStreet, setPalette, setGround, onProgress }) {
-  const { head, view } = await openPack(base + "street.bin.gz");
-  const { nodes } = head, built = new Array(nodes.length), images = [];
-  const worker = new Worker(base + "worker.js");
-  const replies = new Map();
+export function startWorker(url) {
+  const worker = new Worker(url), replies = new Map();
   let serial = 0;
   worker.onmessage = ({ data: { id, result } }) => { replies.get(id)(result); replies.delete(id); };
+  return request => new Promise(resolve => {
+    replies.set(++serial, resolve);
+    worker.postMessage({ id: serial, ...request });
+  });
+}
 
+// Rebuilds the recorded street and streams its geometry and textures around the camera.
+export async function restoreStreet({ base, ask, sky, shared, scene, weatherStreet, setPalette, setGround, onProgress }) {
+  const [{ head, view }] = await Promise.all([openPack(base + "street.bin.gz"), sky]);
+  const { nodes } = head, built = new Array(nodes.length), images = [], clouds = [];
   setPalette(view(head.palette));
   // Models exist at once, so clones share them. Their vertices follow with the pack.
-  const packs = head.packs.map(name => ({ name, models: [], loading: null }));
+  const packs = head.packs.map(([name, opening]) => ({ name, opening, models: [], materials: new Set(), loading: null }));
   const cells = head.props.map(name => {
     const [x, z] = name.split("_").map(part => part * 96);
-    return { name, x, z, packs: new Set(), materials: new Set(), state: 0 };
+    return { x, z, packs: new Set(), state: 0 };
   });
   function model([cell, pack, shape]) {
     cells[cell].packs.add(packs[pack]);
@@ -48,8 +53,9 @@ export async function restoreStreet({ base, shared, scene, weatherStreet, setPal
     if (node.s !== undefined) return shared[node.s];
     if (node.b) return view(node.b);
     if (node.mm) {
-      const columns = view(node.mm), n = columns.length / 3;
-      return Float32Array.from(columns, (_, j) => columns[j % 3 * n + Math.floor(j / 3)] / 1e3);
+      const points = new Float32Array(node.mm[2]);
+      clouds.push([points, node.mm]);
+      return points;
     }
     if (node.a) return node.a.map(decode);
     if (node.rows) {
@@ -82,7 +88,7 @@ export async function restoreStreet({ base, shared, scene, weatherStreet, setPal
     if (node.o !== undefined) {
       const material = node.o && decode(node.mat);
       const object = node.o === 2 ? new or(material) : node.o ? new de(model(node.g), material) : new on();
-      if (node.g) cells[node.g[0]].materials.add(material);
+      if (node.g) packs[node.g[1]].materials.add(material);
       built[id] = object;
       if (node.p) object.position.fromArray(node.p);
       if (node.q) object.rotation.set(...node.q);
@@ -100,19 +106,22 @@ export async function restoreStreet({ base, shared, scene, weatherStreet, setPal
     return result;
   }
 
-  // Images are packed back to back, nearest to the start first.
+  // Every image arrives as a small preview first. Full ones are packed back to back, nearest to the start first.
   const sheets = new Map();
+  let sharp = false;
   function useImage(texture, id) { (images[id] ??= { textures: [] }).textures.push(texture); }
-  async function loadImage(id) {
-    const image = images[id];
-    return image.ready ??= (async () => {
-      const [sheet, start, size, flip] = head.images[id];
-      if (!sheets.has(sheet)) sheets.set(sheet, fetch(`${base}images-${sheet}.bin`).then(r => r.blob()));
-      const blob = (await sheets.get(sheet)).slice(start, start + size, "image/webp");
-      const bitmap = await createImageBitmap(blob, { imageOrientation: flip ? "flipY" : "none", premultiplyAlpha: "none", colorSpaceConversion: "none" });
-      for (const texture of image.textures) { texture.image = bitmap; texture.needsUpdate = true; }
-    })();
+  async function showImage(id, sheet, start, size) {
+    if (!sheets.has(sheet)) sheets.set(sheet, fetch(base + sheet + ".bin").then(r => r.blob()));
+    const blob = (await sheets.get(sheet)).slice(start, start + size, "image/webp");
+    const bitmap = await createImageBitmap(blob, { imageOrientation: head.images[id].flip ? "flipY" : "none", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    for (const texture of images[id].textures) {
+      texture.dispose();
+      texture.image = bitmap;
+      texture.needsUpdate = true;
+    }
   }
+  const sharpenImage = id => images[id].sharp ??= showImage(id, ...head.images[id].full);
+  const loadImage = id => sharp ? sharpenImage(id) : images[id].small ??= showImage(id, ...head.images[id].small);
   const imagesOf = material => {
     const ids = new Set();
     for (const key in material) if (material[key]?.isTexture) images.forEach((image, id) => { if (image.textures.some(t => t.source === material[key].source)) ids.add(id); });
@@ -126,16 +135,12 @@ export async function restoreStreet({ base, shared, scene, weatherStreet, setPal
     return imageLists.get(material);
   }
 
-  const { world } = graph.street;
-  const chunks = head.chunks.map(([pack, run, group, x, y, z, radius, limit]) => ({ pack, run, group: head.groups[group], x, z, radius, limit, mesh: null, state: 0 }));
-  const ask = (pack, request) => new Promise(resolve => {
-    replies.set(++serial, resolve);
-    worker.postMessage({ id: serial, pack: new URL(base + pack, document.baseURI).href, ...request });
-  });
+  const { world } = graph.street, address = pack => new URL(base + pack, document.baseURI).href;
+  const chunks = head.chunks.map(([pack, run, group, x, y, z, radius, limit, opening]) => ({ pack, run, group: head.groups[group], x, z, radius, limit, opening, mesh: null, state: 0 }));
   async function addChunk(chunk, compile) {
     chunk.state = 1;
     const { group } = chunk, material = decode(group.material);
-    const [[buffers]] = await Promise.all([ask(chunk.pack, { run: chunk.run, group: { uv: group.uv, blended: group.blended } }), dress(material)]);
+    const [[buffers]] = await Promise.all([ask({ pack: address(chunk.pack), run: chunk.run, group: { uv: group.uv, blended: group.blended } }), dress(material)]);
     const mesh = chunk.mesh = new de(fill(new Le(), buffers), material);
     mesh.castShadow = !!group.cast;
     mesh.receiveShadow = !!group.receive;
@@ -144,13 +149,14 @@ export async function restoreStreet({ base, shared, scene, weatherStreet, setPal
     world.add(mesh);
     chunk.state = 2;
   }
-  async function loadPack({ name, models }) {
-    const shapes = await ask(name);
-    models.forEach((geometry, j) => fill(geometry, shapes[j]));
+  function loadPack(pack) {
+    return pack.loading ??= Promise.all([ask({ pack: address(pack.name) }), ...[...pack.materials].map(dress)]).then(([shapes]) => {
+      pack.models.forEach((geometry, j) => fill(geometry, shapes[j]));
+    });
   }
   function addProps(cell) {
     cell.state = 1;
-    return Promise.all([...[...cell.packs].map(pack => pack.loading ??= loadPack(pack)), ...[...cell.materials].map(dress)]);
+    return Promise.all([...cell.packs].map(loadPack));
   }
 
   let active = 0;
@@ -177,21 +183,29 @@ export async function restoreStreet({ base, shared, scene, weatherStreet, setPal
     for (const { mesh, limit, x: cx, z: cz, radius } of chunks)
       if (mesh && limit) mesh.visible = (cx - x) ** 2 + (cz - z) ** 2 <= (limit + radius) ** 2;
   }
-  // Everything close enough to read on the title screen arrives before play.
-  async function surround(x, z, reach) {
-    const first = [...cells.filter(cell => cell.name !== "cast" && gap(cell, x, z) < reach).map(cell => () => addProps(cell)),
-      ...chunks.filter(chunk => gap(chunk, x, z) < reach).map(chunk => () => addChunk(chunk))];
+  // Loads what stands around the title. The rest streams in while it is on screen.
+  async function open() {
+    const first = [...packs.filter(pack => pack.opening).map(pack => () => loadPack(pack)),
+      ...chunks.filter(chunk => chunk.opening).map(chunk => () => addChunk(chunk))];
     // The dog and other moving characters use these, so no street cell asks for them.
     for (const id of head.castImages) first.push(() => loadImage(id));
     let done = 0;
     await Promise.all(first.map(job => job().then(() => onProgress(++done / first.length))));
   }
-  // Baked ground shade, and textures no nearby street piece asked for.
+  // What play can start without: contact points, full textures and baked ground shade.
   async function finish() {
+    const contacts = await openPack(base + "contacts.bin.gz");
+    for (const [points, source] of clouds) {
+      const columns = contacts.view(source), n = columns.length / 3;
+      for (let j = 0; j < points.length; j++) points[j] = columns[j % 3 * n + Math.floor(j / 3)] / 1e3;
+    }
+    sharp = true;
     const ground = await openPack(base + "ground.bin.gz");
     setGround(ground.view(ground.head.field));
-    await Promise.all(head.sharedImages.map(([, id]) => loadImage(id)));
+    const wanted = new Set(head.sharedImages.map(([, id]) => id));
+    images.forEach((image, id) => { if (image.small) wanted.add(id); });
+    await Promise.all([...wanted].map(sharpenImage));
   }
   const materials = head.groups.map(group => decode(group.material));
-  return { ...graph, materials, surround, finish, stream, cull };
+  return { ...graph, materials, open, finish, stream, cull };
 }

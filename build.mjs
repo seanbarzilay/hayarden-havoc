@@ -53,7 +53,10 @@ const release = shake((await esbuild.transform(source, { define: { BAKE: "false"
 
 fs.rmSync("assets", { recursive: true, force: true });
 fs.mkdirSync("assets");
-for (const file of fs.readdirSync("src/textures")) fs.copyFileSync(`src/textures/${file}`, `assets/${file}`);
+for (const file of fs.readdirSync("src/textures")) {
+  fs.copyFileSync(`src/textures/${file}`, `assets/${file}`);
+  await sharp(`src/textures/${file}`).resize(256).webp({ quality: 72 }).toFile(`assets/${file.replace(".", "-small.")}`);
+}
 
 await bundle(source + `\nglobalThis.scope = { ${release.names.map(name => `${name}: () => ${name}`).join(", ")} };`, "assets/bake.js", { BAKE: "true" }, false);
 const received = new Map();
@@ -111,19 +114,23 @@ server.close();
 fs.rmSync("assets/bake.js");
 
 // Nearest images first, in sheets small enough to stream.
-const sheets = [];
-index.images = [];
-for (const [id, image] of [...images.entries()].sort((a, b) => a[1].near - b[1].near)) {
-  const { width, height, flipY } = image, pixels = received.get("image" + id);
-  const opaque = pixels.every((value, j) => j % 4 !== 3 || value === 255);
-  const encoded = await sharp(pixels, { raw: { width, height, channels: 4 } }).webp(opaque ? { quality: 84, smartSubsample: true } : { quality: 90, alphaQuality: 100, exact: true }).toBuffer();
-  if (!sheets.length || sheets.at(-1).size > 250000) sheets.push({ size: 0, parts: [] });
-  const sheet = sheets.at(-1);
-  index.images[id] = [sheets.length - 1, sheet.size, encoded.length, +flipY];
-  sheet.parts.push(encoded);
-  sheet.size += encoded.length;
+const sheets = [], previews = { name: "previews", size: 0, parts: [] };
+function file(sheet, bytes) {
+  const place = [sheet.name, sheet.size, bytes.length];
+  sheet.parts.push(bytes);
+  sheet.size += bytes.length;
+  return place;
 }
-sheets.forEach(({ parts }, j) => fs.writeFileSync(`assets/images-${j}.bin`, Buffer.concat(parts)));
+index.images = [];
+for (const [id, { width, height, flipY }] of [...images.entries()].sort((a, b) => a[1].near - b[1].near)) {
+  const pixels = received.get("image" + id), opaque = pixels.every((value, j) => j % 4 !== 3 || value === 255);
+  const image = sharp(pixels, { raw: { width, height, channels: 4 } });
+  const encode = (picture, quality) => picture.webp(opaque ? { quality, smartSubsample: true } : { quality: quality + 6, alphaQuality: 100, exact: true }).toBuffer();
+  if (!sheets.length || sheets.at(-1).size > 250000) sheets.push({ name: "images-" + sheets.length, size: 0, parts: [] });
+  index.images[id] = { flip: +flipY, full: file(sheets.at(-1), await encode(image, 84)),
+    small: file(previews, await encode(image.clone().resize(Math.ceil(width / 4), Math.ceil(height / 4), { fit: "fill" }), 70)) };
+}
+for (const { name, parts } of [previews, ...sheets]) fs.writeFileSync(`assets/${name}.bin`, Buffer.concat(parts));
 
 const main = received.get("main"), body = main.subarray(8 + main.readUInt32LE(0) + (-main.readUInt32LE(0) & 7));
 const json = Buffer.from(JSON.stringify(index)), head = Buffer.alloc(8);

@@ -13,3 +13,5 @@ export async function openPack(url) {
 
 // Components per vertex in each geometry stream.
 export const strides = { wide: 3, position: 3, normal: 3, uv: 2, color: 3, palette: 1, joint: 4, weight: 4, index: 1, index32: 1 };
+// Bits of the third number stored per shape.
+export const flags = ["wide", "p", "uv", "c", "palette", "sphere", "long"];

@@ -1,9 +1,11 @@
 // Build-time half of restore.js: turns the generated street into binary packs.
 import { P, Zt, ne, on, de, or, tn, Le, Qe, Ar, On, _s, dt } from "../three.js";
 
-import { strides } from "./pack.js";
+import { flags, strides } from "./pack.js";
 
 const cellSize = 96;
+// Pieces this close to the first view arrive before play starts.
+const opening = 14;
 const classes = [[.2, 92], [.65, 160], [2.25, 260], [4.5, 400], [Infinity, Infinity]];
 const textureFields = ["wrapS", "wrapT", "magFilter", "minFilter", "anisotropy", "colorSpace", "generateMipmaps", "mapping"];
 const defaults = { MeshStandardMaterial: new Ar(), MeshBasicMaterial: new On(), SpriteMaterial: new _s() };
@@ -43,11 +45,13 @@ class GeometryLibrary {
   }
   pack(packer) {
     const streams = { wide: [], position: [], normal: [], uv: [], color: [], palette: [], joint: [], weight: [], index: [], index32: [] };
-    const shapes = this.list.map(({ meta, data }) => {
+    const info = [], bounds = [];
+    for (const { meta, data } of this.list) {
+      info.push(meta.n, meta.i, flags.reduce((sum, key, bit) => sum + (meta[key] ? 1 << bit : 0), 0));
+      bounds.push(...meta.p ?? [], ...meta.uv ?? [], ...meta.sphere ?? []);
       for (const name in data) streams[name].push(name === "wide" ? data[name] : differences(data[name], strides[name] ?? 1));
-      return meta;
-    });
-    const out = { shapes };
+    }
+    const out = { info: packer.add(Uint32Array.from(info)), bounds: packer.add(Float32Array.from(bounds)) };
     for (const name in streams) if (streams[name].length) out[name] = packer.add(concat(streams[name]));
     return out;
   }
@@ -73,12 +77,12 @@ function quantize(geometry) {
   const meta = { n, i: geometry.index?.count ?? n }, data = {};
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox;
-  const span = Math.max(max.x - min.x, max.y - min.y, max.z - min.z) || 1;
+  const low = min.toArray(), step = max.clone().sub(min).toArray().map(span => fixed(span / 65535) || .001);
   const points = new Float32Array(n * 3);
   for (let j = 0; j < n; j++) points.set([position.getX(j), position.getY(j), position.getZ(j)], j * 3);
-  if (span > 30) { meta.wide = 1; data.wide = points; } else {
-    meta.p = [min.x, min.y, min.z, span / 65535].map(fixed);
-    data.position = Uint16Array.from(points, (v, j) => Math.round((v - [min.x, min.y, min.z][j % 3]) / span * 65535));
+  if (Math.max(...step) > .002) { meta.wide = 1; data.wide = points; } else {
+    meta.p = [...low.map(fixed), ...step];
+    data.position = Uint16Array.from(points, (v, j) => Math.min(65535, Math.round((v - low[j % 3]) / step[j % 3])));
   }
   const normals = data.normal = new Int8Array(n * 3);
   for (let j = 0; j < n; j++) normals.set([normal.getX(j), normal.getY(j), normal.getZ(j)].map(v => Math.round(v * 127)), j * 3);
@@ -132,13 +136,14 @@ export function recordStreet(statics, root, shared) {
   const sharedIds = new Map(shared.map(({ value, path }) => [value, path]));
   const usedPaths = [], pathIds = new Map();
   const models = new GeometryLibrary(), modelUse = [], placed = [];
+  const fromStart = (x, z) => Math.hypot(x - root.start.x, z - root.start.z);
   const cellOf = (x, z) => Math.floor((x + 48) / cellSize) + "_" + Math.floor((z + 48) / cellSize);
 
   function image(texture, x, z) {
     const source = texture.source;
     if (!imageIds.has(source)) { imageIds.set(source, images.length); images.push({ source, flipY: texture.flipY, near: Infinity }); }
     const entry = images[imageIds.get(source)];
-    if (x !== undefined) entry.near = Math.min(entry.near, Math.hypot(x - root.start.x, z - root.start.z));
+    if (x !== undefined) entry.near = Math.min(entry.near, fromStart(x, z));
     return imageIds.get(source);
   }
   function near(material, x, z) {
@@ -194,19 +199,21 @@ export function recordStreet(statics, root, shared) {
   for (const { object } of [...root.street.props, ...Object.values(root.graph.state.carTemplates)]) blend(object);
 
   let owner = null, ownerId = null;
-  function place(node, geometry, cell) {
+  function place(node, geometry, cell, near = Infinity) {
     const model = models.add(geometry);
-    modelUse[model] ??= { cells: new Set(), owner: ownerId };
+    modelUse[model] ??= { cells: new Set(), owner: ownerId, near };
+    modelUse[model].near = Math.min(modelUse[model].near, near);
     modelUse[model].cells.add(cell);
     placed.push({ node, cell, model });
   }
   const numbers = a => a.map(v => +v.toFixed(6));
   // Contact clouds repeat between props. The generator already rounds them to a millimetre.
   const clouds = new Map();
+  clouds.pack = new Packer();
   function contacts(value) {
     const n = value.length / 3, columns = Int16Array.from(value, (_, j) => Math.round(value[j % n * 3 + Math.floor(j / n)] * 1e3));
     const key = hash(new Uint8Array(columns.buffer), 2166136261) + ":" + n;
-    if (!clouds.has(key)) { clouds.set(key, nodes.length); nodes.push({ mm: main.add(columns) }); }
+    if (!clouds.has(key)) { clouds.set(key, nodes.length); nodes.push({ mm: clouds.pack.add(columns) }); }
     return [clouds.get(key)];
   }
   function encode(value) {
@@ -227,7 +234,7 @@ export function recordStreet(statics, root, shared) {
       const keys = value.length > 20 && value[0] && Object.getPrototypeOf(value[0]) === Object.prototype ? Object.keys(value[0]) : null;
       if (keys && value.every(row => { const own = Object.keys(row); return own.length === keys.length && keys.every(k => typeof row[k] === "number"); })) {
         node.keys = keys;
-        node.rows = main.add(Float64Array.from(value.flatMap(row => keys.map(k => row[k]))));
+        node.rows = main.add(Float32Array.from(value.flatMap(row => keys.map(k => row[k]))));
       } else node.a = value.map(encode);
     } else if (value.isBufferGeometry) place(node, value, "cast");
     else if (value instanceof Map) node.m = [...value].map(([k, v]) => [encode(k), encode(v)]);
@@ -280,7 +287,7 @@ export function recordStreet(statics, root, shared) {
       }
       if (value.isMesh) {
         const at = owner ?? world, cell = owner ? cellOf(at.x, at.z) : "always";
-        place(node, value.geometry, cell);
+        place(node, value.geometry, cell, owner || world.lengthSq() ? fromStart(world.x, world.z) : Infinity);
       }
       if (value.children.length) node.ch = value.children.map(encode);
       if (root.propObjects.has(value)) owner = null;
@@ -292,13 +299,43 @@ export function recordStreet(statics, root, shared) {
     return [id];
   }
 
+  // Ribbons and planting that run the length of the map are cut where cells meet.
+  function cut({ mesh, outward }) {
+    const { geometry } = mesh;
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    if (geometry.boundingSphere.radius < 110 || geometry.attributes.position.count < 600) return [{ mesh, outward }];
+    const world = geometry.clone().applyMatrix4(mesh.matrixWorld), { position } = world.attributes, parts = new Map();
+    const index = world.index?.array ?? Uint32Array.from({ length: position.count }, (_, j) => j);
+    for (let j = 0; j < index.length; j += 3) {
+      const corners = index.subarray(j, j + 3);
+      const key = cellOf((position.getX(corners[0]) + position.getX(corners[1]) + position.getX(corners[2])) / 3,
+        (position.getZ(corners[0]) + position.getZ(corners[1]) + position.getZ(corners[2])) / 3);
+      if (!parts.has(key)) parts.set(key, new Map());
+      const used = parts.get(key);
+      used.order ??= [];
+      for (const k of corners) { if (!used.has(k)) used.set(k, used.size); used.order.push(used.get(k)); }
+    }
+    return [...parts.values()].map(used => {
+      const piece = new Le(), kept = [...used.keys()];
+      for (const [name, attribute] of Object.entries(world.attributes)) {
+        const size = attribute.itemSize;
+        piece.setAttribute(name, new Qe(Float32Array.from({ length: kept.length * size }, (_, j) => attribute.array[kept[Math.floor(j / size)] * size + j % size]), size));
+      }
+      piece.setIndex(new Qe(Uint32Array.from(used.order), 1));
+      const part = new de(piece, mesh.material);
+      part.castShadow = mesh.castShadow;
+      part.receiveShadow = mesh.receiveShadow;
+      return { mesh: part, outward, always: true };
+    });
+  }
+
   // Group static placements by cell, draw range and material.
   const cells = new Map(), groups = [], groupIds = new Map(), at = new P(), size = new P();
-  for (const item of statics) {
-    const { mesh, outward } = item, m = mesh.matrixWorld.elements, geometry = mesh.geometry;
+  for (const { mesh, outward, always } of statics.flatMap(cut)) {
+    const m = mesh.matrixWorld.elements, geometry = mesh.geometry;
     if (!geometry.boundingSphere) geometry.computeBoundingSphere();
     const extent = geometry.boundingSphere.radius * mesh.matrixWorld.getMaxScaleOnAxis();
-    const range = classes.findIndex(([limit]) => extent < limit);
+    const range = always ? classes.length - 1 : classes.findIndex(([limit]) => extent < limit);
     at.copy(geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld);
     near(mesh.material, at.x, at.z);
     const blended = plain(mesh.material) && !geometry.attributes.color;
@@ -311,8 +348,9 @@ export function recordStreet(statics, root, shared) {
     const cellKey = cellOf(at.x, at.z) + (range < 3 ? "f" : "c");
     if (!cells.has(cellKey)) cells.set(cellKey, { library: new GeometryLibrary(), chunks: new Map() });
     const cell = cells.get(cellKey), chunkKey = groupIds.get(key) + ":" + range;
-    if (!cell.chunks.has(chunkKey)) cell.chunks.set(chunkKey, { group: groupIds.get(key), range, items: [], min: new P(1e9, 1e9, 1e9), max: new P(-1e9, -1e9, -1e9) });
+    if (!cell.chunks.has(chunkKey)) cell.chunks.set(chunkKey, { group: groupIds.get(key), range, near: Infinity, items: [], min: new P(1e9, 1e9, 1e9), max: new P(-1e9, -1e9, -1e9) });
     const chunk = cell.chunks.get(chunkKey);
+    chunk.near = Math.min(chunk.near, fromStart(at.x, at.z) - extent);
     size.setScalar(extent);
     chunk.min.min(at.clone().sub(size)); chunk.max.max(at.clone().add(size));
     chunk.items.push({ shape: cell.library.add(geometry), m, outward, tint: blended ? swatch(mesh.material) : 0 });
@@ -323,7 +361,7 @@ export function recordStreet(statics, root, shared) {
     for (const chunk of list.values()) {
       const center = chunk.min.clone().add(chunk.max).multiplyScalar(.5), radius = chunk.max.distanceTo(chunk.min) / 2;
       const limit = classes[chunk.range][1];
-      chunks.push([name, runs.length, chunk.group, ...[center.x, center.y, center.z, radius].map(v => +v.toFixed(2)), limit === Infinity ? 0 : limit]);
+      chunks.push([name, runs.length, chunk.group, ...[center.x, center.y, center.z, radius].map(v => +v.toFixed(2)), limit === Infinity ? 0 : limit, +(chunk.near < opening)]);
       runs.push([items.length, chunk.items.length]);
       chunk.items.sort((a, b) => a.shape - b.shape);
       items.push(...chunk.items);
@@ -347,10 +385,11 @@ export function recordStreet(statics, root, shared) {
   // A model seen in one cell ships with that cell. Shared ones ship with the prop that used them first.
   const packs = new Map(), slots = [], weight = new Map();
   for (const [model, { owner }] of modelUse.entries()) weight.set(owner, (weight.get(owner) ?? 0) + models.list[model].meta.n);
-  for (const [model, { cells, owner }] of modelUse.entries()) {
+  for (const [model, { cells, owner, near }] of modelUse.entries()) {
     const name = cells.size === 1 ? "p" + [...cells][0] : owner === null || weight.get(owner) < 2000 ? "common" : "m" + owner;
     if (!packs.has(name)) packs.set(name, new GeometryLibrary());
-    const { list } = packs.get(name);
+    const library = packs.get(name), { list } = library;
+    library.near = Math.min(library.near ?? Infinity, near);
     slots[model] = [name, list.length];
     list.push(models.list[model]);
   }
@@ -361,8 +400,9 @@ export function recordStreet(statics, root, shared) {
     const packer = new Packer();
     files[name] = packer.finish({ library: library.pack(packer) });
   }
+  files.contacts = clouds.pack.finish({});
   const ground = new Packer();
   files.ground = ground.finish({ field: ground.add(root.groundField.image.data) });
-  const index = { nodes, graph, groups, chunks, props: propIndex, packs: packNames, palette: main.add(Float32Array.from(palette.colors.flat())) };
+  const index = { nodes, graph, groups, chunks, props: propIndex, packs: packNames.map(name => [name, +(packs.get(name).near < opening)]), palette: main.add(Float32Array.from(palette.colors.flat())) };
   return { files, images, index, main, paths: usedPaths };
 }

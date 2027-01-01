@@ -1,6 +1,7 @@
 import { $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
 import { recordStreet } from "./street/record.js";
-import { restoreStreet } from "./street/restore.js";
+import { restoreStreet, startWorker } from "./street/restore.js";
+import { latticeNoise, paintSky } from "./sky.js";
 const sunlight = new P(0.49, 0.54, -0.78).normalize();
 const horizonHaze = 0xbcd4e9;
 const eveningSun = new P(.29, .225, -.88).normalize();
@@ -3723,10 +3724,11 @@ function Pd(i) {
     }
     return c;
   }
-  // Columns of tenths of a millimetre compress better than rows of floats.
+  // Columns of differences in tenths of a millimetre compress better than rows of floats.
   function record() {
     const rows = [...new Set([...t.values()].flat())].map(({ vertices, y }) => [...vertices.flat(), y]);
-    return Int32Array.from({ length: rows.length * 9 }, (_, j) => Math.round(rows[j % rows.length][Math.floor(j / rows.length)] * 1e4));
+    return Int32Array.from({ length: rows.length * 9 }, (_, j) => Math.round(rows[j % rows.length][Math.floor(j / rows.length)] * 1e4))
+      .map((value, j, all) => j ? value - all[j - 1] : value);
   }
   return { quad: s, rectangle: r, heightAt: a, clear: () => t.clear(), record };
 }
@@ -5018,20 +5020,15 @@ function addLeafLitter(world) {
 // play offline. Only base color is sRGB. Normal and packed AO/roughness
 // channels stay linear, including during mip generation.
 const masonry = new tn();
-// The textures exist at once so the street can refer to them. Their pixels follow.
+// The textures exist at once so the street can refer to them. Small versions
+// arrive before play and sharpen() swaps in the full ones.
 function prepareStreetMaterials() {
-  const jobs = [];
+  const maps = [];
   function load(key, color = false, map = new tn()) {
     if (color) map.colorSpace = Je;
     map.wrapS = map.wrapT = os;
     map.anisotropy = 8;
-    jobs.push((async () => {
-      const image = new Image();
-      image.src = `assets/${key}.webp`;
-      await image.decode();
-      map.image = image;
-      map.needsUpdate = true;
-    })());
+    maps.push([key, map]);
     return map;
   }
   function surface(material, name, repeat, strength) {
@@ -5043,7 +5040,15 @@ function prepareStreetMaterials() {
   surface(asphalt, "road", 7.3 / 4.4, .67);
   surface(pavers, "brick", 1.56 / 2.12, .77);
   Gx.map = load("plaster", true, masonry);
-  return Promise.all(jobs);
+  const show = suffix => Promise.all(maps.map(async ([key, map]) => {
+    const image = new Image();
+    image.src = `assets/${key}${suffix}.webp`;
+    await image.decode();
+    map.dispose();
+    map.image = image;
+    map.needsUpdate = true;
+  }));
+  return { dressed: show("-small"), sharpen: () => show("") };
 }
 
 // Linear RG8, neutral at 128. R holds contact (+) and polish (-), G distant shade (+).
@@ -28004,96 +28009,23 @@ function seededRandom(seed) {
   };
 }
 
-function latticeNoise(x, y) {
-  const ty = Math.floor(x),
-    iy = Math.floor(y);
-  const dx = x - ty,
-    dy = y - iy;
-  const sx = dx * dx * (3 - 2 * dx),
-    sy = dy * dy * (3 - 2 * dy);
-  function hash(a, b) {
-    let value = Math.imul(a, 1597334677) ^ Math.imul(b, 3812015801);
-    value = Math.imul(value ^ (value >>> 15), 2246822519);
-    return ((value ^ (value >>> 13)) >>> 0) / 4294967296;
-  }
-  return pn.lerp(
-    pn.lerp(hash(ty, iy), hash(ty + 1, iy), sx),
-    pn.lerp(hash(ty, iy + 1), hash(ty + 1, iy + 1), sx),
-    sy
-  );
-}
-
-function addAfternoonSky(scene, renderer, evening = false) {
-  const direction = evening ? eveningSun : sunlight;
-  const low = evening ? eveningAir.horizon : airHorizon;
-  const high = evening ? eveningAir.zenith : airZenith;
-  const glow = evening ? eveningAir.sunward : airSunward;
-  const width = 1024,
-    height = 512;
-  const visible = new Uint8Array(width * height * 4);
-  const radiance = evening ? null : new Float32Array(width * height * 4);
-  const limestone = new Zt(0x83705b).toArray();
-  const sunTint = new Zt(evening ? 0xfff4c6 : 0xffedcb).toArray();
-  const cloudBase = new Zt(evening ? 0x895d79 : 0xc3d1df).toArray();
-  const cloudLight = new Zt(evening ? 0xffba76 : 0xfff6e5).toArray();
-  const encode = value => value <= .0031308 ? value * 12.92 : 1.055 * Math.min(value, 1) ** (1 / 2.4) - .055;
-  for (let y = 0; y < height; y++) {
-    const altitude = Math.PI * ((y + 0.5) / height - 0.5);
-    const up = Math.sin(altitude),
-      radius = Math.cos(altitude);
-    const blueWeight = 1 - Math.exp(-Math.max(0, up) * (evening ? 3.8 : 6.4));
-    const groundWeight = 1 - Math.exp(Math.min(0, up) * 10);
-    for (let x = 0; x < width; x++) {
-      const azimuth = 2 * Math.PI * ((x + 0.5) / width - 0.5);
-      const dx = radius * Math.cos(azimuth),
-        dz = radius * Math.sin(azimuth);
-      const mu = pn.clamp(dx * direction.x + up * direction.y + dz * direction.z, -1, 1);
-      const sunDistance = Math.acos(mu);
-      const forwardLobe = (0.5 + 0.5 * mu) ** 4;
-      const aureole = Math.exp(-sunDistance * 13);
-      const disc = evening ? 1 - pn.smoothstep(sunDistance, .012, .019)
-                           : 1 - pn.smoothstep(sunDistance, 0.004, 0.012);
-      const scatter = 0.12 * Math.exp(-sunDistance * sunDistance * 11) * (1 - groundWeight);
-      let cloud = 0, cloudSun = 0;
-      if (up > 0.022) {
-        const u = (dx + 0.52 * dz) / (up + 0.18),
-          v = (dz - 0.28 * dx) / (up + 0.18);
-        const warp = latticeNoise(u * 1.6 - 4, v * 3.4 + 19);
-        const wisps =
-          0.43 * latticeNoise(u * 2.1 + warp, v * 3.7 + warp * 2) +
-          0.26 * latticeNoise(u * 5.1 + 8, v * 8 - 10) +
-          0.17 * latticeNoise(u * 11 - 4, v * 17) +
-          0.09 * latticeNoise(u * 23 + warp, v * 35) +
-          0.05 * latticeNoise(u * 50, v * 77);
-        // Thin sunlit margins, cooler dense cores. Fade the cloud sheet
-        // into the same air as the rooftops as it approaches the horizon.
-        const thickness = pn.smoothstep(wisps, 0.535, 0.795);
-        cloud = 0.75 * thickness * pn.smoothstep(up, 0.022, 0.16);
-        cloudSun = 0.72 - 0.46 * thickness + 0.28 * forwardLobe;
-      }
-      const terrain = up < 0 ? (latticeNoise(dx * 9 + 4, dz * 9 - 8) - 0.5) * 0.065 * groundWeight : 0;
-      const index = (y * width + x) * 4;
-      for (let channel = 0; channel < 3; channel++) {
-        const horizon = pn.lerp(low[channel], glow[channel], forwardLobe);
-        const zenith = high[channel] + glow[channel] * (0.16 * forwardLobe);
-        let color = pn.lerp(horizon, zenith, blueWeight);
-        color = pn.lerp(color, limestone[channel] + terrain, groundWeight);
-        color = pn.lerp(color, pn.lerp(cloudBase[channel], cloudLight[channel], cloudSun), cloud);
-        color = pn.lerp(color, sunTint[channel], Math.min(1, scatter + 0.45 * aureole + disc));
-        if (evening) color += glow[channel] * (.65 * aureole + 1.3 * scatter);
-        visible[index + channel] = Math.round(255 * encode(color));
-        if (radiance) radiance[index + channel] = color + (aureole * 0.48 + disc * 8) * sunTint[channel];
-      }
-      visible[index + 3] = 255;
-      if (radiance) radiance[index + 3] = 1;
-    }
-  }
+const skyColors = evening => ({
+  evening, direction: (evening ? eveningSun : sunlight).toArray(),
+  low: evening ? eveningAir.horizon : airHorizon,
+  high: evening ? eveningAir.zenith : airZenith,
+  glow: evening ? eveningAir.sunward : airSunward,
+  limestone: new Zt(0x83705b).toArray(),
+  sunTint: new Zt(evening ? 0xfff4c6 : 0xffedcb).toArray(),
+  cloudBase: new Zt(evening ? 0x895d79 : 0xc3d1df).toArray(),
+  cloudLight: new Zt(evening ? 0xffba76 : 0xfff6e5).toArray()
+});
+function addAfternoonSky(scene, renderer, { width, height, visible, radiance }) {
   const backdrop = new Ci(visible, width, height);
   backdrop.mapping = Ui;
   backdrop.colorSpace = Je;
   backdrop.magFilter = backdrop.minFilter = Oe;
   backdrop.needsUpdate = true;
-  if (evening) return backdrop;
+  if (!radiance) return backdrop;
   scene.background = backdrop;
 
   const source = new Ci(radiance, width, height, wn, Ke);
@@ -28376,8 +28308,10 @@ async function Hy() {
   r.shadow.radius = compact ? 1.3 : 2.4;
   i.add(r, r.target);
   const progress = document.getElementById("scene-progress");
+  const ask = startWorker("assets/worker.js");
+  const sky = ask({ sky: skyColors(false) }).then(painted => addAfternoonSky(i, e, painted));
   const arriving = restoreStreet({
-    base: "assets/", shared: bakedObjects(), scene: i, weatherStreet, setPalette,
+    base: "assets/", ask, sky, shared: bakedObjects(), scene: i, weatherStreet, setPalette,
     setGround(data) {
       groundField.image.data.set(data);
       groundField.needsUpdate = true;
@@ -28385,18 +28319,17 @@ async function Hy() {
     onProgress: value => { progress.value = value; }
   });
   painting = true;
-  addAfternoonSky(i, e);
   addDistantSkyline(i);
   i.environmentIntensity = .62;
-  asphalt.envMap = i.environment;
   asphalt.envMapIntensity = .22;
   const { dog: o, animate: l, portraitPose, gear } = Ad(i,true);
   const scenery = await arriving;
+  asphalt.envMap = i.environment;
   const { world, props: a, shopfronts, footObstacles } = scenery.street;
   restoreState(scenery.state);
   i.add(world);
   createParkFootball(i);
-  const around = Promise.all([scenery.surround(je(-1, Qd) - 3.81, Qd, 24), dressed]);
+  const around = Promise.all([scenery.open(), dressed]);
   const reflective = new Set([...carPaint, carGlass, alloy, chromeReflector, shopGlass,
     caseGlass, displayPane, displaySteel, jarGlass, jarLid, mirrorGlass, railingGlass, ...windowGlass, eyeFilm, eyePupil, wetNose, brass]);
   for (const material of reflective) material.userData.glossy = true;
@@ -28489,7 +28422,7 @@ async function Hy() {
   h.setSunset = enabled => {
     const evening = !!enabled;
     if (evening === (direction === eveningSun)) return;
-    if (evening) eveningBackdrop ??= addAfternoonSky(i, e, true);
+    if (evening) eveningBackdrop ??= addAfternoonSky(i, e, paintSky(skyColors(true)));
     i.background = evening ? eveningBackdrop : dayBackdrop;
     i.userData.sunset = evening;
     i.fog.color.setHex(evening ? eveningHaze : horizonHaze);
@@ -28524,7 +28457,7 @@ async function Hy() {
       // WebGL restores uploaded textures, but render targets lose their pixels.
       const restoreEvening = i.userData.sunset;
       if (restoreEvening) h.setSunset(false);
-      addAfternoonSky(i, e);
+      addAfternoonSky(i, e, paintSky(skyColors(false)));
       dayBackdrop = i.background;
       for (const material of skyLit) material.envMap = i.environment;
       for (const material of reflective) material.envMap = null;
@@ -28561,7 +28494,7 @@ async function Hy() {
   i.traverse(mesh => {
     if (mesh.material) (mesh.getWorldPosition(new P()).distanceTo(t.position) < 40 || mesh.parent === world ? opening : remaining).push(mesh);
   });
-  const later = [() => scenery.finish(), () => exerciseDogs.add(0), () => exerciseDogs.add(1), captureBlock];
+  const later = [() => Promise.all([sharpen(), scenery.finish()]), () => exerciseDogs.add(0), () => exerciseDogs.add(1), captureBlock];
   while (remaining.length) { const meshes = remaining.splice(0, 400); later.push(() => compile(meshes)); }
   (Promise.resolve(compile(opening)).then(() => { warmed = !s.isContextLost(); }),
     addEventListener("resize", w),
@@ -28635,8 +28568,12 @@ function restoreState(state) {
     [crownCasters, state.crownCasters], [turningGrills, state.turningGrills]]) for (const item of items) list.push(item);
   for (const [row, edges] of state.neighborhoodRows) neighborhoodRows.set(row, edges);
   const q = state.surfaces;
-  for (let j = 0, n = q.length / 9, at = k => q[k * n + j] / 1e4; j < n; j++)
+  for (let j = 1; j < q.length; j++) q[j] += q[j - 1];
+  const count = q.length / 9;
+  for (let j = 0; j < count; j++) {
+    const at = k => q[k * count + j] / 1e4;
     Yr.quad([[at(0), at(1)], [at(2), at(3)], [at(4), at(5)], [at(6), at(7)]], at(8));
+  }
   for (const { from, to, vertical, line } of state.walks) localWalks.push([from, to, x => {
     let low = 0, high = line.length / 2 - 1;
     while (high - low > 1) {
@@ -28665,9 +28602,9 @@ if (BAKE) globalThis.bakeStreet = shared => {
   return recordStreet(statics, { start: { x: je(-1, Qd) - 3.81, z: Qd }, street, graph: { street, state: captureState() },
     propObjects: new Set(street.props.map(prop => prop.object)), paletteMaterial, environment, groundField }, shared);
 };
-const dressed = prepareStreetMaterials();
+const { dressed, sharpen } = prepareStreetMaterials();
 if (BAKE) globalThis.dressed = dressed;
-else dressed.then(Hy).catch(error => {
+else Hy().catch(error => {
   document.getElementById("scene-loading").hidden = true;
   document.getElementById("scene-error").hidden = false;
   console.error(error);

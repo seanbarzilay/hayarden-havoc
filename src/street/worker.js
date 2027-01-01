@@ -1,31 +1,38 @@
 // Downloads street packs and expands placements into merged vertex buffers.
-import { openPack, strides } from "./pack.js";
+import { paintSky } from "../sky.js";
+import { flags, openPack, strides } from "./pack.js";
 
 const packs = new Map();
 function load(name) {
   if (!packs.has(name)) packs.set(name, openPack(name + ".bin.gz").then(pack => {
     const { library } = pack.head, streams = {};
-    for (const key in library) if (key !== "shapes") streams[key] = pack.view(library[key]);
+    for (const key in library) streams[key] = pack.view(library[key]);
     const cursor = Object.fromEntries(Object.keys(strides).map(key => [key, 0]));
     const take = (key, count) => {
       const array = streams[key].subarray(cursor[key], cursor[key] += count), stride = strides[key];
       if (key !== "wide") for (let j = stride; j < count; j++) array[j] += array[j - stride];
       return array;
     };
-    const shapes = library.shapes.map(({ n, i, wide, p, uv, c, palette, sphere, long }) => ({
-      n, p, sphere, uvRange: uv,
-      position: take(wide ? "wide" : "position", n * 3), normal: take("normal", n * 3),
-      uv: uv && take("uv", n * 2), color: c && take("color", n * 3), palette: palette && take("palette", n),
-      joint: sphere && take("joint", n * 4), weight: sphere && take("weight", n * 4),
-      index: take(long ? "index32" : "index", i)
-    }));
+    const { info, bounds } = streams, shapes = [];
+    let bound = 0;
+    for (let j = 0; j < info.length; j += 3) {
+      const n = info[j], has = Object.fromEntries(flags.map((key, bit) => [key, info[j + 2] >> bit & 1]));
+      const range = count => bounds.subarray(bound, bound += count);
+      shapes.push({
+        n, p: has.p && range(6), uvRange: has.uv && range(3), sphere: has.sphere && range(4),
+        position: take(has.wide ? "wide" : "position", n * 3), normal: take("normal", n * 3),
+        uv: has.uv && take("uv", n * 2), color: has.c && take("color", n * 3), palette: has.palette && take("palette", n),
+        joint: has.sphere && take("joint", n * 4), weight: has.sphere && take("weight", n * 4),
+        index: take(has.long ? "index32" : "index", info[j + 1])
+      });
+    }
     return { ...pack, shapes };
   }));
   return packs.get(name);
 }
 function point(shape, j, out) {
   const { position, p } = shape;
-  for (let k = 0; k < 3; k++) out[k] = p ? p[k] + position[3 * j + k] * p[3] : position[3 * j + k];
+  for (let k = 0; k < 3; k++) out[k] = p ? p[k] + position[3 * j + k] * p[3 + k] : position[3 * j + k];
 }
 
 function single(shape) {
@@ -93,7 +100,11 @@ function merge({ head, view, shapes }, run, { uv: needsUV, blended }) {
   return out;
 }
 
-onmessage = async ({ data: { id, pack, run, group } }) => {
+onmessage = async ({ data: { id, sky, pack, run, group } }) => {
+  if (sky) {
+    const result = paintSky(sky);
+    return postMessage({ id, result }, [result.visible.buffer, result.radiance.buffer]);
+  }
   const loaded = await load(pack);
   const result = group ? [merge(loaded, run, group)] : loaded.shapes.map(single);
   if (!group) packs.delete(pack);
