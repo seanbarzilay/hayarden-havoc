@@ -13,7 +13,9 @@ const themes = {
   crab: { file: "crab", accent: 19.97 },
   owl: { file: "owl", accent: 11.97 },
   boar: { file: "boar", accent: 15.97 },
-  moth: { file: "moth", accent: 11.97 }
+  moth: { file: "moth", accent: 11.97 },
+  rhino: { file: "rhino", accent: 19.97 },
+  ray: { file: "ray", accent: 15.97 }
 };
 export function createBattleScore(context, output) {
   let theme = themes.goose, clip, loading, voice, phase = 0, elapsed = 0, muted = false;
@@ -48,7 +50,8 @@ export function createBattleScore(context, output) {
           if (!response.ok) throw Error(response.status);
           return response.arrayBuffer();
         })
-        .then(data => ctx.decodeAudioData(data))
+        // Callback form also supports WebKit versions without a decode promise.
+        .then(data => new Promise((resolve,reject)=>ctx.decodeAudioData(data,resolve,reject)))
         .then(buffer => {
           // A gauntlet transition can happen while the previous track decodes.
           if (loading !== request) return;

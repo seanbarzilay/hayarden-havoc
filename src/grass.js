@@ -2,6 +2,7 @@
 // coordinates so the greener and drier patches stay put at every distance.
 import { Ar as Standard, Le as Geometry, se as Attribute, lr as Instances,
   en as DoubleSide } from "./three.js";
+import { meadow } from "./meadow.js";
 
 const moisture = `
   uniform sampler2D turfNoise;
@@ -162,6 +163,7 @@ export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog
   const trail=dog.clone();
   let last=wind.value;
   const geometry=tuftGeometry(),mat=shootMaterial(noise,wind,dog,trail,range);
+  const updateFlowers=meadow(scene,wind,dog,range,compact);
   const cover=parkCover(map),pool=[],radius=Math.ceil(range/side),slots=radius*2+1;
   const reach=[1,.71,.48],amount=[capacity/8,capacity/4,capacity*5/8];
   // Only generate blades where there is turf. In the smaller gardens the
@@ -231,22 +233,26 @@ export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog
     else if(!trail.equals(dog))trail.copy(dog);
     last=wind.value;
     const cx=Math.floor(camera.x/side),cz=Math.floor(camera.z/side);
+    let changed=false;
     for(let a=cx-radius;a<=cx+radius;a++)for(let b=cz-radius;b<=cz+radius;b++){
       const x=a*side,z=b*side,key=((a%slots+slots)%slots)*slots+(b%slots+slots)%slots;
       const d=Math.hypot(Math.max(0,Math.abs(camera.x-x-side/2)-side/2),
         Math.max(0,Math.abs(camera.z-z-side/2)-side/2));
       let tile=pool[key];
-      if(d>range){if(tile)tile.visible=false;continue;}
+      if(d>range){if(tile?.visible){tile.visible=false;changed=true;}continue;}
       if(!tile||tile.x!==x||tile.z!==z){
         const plot=bounds.find(p=>x>=p.x0&&x<p.x1&&z>=p.z0&&z<p.z1);
         const areas=verges.areas.get(a*4096+b);
-        if(!plot&&!areas){if(tile)tile.visible=false;continue;}
+        if(!plot&&!areas){if(tile?.visible){tile.visible=false;changed=true;}continue;}
         if(!tile)tile=pool[key]=makeTile();
         populate(tile,x,z,plot?.height,areas);
+        changed=true;
         tile.boundingSphere.center.set(x+side/2,.16,z+side/2);
       }
       tile.count=tile.bands[d<range*reach[2]?2:d<range*reach[1]?1:0];
+      if(tile.visible!==(tile.count>0))changed=true;
       tile.visible=tile.count>0;
     }
+    if(changed)updateFlowers(pool);
   };
 }
