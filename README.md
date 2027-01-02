@@ -146,7 +146,7 @@ Custom relays keep a best total and stage times for each code. Replays show how 
 
 ## Menu and activities
 
-Press **Esc** or tap **Menu** during play. Choose **Golden hour** for long shadows or **Moonlight** for a night walk. Turn the active setting off to return to daylight. **Rain** adds overcast skies, falling drops, puddles and rain sounds. Passing vehicles leave tracks and throw up spray. Barks echo off nearby buildings. Listen for changes in the dog’s paw sounds as he moves from pavement to park grass and the lake boardwalk. Rain works at any time of day. In clear weather, shafts of light show through gaps between trees and buildings. Windows along the skyline light up at night. **Dog companion** brings a smaller tricolor dog who follows you on land and reacts when you bark. **Badges** tracks 139 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
+Press **Esc** or tap **Menu** during play. Choose **Golden hour** for long shadows or **Moonlight** for a night walk. Turn the active setting off to return to daylight. **Rain** adds overcast skies, falling drops, puddles and rain sounds. Passing vehicles leave tracks and throw up spray. Barks echo off nearby buildings. Listen for changes in the dog’s paw sounds as he moves from pavement to park grass and the lake boardwalk. Rain works at any time of day. In clear weather, shafts of light show through gaps between trees and buildings. Windows along the skyline light up at night. **Dog companion** brings a smaller tricolor dog who follows you on land and reacts when you bark. **Badges** tracks 145 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
 
 **Photo mode** freezes the action. Drag or use the arrow keys to orbit, zoom with the slider or wheel and use **Turn around** for the opposite view. Toggle **Look here** to have him turn toward the camera with a slight head tilt. Toggle it again to restore his original pose. Zoom all the way in for a portrait. **Save PNG** captures the street and dog with attribution. The grid and controls stay out of the photo. Pedestrians standing between the lens and the dog are hidden for that shot.
 
@@ -171,9 +171,9 @@ Tap the clock to see course options. Visiting another destination ends the curre
 
 ## Stats & weapons
 
-Choose **Stats & weapons** on the title screen, press **I** in play or tap the level under the life bar. The character screen pauses the action. Choose from 72 weapons and compare reach, stamina cost, damage and attack time. Wild Fangs, Bronze Sword and Reed Bow are available immediately. Level rewards run through level 17. Four weapons unlock by winning duels in the outer districts and at the Safari.
+Choose **Stats & weapons** on the title screen, press **I** in play or tap the level under the life bar. The character screen pauses the action. Choose from 78 weapons and compare reach, stamina cost, damage and attack time. Wild Fangs, Bronze Sword and Reed Bow are available immediately. Level rewards run through level 17. Six weapons unlock by winning duels in the outer districts and at the Safari.
 
-Gain 25 XP for a street enemy, 55 XP for an elite and 30 XP the first time you clear each mission. Bosses award 125–625 XP and finishing Twenty-one Crowns adds 200 more. Each level up to 30 gives one point to spend. Refund all points for free to try another build.
+Gain 25 XP for a street enemy, 55 XP for an elite and 30 XP the first time you clear each mission. Bosses award 125–675 XP and finishing Twenty-three Crowns adds 200 more. Each level up to 30 gives one point to spend. Refund all points for free to try another build.
 
 | Attribute | Each point adds |
 | --- | --- |
@@ -184,7 +184,7 @@ Gain 25 XP for a street enemy, 55 XP for an elite and 30 XP the first time you c
 
 Each attribute accepts up to ten points. Enemy life and damage increase with your level. Your character, equipment, contracts and records save in this browser when storage is available.
 
-The dog carries 66 weapons in his mouth. He plants his paws before a swing, lunges into a bite and recoils after a shot. Jaw closure and the end of a thrust line up with the hit. The bow, crossbow, sling, orb and Sun Disc keep their separate mounts.
+The dog carries 72 weapons in his mouth. He plants his paws before a swing, lunges into a bite and recoils after a shot. Jaw closure and the end of a thrust line up with the hit. The bow, crossbow, sling, orb and Sun Disc keep their separate mounts.
 
 **F**, left click or the touch attack button uses your equipped weapon in Free roam and boss battles. Try the Gate Shield to block during a bash, the Sun Disc to hit on the way back, or the Ember Staff to charge a bolt with a bark. Weapon descriptions explain each special move. Timed games and missions retain their usual bite controls.
 
@@ -234,10 +234,16 @@ The dog carries 66 weapons in his mouth. He plants his paws before a swing, lung
 | Comet Pick | 16 | Bark and jump in either order to charge a triple-damage hit. A paddle counts as a jump. |
 | Mamba Blowpipe | 16 | Hit the same target within two seconds to add half the base damage per hit, up to 2.5 times the original damage. |
 | Solstice Staff | 17 | Alternate between four seconds of double damage and four seconds of healing nine life per hit. |
+| Hornbill Hatchet | 5 | Deal double damage during enemy recovery or a boss stagger. |
+| Impala Spurs | 8 | Stomp within three seconds of a hit for triple stomp damage and 25 stamina. |
+| Honeyguide Flute | 12 | Three hits plant nectar. Enter the green circle for 16 life and 20 stamina. |
+| Fever Dart | 16 | Mark the nearest enemy’s position for a delayed explosion. |
 | Opal Plume | Defeat Opal Peacock | Strike and move away. Two more pulses hit for 21 damage each where you stood. |
 | Orchid Sickles | Defeat Orchid Mantis | Land up to three cuts, then dodge to spend the banked cuts as free double-damage attacks. |
 | Mane Cleaver | Defeat Savanna King | Bark for double damage until you take a hit or three seconds pass. Recharges in eight seconds. |
 | Ivory Rampart | Defeat Ivory Matriarch | Land a stomp to absorb 65% of the next blow. Your next bash deals that much extra damage. |
+| Acacia Crown | Defeat Thorn Monarch | Hit with a bark to guard for two seconds. Halve the next blow and spray thorns. |
+| Stripe Sabres | Defeat Stripe Tempest | Land moving cuts to bank three stripes. Strike from a standstill for 28 extra damage per stripe. |
 
 ## Boss hunts and wildlife contracts
 
@@ -266,8 +272,10 @@ Choose **Boss hunts** from the title, Play menu or Objectives. Pick a portrait f
 | Orchid Mantis | David Park | Violin and drums | Run clear of each pink cross. The next cut targets your new position. |
 | Savanna King | Lion Range | Galloping strings and brass | Bark during the Solar Roar countdown or run behind the lion. The safe zone shrinks below half life. |
 | Ivory Matriarch | Elephant Yard | Drums, woodwinds and marimba | Jump the moving line of Rift Roll. Below half life, jump again on its return. |
+| Thorn Monarch | Acacia Glade | Strings, balafon and horns | Leave the thorn circle. Below half life, return when the centre turns green. |
+| Stripe Tempest | Zebra Plain | Galloping strings, drums and brass | Dodge into the green lane. Below half life, switch lanes before the lightning returns. |
 
-The quarry, ruins, apiary, ridge, wind court, foundry, grove, wharf, observatory, mill, lantern garden, basalt yard, aurora terrace, bell pavilion and eclipse gate are fictional arenas connected to the neighborhood streets. The Stag, Owl, Moth, Ray, Lynx, Mantis and Savanna King fights switch to moonlight and restore your chosen lighting when you leave. The Leviathan fight takes place on the lake inside a ring of floating buoys.
+The quarry, ruins, apiary, ridge, wind court, foundry, grove, wharf, observatory, mill, lantern garden, basalt yard, aurora terrace, bell pavilion and eclipse gate are fictional arenas connected to the neighborhood streets. The Stag, Owl, Moth, Ray, Lynx, Mantis, Savanna King and Stripe Tempest fights switch to moonlight and restore your chosen lighting when you leave. The Leviathan fight takes place on the lake inside a ring of floating buoys.
 
 The camera locks onto the boss. Use **A/D** to circle and **W/S** to close the gap or back off. The stick does both on touchscreens. Watch the red ground markings before the attack lands.
 
@@ -277,31 +285,33 @@ The camera locks onto the boss. Use **A/D** to circle and **W/S** to close the g
 - Each boss changes attacks at half life. Each fight has its own original music. The score changes at half life, with a second movement for Mother Goose and a faster reprise for each of the other bosses. **Boss music** on the hunt screen controls it separately from the main mute button.
 - **Retry** restarts the fight. **Menu → Leave arena** returns you to the arena entrance. Defeat Mother Goose to unlock the Lake Gold collar. Each boss has a separate badge for winning without using a biscuit.
 
-**Twenty-one Crowns** challenges you to win all twenty-one fights in order. Carry over your life and biscuits, recovering up to 25 life and one biscuit after each victory. The game saves your best times after four, six, seven, nine, eleven, thirteen, fifteen, seventeen, nineteen and twenty-one wins, including records from earlier versions. Defeat restarts the rush from the first boss.
+**Twenty-three Crowns** challenges you to win all twenty-three fights in order. Carry over your life and biscuits, recovering up to 25 life and one biscuit after each victory. The game saves your best times after four, six, seven, nine, eleven, thirteen, fifteen, seventeen, nineteen, twenty-one and twenty-three wins, including records from earlier versions. Defeat restarts the rush from the first boss.
 
-Open **Wildlife contracts** to travel near any of 70 species. Run under the Caracal’s leap, jump the Eurasian Badger’s earth wave or the Starred Agama’s tail sweep, and sidestep the Mountain Gazelle’s kick. Back away from the Spur-winged Lapwing’s dive. Stay close to the Marbled Polecat to avoid its spray. Back away from the Striped Hyena’s second snap and the White Stork’s three strikes. Sidestep the Arabian Oryx’s horns or the Deathstalker’s venom. Jump the Cape Hare’s zigzag kicks and get close under the Indian Peafowl’s fan.
+Open **Wildlife contracts** to travel near any of 78 species. Run under the Caracal’s leap, jump the Eurasian Badger’s earth wave or the Starred Agama’s tail sweep, and sidestep the Mountain Gazelle’s kick. Back away from the Spur-winged Lapwing’s dive. Stay close to the Marbled Polecat to avoid its spray. Back away from the Striped Hyena’s second snap and the White Stork’s three strikes. Sidestep the Arabian Oryx’s horns or the Deathstalker’s venom. Jump the Cape Hare’s zigzag kicks and get close under the Indian Peafowl’s fan.
 
 Jump the Eurasian Otter’s slide. Back away from the Greater Flamingo’s kick and the Fennec Fox’s flanking pounce. Sidestep both dives from the Peregrine Falcon, run forward under the Rose-ringed Parakeet’s seeds or move diagonally to escape the Fire Salamander’s venom.
 
 Jump over the Coypu’s rush and back away from the Great White Pelican’s bill. Sidestep the Greater Egyptian Jerboa’s three landings. Run under the European Roller’s dive, retreat from the Emperor Dragonfly’s spiral and cut diagonally through the Desert Monitor’s spray.
 
-The eight outer district contracts have three encounters each. Jump over the Common Genet’s tail or the Giant African Millipede’s rush. Back away from the South American Coati’s dirt spray and the Reticulated Giraffe’s swinging neck. Dodge outside the Barbary Sheep’s hook. Sidestep the Secretarybird’s stamps and the Desert Locust’s landing, and move diagonally through the Keel-billed Toucan’s fruit volley.
+The first eight outer district contracts have three encounters each. Jump over the Common Genet’s tail or the Giant African Millipede’s rush. Back away from the South American Coati’s dirt spray and the Reticulated Giraffe’s swinging neck. Dodge outside the Barbary Sheep’s hook. Sidestep the Secretarybird’s stamps and the Desert Locust’s landing, and move diagonally through the Keel-billed Toucan’s fruit volley.
 
 The six earlier Safari contracts each have three encounter sites. Back away from the Red Panda’s claws, sidestep both Ring-tailed Lemur pounces and dodge the Plains Zebra’s double kick from the side. Jump the Grey Crowned Crane’s low wing sweep, sidestep the Nine-banded Armadillo’s roll and close in under the Malayan Tapir’s water jets.
 
-The Safari adds eight contracts at 24 sites. Sidestep the Cheetah’s sprint and the Greater Kudu’s two bounds. Back away from the African Wild Dog’s bite and the Common Ostrich’s kicks. Dodge outside the Cape Buffalo’s curve. Run under the Olive Baboon’s fruit barrage, move diagonally through the Hippopotamus’s splashes and jump over the Nile Crocodile’s tail.
+Eight more Safari contracts span 24 sites. Sidestep the Cheetah’s sprint and the Greater Kudu’s two bounds. Back away from the African Wild Dog’s bite and the Common Ostrich’s kicks. Dodge outside the Cape Buffalo’s curve. Run under the Olive Baboon’s fruit barrage, move diagonally through the Hippopotamus’s splashes and jump over the Nile Crocodile’s tail.
+
+At the Safari, run underneath the Dromedary Camel’s spray, sidestep the Common Warthog and watch for the Serval’s return pounce. Back away from the Red Kangaroo’s double kick and the Southern Cassowary’s raking claw. Jump the Giant Anteater’s sweep. In the outer districts, jump the Red-eared Slider’s turning shell and move diagonally through the Eurasian Jay’s acorns.
 
 The arrow points toward your target. Watch for a warning ring or lane, then attack, bark or land a jump nearby. Each enemy you drive away restores life and gives a biscuit if you have fewer than three. These supplies are separate from the 20 collectible treats. Life gradually returns out of combat. Respawning after a wildlife defeat returns you to the shops at #94. Wildlife pauses during missions, time trials and boss battles.
 
 ## Exploring the neighborhood
 
-Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 132 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
+Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 142 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
 
 The minimap keeps north at the top. Drag the map to pan. Pinch, scroll or tap **+** and **−** to zoom. Choose **Find me** to center on your dog, or **Full map** to see the entire city. The gold arrow shows which way the dog faces. Press **M** to pause, then pick a place or tap a street. Visited places have blue-gray dots and check marks in the list. Pick **Nearest unvisited place** to work toward the City guide badge. The mint marker shows the direction and straight-line distance to your waypoint. In Free roam you can also choose **Jump here** for a named destination.
 
 The [outer districts](map/README.md) add 40 destinations along 121 km of mapped roads and paths in Ramat Gan and neighboring communities. Head north on HaYarden to leave the original neighborhood on foot. For a shorter visit, use **Jump to…** to start on Sderot Jerusalem, HaMeri or Ben Gurion. Visit Givatayim Park, David Park and HaTefuzot Garden for **Garden walk**. Visit all 40 new landmarks for **Beyond HaYarden**.
 
-Follow the entrance road south from National Park or choose **Free roam → Jump to… → Ramat Gan Safari**. Watch the zebras, giraffes, gazelles, rhinos and wildebeest graze. The herds react to the dog and are separate from the wildlife contracts. Walk through the gaps between timber fences or jump over the rails. Swim at the Watering hole, the pond by the visitor centre or Kofer pond. Visit all nine Safari stops for **Safari field trip**. The two boss arenas have their own gold crowns.
+Follow the entrance road south from National Park or choose **Free roam → Jump to… → Ramat Gan Safari**. Look for zebra, giraffe, gazelle, rhino, wildebeest, oryx, eland, buffalo and ostrich groups along the drive. Watch the lion prides and elephant families, or stop by the ponds for hippos and flamingos. The herds react to the dog and are separate from the wildlife contracts. Walk through the gaps between timber fences or jump over the rails. Swim at the Watering hole, the pond by the visitor centre or Kofer pond. Visit the nine original Safari stops for **Safari field trip**. Find all eight new lookouts for **Animal tracker**, including Little Australia, Goat yard and Monkey grove. Each of the four Safari boss arenas has a gold crown.
 
 Choose **Objectives → Souvenir hunt** for a list of 12 keepsakes. Pick a missing souvenir to travel to the area and follow the map pin. The collection is saved on this device.
 
@@ -565,13 +575,13 @@ The [park’s directions](https://www.nprg.co.il/contact) and [visitor informati
 
 ### Cars and pedestrians
 
-The expanded map has 233 moving vehicles, 416 parked cars and 301 pedestrians, plus shopkeepers and 16 people seated in pairs. The seated characters take turns looking at one another and gesturing, drawing on [research on gaze during conversation](https://pmc.ncbi.nlm.nih.gov/articles/PMC4550266/).
+The original streets and National Park have 233 vehicles on fixed routes. Another 359 lanes carry traffic through the outer districts, side streets and the Safari drive. Vehicles beyond the camera continue on a timetable. Near the dog they brake for traffic, react to obstacles and take damage. Pedestrians walk alone or in pairs, carry shopping bags and react to the dog. The seated characters take turns looking at one another and gesturing, drawing on [research on gaze during conversation](https://pmc.ncbi.nlm.nih.gov/articles/PMC4550266/).
 
 Seven helmeted commuter cyclists share six circuits. Two ride the promenade between HaYarden and the playground. The others ride near #94 and along the broad northern sidewalks. Four original outfit and bicycle combinations include moving spoke reflectors, cranks, linked knees and feet, plus steering and turn lean. Riders react to barking, steer around walkers where space allows and slow down at tight passes. They are ambient actors without hard collisions, so the dog can still run into them. These are gameplay routes, not real-world cycling directions.
 
 Street cats rest near the shops and gardens. They turn toward the dog, then scatter along clear paths when startled.
 
-A single-decker bus travels south on HaYarden. The blue front, signs and handrails draw on [line 67 in Ramat Gan](https://www.ynetnews.com/tech-and-digital/article/hyuiffep11x) and [Gush Dan bus photographs](https://news.walla.co.il/item/3209529). The bus has an original livery and follows the through lane without scheduled stops. The parked fleet uses fictional numbers based on [Israeli registration plates](https://www.olavsplates.com/israel.html), with rear window heater grids, occasional folding sunshades and [period inspection stickers](https://www.calcalist.co.il/local_news/car/article/byhprj5zn).
+Single-decker buses travel in both directions on HaYarden, Moshe Dayan and the National Park approaches. In the outer districts, watch for buses on Ben Gurion, Sderot Jerusalem, Weizmann and HaMaavak. The blue front, signs and handrails draw on [line 67 in Ramat Gan](https://www.ynetnews.com/tech-and-digital/article/hyuiffep11x) and [Gush Dan bus photographs](https://news.walla.co.il/item/3209529). Buses slow down beside selected shelters and pause for passengers. The destination displays and service patterns are fictional. The parked fleet uses fictional numbers based on [Israeli registration plates](https://www.olavsplates.com/israel.html), with rear window heater grids, occasional folding sunshades and [period inspection stickers](https://www.calcalist.co.il/local_news/car/article/byhprj5zn).
 
 The vehicle mix draws on [Auto's Israeli registration rankings for 2020](https://www.auto.co.il/articles/car-news/local-news/134203/) and [Autoboom's 2022 market report](https://autoboom.co.il/en/magazine/israeli-car-market-results-of-2022). The game builds its own meshes for body panels, glazing, wheels, interiors and lamps. The four designs below approximate the proportions and details of cars common around the dates of the reference panoramas.
 

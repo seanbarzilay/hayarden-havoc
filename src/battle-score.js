@@ -21,7 +21,9 @@ const themes = {
   peacock: { file: "peacock", accent: 19.97 },
   mantis: { file: "mantis", accent: 15.97 },
   lion: { file: "lion", accent: 19.97 },
-  elephant: { file: "elephant", accent: 15.97 }
+  elephant: { file: "elephant", accent: 15.97 },
+  giraffe: { file: "giraffe", accent: 23.93 },
+  zebra: { file: "zebra", accent: 25.51 }
 };
 export function createBattleScore(context, output) {
   let theme = themes.goose, clip, loading, voice, phase = 0, elapsed = 0, muted = false;

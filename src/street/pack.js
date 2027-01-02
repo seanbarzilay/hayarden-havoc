@@ -4,8 +4,8 @@ const arrays = { Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uin
 export async function download(url) {
   for (let pause = 500; ; pause *= 2) {
     try {
-      // The second pack format pairs merged geometry with damage spans.
-      const response = await fetch(url + "?v=4");
+      // Only the main pack changed when destination boards became swappable.
+      const response = await fetch(url + (url.endsWith("/street.pack") ? "?v=5" : "?v=4"));
       if (!response.ok) throw Error(`${url}: ${response.status}`);
       return response;
     } catch (error) {

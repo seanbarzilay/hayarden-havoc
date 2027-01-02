@@ -3,6 +3,9 @@ import {Ms as Shape, br as ShapeGeometry, dt as Point, Le as Geometry, se as Att
   lr as Instances, en as DoubleSide} from "./three.js";
 import {safariMap as map, safariSites, safariRails, populateSafari} from "./safari-map.js";
 import {safariFlora} from "./safari-flora.js";
+import {createPride} from "./safari-pride.js";
+import {createSafariPonds} from "./safari-ponds.js";
+import {createSafariZoo,zooSites} from "./safari-zoo.js";
 import {createSafariHerds} from "./safari-herds.js";
 import {addSafariLandmarks} from "./safari-landmarks.js";
 import {dressLake} from "./lake.js";
@@ -82,7 +85,7 @@ function paddocks(root){
 }
 
 export function createSafari(scene,compact,courts,posts,materials){
-  const sites=populateSafari(courts,posts);
+  const sites=populateSafari(courts,posts,zooSites);
   const root=new Group();
   root.name="Ramat Gan Safari";
   root.visible=false;
@@ -104,11 +107,17 @@ export function createSafari(scene,compact,courts,posts,materials){
     paddocks(root);
     const updatePlants=safariFlora(root,sites.flora,compact);
     const updateHerds=createSafariHerds(root,sites.herds,compact);
+    const updatePride=createPride(root,sites.pride,compact);
+    const updatePonds=createSafariPonds(root,compact);
+    const updateZoo=createSafariZoo(root,compact);
     const updateSites=addSafariLandmarks(root,safariSites,compact);
     return (eye,time,reduced,dog)=>{
       const night=!!scene.userData.night;
       updatePlants(eye,time,reduced,night);
       updateHerds(eye,time,reduced,dog);
+      updatePride(eye,time,reduced,dog);
+      updatePonds(eye,time,reduced,dog);
+      updateZoo(eye,time,reduced,dog);
       updateSites(eye,night);
     };
   }

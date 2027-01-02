@@ -126,4 +126,139 @@ export const south = {
   349690166: { floors:3, color:0xeaeae6, style:"frame", front:118, shop:false, bay:3.1, trim:0xf4f2eb },
   // https://www.google.com/maps/@?api=1&map_action=pano&pano=tDMLJuiDnoPbmdRwZ-jBXQ&heading=120&pitch=30
   349690814: { floors:3, color:0xdccab5, style:"plain", front:298, shop:false, bay:3.8, trim:0xe8dccb },
+
+  // HaHavatselet, south side. Enclosed upper gallery over a recessed porch,
+  // then a white pair under red tiles and a sand-coloured recessed stairwell.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=MaMIwaamkMQCwHpfwfCjOw&heading=201&pitch=18
+  266079542: { floors:2, color:0xd6c5ab, style:"shutter", front:20, shop:false, bay:4.2, trim:0xe2ded6 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=B4DDXQGyHCaEOVwV_Jnq-A&heading=198&pitch=18
+  266079663: { floors:2, color:0xe4e0d6, style:"house", front:20, shop:false, bay:3.5, trim:0xa27860 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=7tqq9A3UruopgMHC4Enb3g&heading=192&pitch=18
+  266079613: { floors:2, color:0xd2c0aa, style:"plain", front:19, shop:false, bay:3.3, trim:0xf1e9db },
+  // Across the road, a long ochre block with horizontal bands of shutters.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=wrQH1nmxPkUba88JixKquQ&heading=6&pitch=18
+  266079568: { floors:3, color:0xcfba9e, style:"shutter", front:199, shop:false, bay:3.8, trim:0xe1dbcc },
+
+  // Harel, west side from Aluf David. Dark blinds and raw concrete set into
+  // white walls, then a cream upper storey cantilevered over a garden.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=HytSpgUnl0MWn65NimrzKg&heading=279&pitch=11
+  349684774: { floors:2, color:0xf2f0e9, style:"plain", front:104, shop:false, bay:3.7, trim:0x373835 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=2fFpvqUV7T57kVNCAooMAw&heading=282&pitch=11
+  349684587: { floors:2, color:0xeee6d5, style:"plain", front:104, shop:false, bay:3.5, trim:0xbcb7ac },
+  // Paired projecting window guards under tiled eaves. The next house has
+  // a narrow red fascia and small white shutters above a high hedge.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=6Cby9K-V8t90GyhiQnp68A&heading=276&pitch=11
+  349684625: { floors:2, color:0xddd6c7, style:"house", front:104, shop:false, bay:3.1, trim:0xa48169 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=KxxjiOPHMaEEusbGahOXag&heading=286&pitch=11
+  349684667: { floors:2, color:0xe7e1d6, style:"plain", front:104, shop:false, bay:3.6, trim:0x985940 },
+  // Flat parapet with deep-set square openings above the entrance steps.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=qzJH2yiNyATcoN-9lulv5g&heading=290&pitch=11
+  349684776: { floors:2, color:0xece5d9, style:"plain", front:104, shop:false, bay:3.3, trim:0xd9c9b4 },
+  // Low blue-grey house with a projecting flat roof behind a slatted fence.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=vjmm91LpNjCMngPvpQSfVg&heading=292&pitch=11
+  349684559: { floors:1, color:0xa3acb3, style:"plain", front:104, shop:false, bay:3.9, trim:0x77838b },
+
+  // Harel, east side. The corner site was under construction.
+  // Model the tiled wing and count the taller rear section as a second level.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=HytSpgUnl0MWn65NimrzKg&heading=91&pitch=11
+  349684582: { floors:2, color:0xb9afa0, style:"house", front:284, shop:false, bay:3.2, trim:0x985f4e },
+  // White pair with slit windows and striped awning, low hipped roof behind
+  // a picket fence, then a projecting grey surround framing a strip of blinds.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=GasIxqWtRsfiPG25QY90mA&heading=112&pitch=11
+  349684728: { floors:2, color:0xe1dfd7, style:"plain", front:284, shop:false, bay:3.8, trim:0x998e7d },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=jb6hPAPPJvyeT6sATDwHTQ&heading=104&pitch=11
+  349684686: { floors:1, color:0xe3dfd8, style:"house", front:284, shop:false, bay:3.6, trim:0x967358 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=qzJH2yiNyATcoN-9lulv5g&heading=92&pitch=11
+  349684647: { floors:2, color:0xdedacf, style:"plain", front:284, shop:false, bay:4.6, trim:0x989896 },
+  // Broad blinds behind a dark rail, a hipped roof with a skylight, and
+  // a shallow iron balcony between narrow black window frames.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=sJmHGQ8YJXfvSAfpDhZEAA&heading=114&pitch=11
+  349684807: { floors:2, color:0xcbb89e, style:"shutter", front:284, shop:false, bay:4.4, trim:0x594f47 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=0KR0DahWBBm8oe5GOyMhig&heading=106&pitch=11
+  349684749: { floors:2, color:0xd9d1c6, style:"house", front:284, shop:false, bay:3.8, trim:0x8d6952 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=A1XYFcN-DDeY05N5aP6pqQ&heading=86&pitch=11
+  349684712: { floors:2, color:0xe3dfcf, style:"slab", front:284, shop:false, bay:3.1, trim:0x494642 },
+  // Pale masonry with white window guards. At the bend a stepped roofline
+  // and two small high windows suggest a partial third floor.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=SQOHBGoJZtLVzyYprpAzaA&heading=93&pitch=11
+  349684549: { floors:2, color:0xd5c4a9, style:"house", front:293, shop:false, bay:4.2, trim:0xf0e8db },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=xn42mXmEQ0iiUCBr03Aptw&heading=102&pitch=11
+  349684764: { floors:3, color:0xddd2bd, style:"plain", front:305, shop:false, bay:3.6, trim:0x968f80 },
+
+  // Harel, opposite side towards HaSeren Dov. Grey brick between white
+  // returns, terracotta walls with a deep overhang and rough white stone
+  // under a flat parapet. Height behind the terracotta wall is estimated.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=5WQt1o_mxLgA_KgqcBfIHw&heading=307&pitch=11
+  349684603: { floors:2, color:0x9e9c9a, style:"plain", front:104, shop:false, bay:3.2, trim:0xe9e8e2 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=0KR0DahWBBm8oe5GOyMhig&heading=264&pitch=11
+  349684646: { floors:1, color:0xc58767, style:"plain", front:104, shop:false, bay:3.8, trim:0x734a37 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=A1XYFcN-DDeY05N5aP6pqQ&heading=251&pitch=11
+  349684564: { floors:2, color:0xe2dacb, style:"plain", front:104, shop:false, bay:4.4, trim:0x9e674d },
+  // Dark-framed grid in a weathered ochre facade, then full-height glazing
+  // behind a cream boundary wall.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=xhlR2LUhuTQdl7gPXTgQ3Q&heading=311&pitch=11
+  349684605: { floors:2, color:0xd6bf9e, style:"plain", front:104, shop:false, bay:3.9, trim:0x726558 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=xn42mXmEQ0iiUCBr03Aptw&heading=323&pitch=11
+  349684700: { floors:2, color:0xd8cfc0, style:"plain", front:128, shop:false, bay:4.3, trim:0x444340 },
+
+  // Kiryati, east side from Aluf David. Offset eaves with high ventilation
+  // slots, a broad silver blind beside a tiled wing and a square white
+  // projection with a vertical strip of stone.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=fYUzjicwXZbdc2kfrR09mg&heading=97&pitch=11
+  349684637: { floors:2, color:0xd7d2c4, style:"plain", front:284, shop:false, bay:3.8, trim:0x756156 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=O40EpyJiS3rhpT2leNtFLQ&heading=116&pitch=11
+  349684596: { floors:2, color:0xd3ccba, style:"plain", front:284, shop:false, bay:4.5, trim:0xb6b6b2 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=lQNpBxBcgSSB9r4JK3XFcw&heading=102&pitch=11
+  349684552: { floors:2, color:0xe8e5db, style:"plain", front:284, shop:false, bay:3.1, trim:0xcbbba4 },
+  // A red tiled canopy under the balcony, followed by a deeper balcony
+  // under exposed rafters with a small set-back upper room.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=qLg4mEICd5jHKXy5xgA-hA&heading=112&pitch=11
+  349684702: { floors:2, color:0xece8de, style:"slab", front:284, shop:false, bay:3.9, trim:0x946447 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=JsyojhFTQ1qNAhBCpaMNMA&heading=96&pitch=11
+  349684661: { floors:3, color:0xd9d7cd, style:"slab", front:284, shop:false, bay:3.3, trim:0x74695c },
+  // Small projecting balcony above a wide brown garage door, followed by
+  // a slate-grey upper box over parking with a pair of pale shutters.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=mDKlpsT2gbeMZuwYfxpTFg&heading=102&pitch=11
+  349684577: { floors:2, color:0xd9ccbb, style:"slab", front:284, shop:false, bay:4.2, trim:0x675348 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=WfRXUuPB3fKZxZ4aW3ZfWg&heading=114&pitch=11
+  349684799: { floors:2, color:0xa3a6a7, style:"plain", front:284, shop:false, bay:3.8, trim:0xeae4d9 },
+  // A low brown parapet above a shaded grille. Further down, a long flat
+  // cap over white shutters and a stepped buff facade above the hedge.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=nydmUcqvn12jj7mpPM-V1Q&heading=113&pitch=11
+  349684562: { floors:1, color:0xab9480, style:"plain", front:284, shop:false, bay:3.4, trim:0x635143 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=iCFPdzhjZoY4B_90paGu8Q&heading=122&pitch=11
+  349684790: { floors:2, color:0xddd3c6, style:"slab", front:287, shop:false, bay:3.7, trim:0xa9887e },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=AJRk44nUNhSVQ9Y8ptv6gw&heading=106&pitch=11
+  349684745: { floors:2, color:0xd5c2aa, style:"plain", front:291, shop:false, bay:3.2, trim:0x736e65 },
+  // One mapped outline spans a low tiled wing and a scaffolded extension.
+  // Use the height of the extension and the roof of the older wing.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=7HD4mRlUgyyclm4fxQgL6Q&heading=116&pitch=11
+  349684677: { floors:2, color:0xccc2b1, style:"house", front:295, shop:false, bay:4.1, trim:0x9b6c52 },
+  // A pale gable and paired white shutters above a tall hedge.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=idveGla44b1OpkpB9AtsQA&heading=128&pitch=11
+  349684639: { floors:2, color:0xe2dfce, style:"house", front:304, shop:false, bay:3.6, trim:0xeae9e4 },
+
+  // Kiryati, west side. A long low red roof, then two slender vertical
+  // windows in a raised white section. The next outline includes a taller
+  // stone-faced half with two small metal window rails on the top floor.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=fYUzjicwXZbdc2kfrR09mg&heading=282&pitch=11
+  349684623: { floors:1, color:0xe9deca, style:"house", front:104, shop:false, bay:4.1, trim:0xa26a4c },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=O40EpyJiS3rhpT2leNtFLQ&heading=270&pitch=11
+  349684665: { floors:3, color:0xeeece6, style:"plain", front:104, shop:false, bay:3.1, trim:0xc7c2b9 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=lQNpBxBcgSSB9r4JK3XFcw&heading=279&pitch=11
+  349684707: { floors:3, color:0xe4d9c6, style:"plain", front:104, shop:false, bay:3.4, trim:0xc4aa89 },
+  // Dark overhanging eaves over narrow bars, a projecting cream box with
+  // square shutters and a broad gable over horizontal louvres.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=tawR_YJCwm8g6X6XeTpbQQ&heading=301&pitch=11
+  349684601: { floors:2, color:0xd7d0bf, style:"house", front:104, shop:false, bay:3.4, trim:0x765e4c },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=KkrFX9JNQ83TXdxJSxzjWw&heading=311&pitch=11
+  349684642: { floors:2, color:0xe5d7c3, style:"plain", front:104, shop:false, bay:3.2, trim:0x9f9487 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=WfRXUuPB3fKZxZ4aW3ZfWg&heading=285&pitch=11
+  349684708: { floors:2, color:0xebdabc, style:"house", front:104, shop:false, bay:4.2, trim:0x9a674b },
+  // Small high windows above the palms, then a gridded corner enclosure
+  // with three slots in the parapet by the junction.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=_2ewBnbqNz1yzpNZoungRw&heading=298&pitch=11
+  349684615: { floors:2, color:0xe2caac, style:"plain", front:110, shop:false, bay:3.8, trim:0xe8e1d4 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=idveGla44b1OpkpB9AtsQA&heading=294&pitch=11
+  349684722: { floors:2, color:0xd4c6b5, style:"shutter", front:128, shop:false, bay:4.6, trim:0x594f47 },
 };

@@ -1,16 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {safariMap,safariPlaces,safariRails,safariWater,safariHeight,inSafari,safariBlocked,populateSafari} from "../src/safari-map.js";
+import {safariMap,safariPlaces,safariLookouts,safariRails,safariWater,safariHeight,inSafari,safariBlocked,populateSafari} from "../src/safari-map.js";
 import {savannaHunters} from "../src/savanna-hunters.js";
+import {reserveHunters} from "../src/reserve-hunters.js";
+import {zooSites} from "../src/safari-zoo.js";
 
-const posts=savannaHunters.flatMap(s=>s.sites);
-const courts=[{x:24,z:2102,r:16},{x:-349,z:1760,r:16}];
-const sites=populateSafari(courts,posts);
+const posts=[...savannaHunters,...reserveHunters].flatMap(s=>s.sites).filter(([,z])=>z>900);
+const courts=[{x:24,z:2102,r:16},{x:-349,z:1760,r:16},{x:-760,z:1585,r:16},{x:195,z:1280,r:16}];
+const sites=populateSafari(courts,posts,zooSites);
 const dry=(x,z)=>inSafari(x,z)&&!safariWater(x,z,.19)&&!safariBlocked(x,z,.19);
 
-test("Safari scenery is repeatable and leaves both arenas clear",()=>{
-  assert.deepEqual(populateSafari(courts,posts),sites);
-  assert.equal(new Set(sites.herds.map(h=>h.kind)).size,5);
+test("Safari scenery is repeatable and leaves all four arenas clear",()=>{
+  assert.deepEqual(populateSafari(courts,posts,zooSites),sites);
+  assert.equal(new Set(sites.herds.map(h=>h.kind)).size,9);
   for(const {x,z,r} of courts){
     for(let u=-r;u<=r;u++)for(let v=-r;v<=r;v++){
       if(u*u+v*v<=r*r)assert.ok(dry(x+u,z+v));
@@ -48,10 +50,32 @@ test("The National Park approach connects to the Safari stops, boss gates and pa
       queue[end++]=n;
     }
   }
-  const stops=safariPlaces.map(([,x,z])=>[x,z]);
+  const stops=[...safariPlaces,...safariLookouts].map(([,x,z])=>[x,z]);
   const gates=courts.map(({x,z,r})=>[x,z-r-2]);
   for(const [x,z] of [...stops,...gates,...posts]){
     assert.ok(dry(x,z),`blocked at ${x},${z}`);
     assert.equal(seen[cell(x,z)],1,`disconnected at ${x},${z}`);
   }
+});
+
+test("A herd or pride is within 50 m along the Safari drive beyond the ticket booths",()=>{
+  const animals=[...sites.herds,...sites.pride];
+  let count=0;
+  for(const {id,width,points} of safariMap.paths){
+    if(width!==6.6)continue;
+    let distance=0;
+    for(let j=1;j<points.length;j++){
+      const [x,z]=points[j-1],dx=points[j][0]-x,dz=points[j][1]-z;
+      const length=Math.hypot(dx,dz);
+      for(;distance<length;distance+=10){
+        const a=x+dx*distance/length,b=z+dz*distance/length;
+        if(b<1033)continue;
+        assert.ok(animals.some(h=>(h.x-a)**2+(h.z-b)**2<50**2),
+          `no animals near ${a.toFixed(1)}, ${b.toFixed(1)} on way ${id}`);
+        count++;
+      }
+      distance-=length;
+    }
+  }
+  assert.ok(count>600);
 });

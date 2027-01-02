@@ -1,3 +1,7 @@
+import { districtLanes } from "./district-lanes.js";
+import { safariLanes } from "./safari-lanes.js";
+import { neighborhoodLanes } from "./neighborhood-lanes.js";
+import { trafficDepot, streamTraffic, crossingGap, busGap, shelterStops } from "./stream-traffic.js";
 import { loadDistricts, renderDistricts } from "./districts.js";
 import { parkedSurface } from "./district-life.js";
 import { $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
@@ -5,6 +9,7 @@ import { createCobra, createStag, createCourtHazard } from "./grove-bosses.js";
 import { cityBlock, cityMaterial, sunlightScatter } from "./city-light.js";
 import { moon, nightSky, streetLights } from "./night.js";
 import { createCrane, createLynx, createEclipseHazards } from "./eclipse-bosses.js";
+import { createGiraffe, createZebra, createPlainsHazards, plainsCourt } from "./plains-bosses.js";
 import { createLion, createElephant, createSavannaHazards, savannaCourt } from "./savanna-bosses.js";
 import { createPeacock, createMantis, createDistrictHazards } from "./district-bosses.js";
 import { createBasalt, createAurora, createAuroraHazards } from "./aurora-bosses.js";
@@ -16,16 +21,18 @@ import { marshHunters } from "./marsh-hunters.js";
 import { riverHunters } from "./river-hunters.js";
 import { safariHunters } from "./safari-hunters.js";
 import { outerHunters } from "./outer-hunters.js";
-import {safariMap, safariPlaces, inSafari, safariHeight, safariBlocked, nearSafariRail, safariWater} from "./safari-map.js";
+import {safariMap, safariPlaces, safariLookouts, inSafari, safariHeight, safariBlocked, nearSafariRail, safariWater} from "./safari-map.js";
 import {createSafari} from "./safari.js";
 import { savannaHunters } from "./savanna-hunters.js";
+import { reserveHunters } from "./reserve-hunters.js";
 import { scrubHunters, createScrubHunter } from "./scrub-hunters.js";
 import { createLakeArena } from "./lake-arena.js";
 import { weatheredDeck, wetDeck } from "./boardwalk.js";
 import { lilyBeds, plantLilies } from "./water-lilies.js";
 import { dressLake } from "./lake.js";
 import { sunsetArms, sunsetColors, sunsetIcons, sunsetHead, sunsetPose, sunsetSkills, sunriseBonus, bellowsBonus } from "./sunset-arms.js";
-import { districtArms, districtColors, districtIcons, districtHead, districtPose, districtSkills, tramBonus, weaponUnlocked, bossPrize as districtPrize } from "./district-arms.js";
+import { districtArms, districtColors, districtIcons, districtHead, districtPose, districtSkills, tramBonus, weaponUnlocked } from "./district-arms.js";
+import { rangerArms, rangerColors, rangerIcons, rangerHead, rangerPose, rangerSkills, hornbillBonus } from "./ranger-arms.js";
 import { savannaArms, savannaColors, savannaIcons, savannaHead, savannaPose, savannaSkills, oxpeckerBonus } from "./savanna-arms.js";
 import { relicArms, relicColors, relicIcons, relicHead, relicSkills, absorb } from "./relic-arms.js";
 import { forgeArms, forgeColors, forgeIcons, forgeHead, forgeSkills, reefBonus } from "./forge-arms.js";
@@ -2739,9 +2746,9 @@ function Ad(scene, personal=false) {
   });
   let moisture=0;
   const shakeOff=coatShake();
-  const heavyArms = new Set(["axe", "hammer", "greatsword", "flail", "maul", "gyro", "fault", "comet", "glaive", "clocktower", "mane"]);
-  const thrustArms = new Set(["spear", "trident", "rapier", "auger", "lance", "shield", "mosaic", "mirror", "reef", "cobalt", "jackal", "oxpecker", "rampart"]);
-  const spells = new Set(["bell", "lantern", "hourglass", "totem", "orb", "wand", "staff", "mine", "conch", "dial", "censer", "firefly", "rattle", "mastic", "reel", "solstice", "plume", "baobab"]);
+  const heavyArms = new Set(["axe", "hammer", "greatsword", "flail", "maul", "gyro", "fault", "comet", "glaive", "clocktower", "mane", "hornbill"]);
+  const thrustArms = new Set(["spear", "trident", "rapier", "auger", "lance", "shield", "mosaic", "mirror", "reef", "cobalt", "jackal", "oxpecker", "rampart", "impala"]);
+  const spells = new Set(["bell", "lantern", "hourglass", "totem", "orb", "wand", "staff", "mine", "conch", "dial", "censer", "firefly", "rattle", "mastic", "reel", "solstice", "plume", "baobab", "honeyguide", "acacia"]);
   const offsets = [Math.PI, 0, 0, Math.PI];
   const sprintOffsets = [0, 0.67, 2.76, 3.43];
   let time = 0,
@@ -6177,7 +6184,7 @@ function nationalTraffic(routes,spawn){
       const lane=dir*(axis==="z"?1:-1)*road.width*.226;
       const center=at=>Yx(points,at)+lane*(Math.hypot(1,(Yx(points,at+2)-Yx(points,at-2))/4)-1);
       routes.push({...trafficRoute(axis,dir,[lo,hi],center,lane,[],[]),residential:true});
-      spawn.push(Array.from({length:count},(_,j)=>[pn.lerp(lo,hi,(j+(dir>0 ? .28 : .67))/count),(j*3+id+dir)%14]));
+      spawn.push(Array.from({length:count},(_,j)=>[pn.lerp(lo,hi,(j+(dir>0 ? .28 : .67))/count),(count>=5&&j===(dir>0?1:3))?"bus":(j*3+id+dir)%14]));
     }
   }
 }
@@ -13177,9 +13184,27 @@ function addScooterRider(scooter,type,standing=false) {
   batchPropMeshes(head);
 }
 // Short low-floor single-decker. Local +Z is forward, -X is the curb.
-function movingCityBus(world) {
+// Destination boards share the fleet geometry. Service patterns are
+// illustrative, using local line numbers and Hebrew place names.
+function busBoard(number,destination){
+  return new On({map:sn(512,92,(c,w,h)=>{
+    c.fillStyle="#0b1015"; c.fillRect(0,0,w,h);
+    c.fillStyle="#ffb42c"; c.font="900 84px Arial"; c.fillText(number,12,76);
+    c.direction="rtl"; c.textAlign="right"; c.font="bold 61px Arial";
+    c.fillText(destination,488,63,350);
+    c.fillStyle="#0b101572";
+    for(let i=0;i<w;i+=5) c.fillRect(i,0,1,h);
+    for(let j=0;j<h;j+=5) c.fillRect(0,j,w,1);
+  })});
+}
+const lineBoards=new Map();
+function movingCityBus(world,line) {
   if (BAKE) carTemplates.bus ??= buildCityBus();
   const source = carTemplates.bus, object = source.object.clone();
+  if(line&&source.board){
+    if(!lineBoards.has(line))lineBoards.set(line,busBoard(...line));
+    object.traverse(mesh=>{if(mesh.material===source.board)mesh.material=lineBoards.get(line)});
+  }
   world.add(object);
   const copy = part => object.children[source.object.children.indexOf(part)];
   const suspension = copy(source.suspension);
@@ -13197,15 +13222,7 @@ function buildCityBus() {
   shadow.position.y = -.009;
   shadow.scale.set(3.09,1,9.95);
   object.add(shadow);
-  const board = new On({map:sn(512,92,(c,w,h)=>{
-    c.fillStyle="#0b1015"; c.fillRect(0,0,w,h);
-    c.fillStyle="#ffb42c"; c.font="900 84px Arial"; c.fillText("67",12,76);
-    c.direction="rtl"; c.textAlign="right"; c.font="bold 61px Arial";
-    c.fillText("רמת גן",488,63,350);
-    c.fillStyle="#0b101572";
-    for(let i=0;i<w;i+=5) c.fillRect(i,0,1,h);
-    for(let j=0;j<h;j+=5) c.fillRect(0,j,w,1);
-  })});
+  const board=busBoard("67","רמת גן");
   // Tapered roof, rooftop cooler, inspection covers and condenser fans.
   const cap = (mat,y,z,w,d,h) => {
     const g = binGeometry([beveledRing(w,d,0),beveledRing(w,d,h*.52),
@@ -13352,7 +13369,7 @@ function buildCityBus() {
   body.traverse(m=>{if(m.isMesh) m.castShadow=m.material===blue || m.material===white;});
   batchPropMeshes(body);
   for(const mesh of body.children) if(mesh.material===tailRunning) brakeLights.push(mesh);
-  return {object,suspension:body,wheels,brakeLights,lights,wheelRadius:.435,halfWidth:1.22,halfLength:4.69};
+  return {object,board,suspension:body,wheels,brakeLights,lights,wheelRadius:.435,halfWidth:1.22,halfLength:4.69};
 }
 
 // One of each moving vehicle, built during the bake and cloned at run time.
@@ -18348,7 +18365,7 @@ function bernshteinLane(side,z) {
        [-26.65,275],[-29.42,278],[-34.27,281],[-37.12,284],[-41.64,291],[-44.68,297]];
   return Yx(arc,z);
 }
-function createTraffic(world, sound) {
+function createTraffic(world, sound, lanes=[], compact=false) {
   const [, jz] = junctions94[0].point;
   const crossBounds = [-432,405], crossCenter = shopStreet;
   const mainCrossings = crossingLocations.map(z => ({ id: `hayarden:${z.toFixed(3)}`,
@@ -18375,14 +18392,14 @@ function createTraffic(world, sound) {
     trafficRoute("x",-1,[-142,264],pinhasStreet,-1.42,[[3,29,51]],[])
   ];
   const spawn = [
-    [[-729,1],[-665,2],[-613,9],[-574,2],[-516,1],[-455,6],[-409,11],[-375,2],[342,0],[283,8],[-331,1],[-276,9],[-226,7],[-162, 2], [-109, 0], [-81, 3], [-56, 6], [-39, "bus"], [-26, "s1"], [-13, 1], [57, 9], [124, 7],[219,0]],
-    [[-710,1],[-653,11],[-603,0],[-563,3],[-488,6],[366,9],[318,1],[267,5],[-378,4],[-439,0],[236,10],[207,6],[131, 3], [80, 0], [47, 2], [21, 13], [4, 7], [-9, "s2"], [-63, 12], [-157, 1],[-213,3],[-284,0]],
-    [[-401,11],[-353,5],[209,2],[257,7],[321,12],[375,0],[-278,4],[-215,6],[-151, 3], [-69, "s0"], [-17, 1], [75, 8], [127, 0]],
-    [[-389,1],[-328,8],[222,11],[301,9],[355,4],[-263,7],[-187,1],[156, 3], [102, "s3"], [59, 2], [-47, 0], [-121, 10]],
-    [[-273,5],[-189,11],[-136,2],[-91,0],[-48,7],[7,4],[94,6],[173,3],[213,2],[272,9]],
-    [[281,7],[242,0],[186,8],[116,3],[64,1],[-22,9],[-62,"s0"],[-141,0],[-212,1],[-261,4]],
+    [[-729,1],[-665,2],[-613,"bus"],[-574,2],[-516,1],[-455,6],[-409,11],[-375,2],[342,0],[283,"bus"],[-331,"bus"],[-276,9],[-226,7],[-162, 2], [-109, 0], [-81, 3], [-56, 6], [-39, "bus"], [-26, "s1"], [-13, 1], [57, 9], [124, 7],[219,0]],
+    [[-710,1],[-653,"bus"],[-603,0],[-563,3],[-488,6],[366,9],[318,1],[267,5],[-378,"bus"],[-439,0],[236,10],[207,6],[131,"bus"], [80, 0], [47, 2], [21, 13], [4, 7], [-9, "s2"], [-63, 12], [-157,"bus"],[-213,3],[-284,0]],
+    [[-401,11],[-353,5],[209,2],[257,7],[321,"bus"],[375,0],[-278,"bus"],[-215,6],[-151, 3], [-69, "s0"], [-17, 1], [75,"bus"], [127, 0]],
+    [[-389,1],[-328,"bus"],[222,"bus"],[301,9],[355,4],[-263,7],[-187,1],[156, 3], [102, "s3"], [59, 2], [-47,"bus"], [-121, 10]],
+    [[-273,5],[-189,"bus"],[-136,2],[-91,0],[-48,7],[7,4],[94,"bus"],[173,3],[213,2],[272,9]],
+    [[281,7],[242,0],[186,"bus"],[116,3],[64,1],[-22,9],[-62,"s0"],[-141,"bus"],[-212,1],[-261,4]],
     [[-101,1],[-56,6],[-32,7],[44,3],[84,12]], [[102,7],[56,0],[22,1],[-69,9]],
-    [[-108,2],[-57,0],[-19,3],[21,1],[76,11],[154,0],[217,8]], [[237,0],[173,7],[126,1],[57,9],[-8,5],[-43,4],[-101,7]]
+    [[-108,2],[-57,"bus"],[-19,3],[21,1],[76,11],[154,0],[217,8]], [[237,0],[173,7],[126,"bus"],[57,9],[-8,5],[-43,4],[-101,7]]
   ];
   // Local routes stay clear of the cross traffic at either end. Drivers
   // slow on the smaller streets and share their pedestrian collision model.
@@ -18416,7 +18433,19 @@ function createTraffic(world, sound) {
   local("z",[284,476],dakar,[[312,2],[394,8]],[[357,4],[440,0]],-1.32);
 
   if(!BAKE)nationalTraffic(routes,spawn);
-  const vehicles = [], materials = Array.from({length:routes.length/2},()=>new Map());
+  routes[0].shelters=[routes[0].distanceAt(89.4)-3.35];
+  routes[1].shelters=[105.5,-166.8,-403].map(z=>routes[1].distanceAt(z)-3.35);
+  routes[4].shelters=[routes[4].distanceAt(88.6)-3.35];
+  routes[5].shelters=[routes[5].distanceAt(-11.7)-3.35];
+  const lines=[null,["65","רמת גן"],["31","רמת גן"],["61","תל אביב"],["39","גבעתיים"],["32","רמת גן"],["55","תל אביב"]];
+  let busNumber=0;
+  const depot = lanes.length ? trafficDepot() : null;
+  if(depot){
+    routes.push(depot);
+    const cars=compact?30:44,buses=compact?5:8;
+    spawn.push(Array.from({length:cars+buses},(_,j)=>[0,j<cars?j%fleet.length:"bus"]));
+  }
+  const vehicles = [], materials = Array.from({length:Math.ceil(routes.length/2)},()=>new Map());
   const candidate = { x: 0, z: 0, dx: 0, dz: 0 };
   const crossings = [...mainCrossings, ...sideCrossings];
   const occupied = new Set();
@@ -18426,15 +18455,15 @@ function createTraffic(world, sound) {
     const route = routes[i], axis = route.axis==="z" ? 0 : 1;
     for (const [at, style] of spawn[i]) {
       const bus = style === "bus", scooter = !bus && typeof style === "string";
-      const cache = bus || scooter ? new Map() : materials[i >> 1];
+      const cache = bus || scooter || route.pool ? new Map() : materials[i >> 1];
       // Fade the entire long body before the center wraps at the route boundary.
-      const fadeRoute = bus || scooter ? {axis:route.axis,coverage:{value:1},
+      const fadeRoute = bus || scooter || route.pool ? {axis:route.axis,coverage:{value:1},
         bounds:bus?[route.bounds[0]+5,route.bounds[1]-5]:route.bounds} : route;
-      const model = bus ? movingCityBus(world) : scooter ? movingScooter(world, Number(style[1])) : movingCar(world, style);
+      const model = bus ? movingCityBus(world,lines[busNumber++%lines.length]) : scooter ? movingScooter(world, Number(style[1])) : movingCar(world, style);
       model.object.traverse(mesh => {
         if (mesh.isMesh) mesh.material = trafficMaterial(mesh.material, fadeRoute, cache);
       });
-      const cruise = bus ? 9.35 : (route.residential ? 5.85 : axis === 0 ? 10.7 : 7.7) + (scooter ? 0.8 : (style % 3 - 1) * 0.55);
+      const cruise = bus ? (route.residential?6.4:9.35) : (route.residential ? 5.85 : axis === 0 ? 10.7 : 7.7) + (scooter ? 0.8 : (style % 3 - 1) * 0.55);
       const distance = route.distanceAt(at);
       const vehicle = { ...model, route, axis, distance, nextDistance: distance, cruise, speed: cruise, scooter,
         pose: { x: 0, z: 0, dx: 0, dz: 0 }, spin: 0, honkLeft: 0, dogAhead: false, braking: false,
@@ -18455,6 +18484,14 @@ function createTraffic(world, sound) {
           return driver;
         };
       }
+      vehicle.object.userData.traffic=true;
+      vehicle.bus=bus;
+      if(route.pool){
+        vehicle.streamed=true;
+        vehicle.idle=true;
+        vehicle.fade=fadeRoute.coverage;
+        vehicle.object.visible=false;
+      }
       route.vehicles.push(vehicle);
       vehicles.push(vehicle);
       place(vehicle);
@@ -18464,6 +18501,10 @@ function createTraffic(world, sound) {
   function place(vehicle) {
     const { route, distance, pose, object } = vehicle;
     route.pose(distance, pose);
+    if(vehicle.streamed&&!vehicle.idle){
+      object.position.y=route.y??.035;
+      if(!vehicle.wrecked)vehicle.fade.value=route.closed?1:pn.smoothstep(Math.min(distance,route.length-distance),0,vehicle.bus?14:8);
+    }
     pose.x += pose.dz * vehicle.laneShift;
     pose.z -= pose.dx * vehicle.laneShift;
     object.position.x = pose.x;
@@ -18495,6 +18536,8 @@ function createTraffic(world, sound) {
   // Passenger cars have their own panel damage. Measure attacks on the
   // remaining traffic against each oriented footprint, including bus ends.
   const specials=vehicles.filter(v=>v.coverage);
+  const stream=depot&&streamTraffic(lanes,depot,vehicles,place);
+  const nearbyDrivers=[];
   function hit(x,z,radius,force,onBreak,onChip) {
     let count=0;
     for(const v of specials) {
@@ -18580,10 +18623,13 @@ function createTraffic(world, sound) {
       if(v.rider)v.rider.visible=true;
       if(v.driver)v.driver.visible=false;
     }
+    stream?.reset();
     Object.assign(mayhem, { queued: 0, blocked: 0, swerving: 0, boxesDropped: 0 });
     for (const vehicle of vehicles) {
       vehicle.jamFor = vehicle.swerve = vehicle.honkLeft = vehicle.hazardTime = vehicle.laneShift = 0;
       vehicle.dropped = vehicle.dogAhead = false;
+      vehicle.served=null;
+      vehicle.dwell=0;
       for (const lamp of vehicle.lights || []) lamp.visible = false;
       place(vehicle);
     }
@@ -18591,7 +18637,10 @@ function createTraffic(world, sound) {
 
   function tick(dt, dog, vx, vz, playing, roadDebris = [], wave = null, dashing = false, reduced = false, onDrop = null) {
     if (dt <= 0) return;
+    stream?.tick(dt,dog);
     for(const v of specials)if(v.wear&&v.object.visible)settle(v,dt,reduced);
+    nearbyDrivers.length=0;
+    for(const v of vehicles)if(v.streamed&&!v.idle)nearbyDrivers.push(v);
     occupied.clear();
     if (query) for (const crossing of crossings) if (query(crossing)) occupied.add(crossing);
     for (const [index,clock] of clocks.entries()) {
@@ -18606,8 +18655,20 @@ function createTraffic(world, sound) {
     }
     mayhem.blocked = mayhem.swerving = 0;
     for (const vehicle of vehicles) {
+      if(vehicle.idle)continue;
       const { route, distance, pose, halfLength, halfWidth, speed } = vehicle;
       let limit = Infinity, target = vehicle.cruise, emergency = false;
+      // Evaluate a crossing from both approaches, including where a new
+      // side street meets a fixed route with its own traffic lights.
+      if(nearbyDrivers.length){
+        limit=crossingGap(vehicle,vehicle.streamed?vehicles:nearbyDrivers);
+        target=Math.min(target,Math.sqrt(8*limit));
+      }
+      if(vehicle.bus){
+        const stop=busGap(vehicle,dt);
+        limit=Math.min(limit,stop);
+        target=Math.min(target,Math.sqrt(5*stop));
+      }
       if (route.bounds===streetscapeBounds && pose.z>231 && pose.z<310) {
         const approach = Math.max(0, Math.abs(pose.z-269.5)-16);
         target = Math.min(target, Math.sqrt(5.2 ** 2 + 4.6*approach));
@@ -18729,6 +18790,7 @@ function createTraffic(world, sound) {
           emergency = true;
         }
       }
+      if(vehicle.streamed&&!route.closed&&distance+advance>=route.length&&!stream.canWrap(vehicle,dog))advance=0;
       if (advance + 1e-6 < (speed + next) * 0.5 * dt) next = Math.min(next, advance / dt);
       vehicle.nextDistance = (distance + advance) % route.length;
       vehicle.nextSpeed = next;
@@ -18763,6 +18825,7 @@ function createTraffic(world, sound) {
       if (depth) root.followers++;
     }
     for (const vehicle of vehicles) {
+      if(vehicle.idle)continue;
       const queued = !!vehicle.jamRoot?.followers;
       if (queued) {
         mayhem.queued++;
@@ -18781,7 +18844,10 @@ function createTraffic(world, sound) {
           lamp.material = reduced ? vehicle.hazardSoft : vehicle.hazardOn;
         }
       }
-      if (vehicle.nextDistance < vehicle.distance) vehicle.dropped = false;
+      if (vehicle.nextDistance < vehicle.distance){
+        vehicle.dropped=false;
+        vehicle.served=null;
+      }
       vehicle.distance = vehicle.nextDistance;
       vehicle.speed = vehicle.nextSpeed;
       place(vehicle);
@@ -22383,7 +22449,8 @@ function createGuide(game,places,clearInput,view,startRoam) {
     ["rush","Extra time","Earn 15 extra seconds in Street Rush",()=>game.objectives.banks>=3],
     ["three-roads","Across town","Finish the HaTefutzot, HaMeri and Jerusalem Boulevard time trials",()=>races.routes.slice(5,8).every(r=>r.best)],
     ["garden-walk","Garden walk","Visit Givatayim Park, David Park and HaTefuzot Garden",()=>["Givatayim Park","David Park","HaTefuzot Garden"].every(p=>visited.has(p))],
-    ["safari-tour","Safari field trip","Visit all nine Safari stops",()=>safariPlaces.every(([name])=>visited.has(name))],
+    ["safari-watch","Animal tracker","Visit all eight new Safari lookouts",()=>safariLookouts.every(([name])=>visited.has(name))],
+    ["safari-tour","Safari field trip","Visit the nine original Safari stops",()=>safariPlaces.every(([name])=>visited.has(name))],
     ["outer-streets","Beyond HaYarden","Visit all 40 outer district landmarks",()=>expansion.places.every(([name])=>visited.has(name))],
     ["explore","City guide","Visit all landmarks",()=>visited.size===places.length-1],
     ["snap","First bite","Bite a prop",()=>state.bites>=1],
@@ -22415,7 +22482,8 @@ function createGuide(game,places,clearInput,view,startRoam) {
     ["fifteen-crowns","Fifteen crowns","Win the first fifteen fights in a rush",()=>game.combat.journal.fifteen>0],
     ["seventeen-crowns","Seventeen crowns","Win the first seventeen fights in a rush",()=>game.combat.journal.seventeen>0],
     ["nineteen-crowns","Nineteen crowns","Win the first nineteen fights in a rush",()=>game.combat.journal.nineteen>0],
-    ["twenty-one-crowns","Twenty-one crowns","Defeat all twenty-one bosses in one rush",()=>game.combat.journal.rush>0],
+    ["twenty-one-crowns","Twenty-one crowns","Win the first twenty-one fights in a rush",()=>game.combat.journal.twentyOne>0],
+    ["twenty-three-crowns","Twenty-three crowns","Defeat all twenty-three bosses in one rush",()=>game.combat.journal.rush>0],
     ["all-patrols","Park ranger","Complete all wildlife contracts",()=>game.combat.journal.cleared.every(Boolean)],
     ["all-arms","Master at arms","Unlock all "+armory.length+" weapons",()=>armory.every(game.combat.loadout.unlocked)],
     ["clean","Clean sweep","Finish the first four trials",()=>races.routes.slice(0,4).every(r=>r.best)],
@@ -32188,7 +32256,7 @@ function createBossCourt(scene,x,z,radius,index){
   root.name=parkBosses[index].site;
   if(parkBosses[index].safari){
     root.position.y=.1;
-    savannaCourt(root,parkBosses[index],courtSculpture());
+    (parkBosses[index].plains?plainsCourt:savannaCourt)(root,parkBosses[index],courtSculpture());
   }
   if(parkBosses[index].district){
     root.position.y=.1;
@@ -32218,6 +32286,22 @@ function createBossCourt(scene,x,z,radius,index){
         c.beginPath();c.arc(0,-.305,.037,0,tau);c.fill();c.restore();
       }
       c.restore();return;
+    }
+    if(index===21||index===22){
+      c.beginPath();
+      if(index===21){
+        for(let i=0;i<6;i++){
+          c.rotate(PI/3);c.moveTo(0,.081);
+          c.bezierCurveTo(-.13,.116,-.104,.198,0,.339);
+          c.bezierCurveTo(.104,.198,.13,.116,0,.081);
+        }
+        c.moveTo(.053,0);c.arc(0,0,.053,0,tau);
+      }else{
+        c.moveTo(.089,-.34);c.lineTo(-.222,.051);
+        c.lineTo(-.035,.027);c.lineTo(-.127,.35);
+        c.lineTo(.221,-.077);c.lineTo(.055,-.049);
+      }
+      c.closePath();c.fill();c.restore();return;
     }
     if(index===19||index===20){
       c.beginPath();
@@ -32368,7 +32452,7 @@ function createBossCourt(scene,x,z,radius,index){
     c.beginPath();c.moveTo(0,0);c.lineTo(w,0);c.lineTo(w,h-63);
     c.lineTo(w/2,h);c.lineTo(0,h-63);c.closePath();c.clip();
     const g=c.createLinearGradient(0,0,0,h);
-    g.addColorStop(0,"#072130");g.addColorStop(.6,["#0e6769","#a33619","#4e38a0","#c67a12","#a24a30","#286497",null,"#904428","#49427f","#0a727d","#754678","#973f21","#217769","#973b21","#5149ae","#af3a24","#493575","#087374","#af2855","#b85817","#306a82"][index]);g.addColorStop(1,"#063947");
+    g.addColorStop(0,"#072130");g.addColorStop(.6,["#0e6769","#a33619","#4e38a0","#c67a12","#a24a30","#286497",null,"#904428","#49427f","#0a727d","#754678","#973f21","#217769","#973b21","#5149ae","#af3a24","#493575","#087374","#af2855","#b85817","#306a82","#19673e","#463290"][index]);g.addColorStop(1,"#063947");
     c.fillStyle=g;c.fillRect(0,0,w,h);
     c.strokeStyle="#f6bc53";c.lineWidth=16;c.stroke();
     c.strokeStyle="#ffde91";c.lineWidth=3;c.strokeRect(15,25,162,267);
@@ -32474,9 +32558,9 @@ function createBossCourt(scene,x,z,radius,index){
     const height=(rage?1.52:1.14)+.12*sin(3*t);
     veil.scale.y=height;veil.position.y=height*.5+.02;
     mist.offset.x=-t*wind*.58;
-    veil.material.color.setHex(rage?0xff8031:[0x53ffdf,0xc5fc3d,0x9d78ff,0xffcb40,0xffac61,0x76c8ff,null,0xff9a43,0x92dbff,0x53e6ea,0xd193ff,0xffb041,0x6bfad1,0xff6628,0x64eaff,0xff943e,0x82f5ff,0x41ffd1,0xff87ca,0xffcf58,0x81e2ff][index]);
+    veil.material.color.setHex(rage?0xff8031:[0x53ffdf,0xc5fc3d,0x9d78ff,0xffcb40,0xffac61,0x76c8ff,null,0xff9a43,0x92dbff,0x53e6ea,0xd193ff,0xffb041,0x6bfad1,0xff6628,0x64eaff,0xff943e,0x82f5ff,0x41ffd1,0xff87ca,0xffcf58,0x81e2ff,0x59ffb1,0xb598ff][index]);
     veil.material.opacity=.75+.065*cos(4*t);
-    fire.material.color.setHex(rage?0xff5828:live?[0x28ffd9,0xcbf84c,0x9470ff,0xffc34e,0xff9238,0x48caff,null,0xff752a,0x87cdff,0x59edff,0xd992ff,0xffb041,0x6bfad1,0xff793e,0x68ffe5,0xffcb52,0xd998ff,0x60e9fa,0xff699e,0xffaf28,0x70c5ff][index]:0xff9e23);
+    fire.material.color.setHex(rage?0xff5828:live?[0x28ffd9,0xcbf84c,0x9470ff,0xffc34e,0xff9238,0x48caff,null,0xff752a,0x87cdff,0x59edff,0xd992ff,0xffb041,0x6bfad1,0xff793e,0x68ffe5,0xffcb52,0xd998ff,0x60e9fa,0xff699e,0xffaf28,0x70c5ff,0x82ffab,0x6ffaff][index]:0xff9e23);
     const lit=phase!=="dead";
     fire.visible=cores.visible=lit;
     for(let i=0;i<8;i++){
@@ -34089,7 +34173,7 @@ function createElitePack(scene,canStand,courts=[]){
     if(pack.length===3*types.length)break;
   }
 
-  for(const spec of [...gardenHunters,...fieldHunters,...scrubHunters,...marshHunters,...riverHunters,...safariHunters,...outerHunters,...savannaHunters]){
+  for(const spec of [...gardenHunters,...fieldHunters,...scrubHunters,...marshHunters,...riverHunters,...safariHunters,...outerHunters,...savannaHunters,...reserveHunters]){
     const factory=spec.sculpt ? (parent,id)=>createScrubHunter(parkRig(parent,id),spec) :
       spec.discs ? (parent,id)=>createFieldHunter(parkRig(parent,id),id) : createGardenHunter;
     const t={...spec,factory,pool:[]};
@@ -35162,7 +35246,9 @@ function createMouthCarry(dog){
     shears:[.49,.068,0],tram:[.46,.068,0],citrus:[.49,.068,0],
     clocktower:[.46,.068,0],plume:[.48,.068,0],orchid:[.5,.068,0],
     oxpecker:[.49,.068,0],weaver:[.49,.068,0],baobab:[.46,.068,0],
-    mamba:[.49,.068,0],mane:[.46,.068,0],rampart:[.45,.068,0]
+    mamba:[.49,.068,0],mane:[.46,.068,0],rampart:[.45,.068,0],
+    hornbill:[.46,.068,0],impala:[.48,.068,0],honeyguide:[.47,.068,0],
+    fever:[.48,.068,0],acacia:[.46,.068,0],stripe:[.49,.068,0]
   };
   const socket=be(dog.userData.weaponGrip,0,0,0),point=new P();
   socket.name="Mouth carry";socket.visible=false;
@@ -35184,7 +35270,7 @@ function createMouthCarry(dog){
     for(const child of socket.children)child.visible=child.name===id;
     socket.scale.setScalar(spec[0]);
     const hanging=id==="bell"||id==="lantern"||id==="shield";
-    const heavy=id==="hammer"||id==="axe"||id==="greatsword"||id==="maul"||id==="gyro"||id==="fault"||id==="comet"||id==="glaive"||id==="clocktower"||id==="mane";
+    const heavy=id==="hammer"||id==="axe"||id==="greatsword"||id==="maul"||id==="gyro"||id==="fault"||id==="comet"||id==="glaive"||id==="clocktower"||id==="mane"||id==="hornbill";
     const draw=pn.smoothstep(u,0,.16)*(1-pn.smoothstep(u,.16,.36));
     const cut=pn.smoothstep(u,.16,.36)*(1-pn.smoothstep(u,.44,.97));
     const swing=draw*.68-cut;
@@ -35938,7 +36024,7 @@ function createWorkshopArms(scene,dog,mouth){
   const root=be(scene,0,0,0),cache=new Map(),{sin,cos,PI}=Math,half=PI/2;
   root.visible=false;root.name="Workshop weapons";
   const gold=0xefa94d,ivory=0xffe7aa,steel=0x475469,ink=0x232537;
-  const accents={...savannaColors,...districtColors,...sunsetColors,...relicColors,...forgeColors,...marketColors,...fieldColors,rapier:0x83eaff,hook:0x64e1ca,parasol:0xff7063,auger:0xffb542,totem:0x6ff3a9,hourglass:0xc391ff};
+  const accents={...rangerColors,...savannaColors,...districtColors,...sunsetColors,...relicColors,...forgeColors,...marketColors,...fieldColors,rapier:0x83eaff,hook:0x64e1ca,parasol:0xff7063,auger:0xffb542,totem:0x6ff3a9,hourglass:0xc391ff};
   const metal=Qt(0xffffff,{vertexColors:true,roughness:.35,metalness:.31,side:en});
   const rod=new fn(1,1,1,12),bead=new Pi(1,12,8),tip=new dr(1,1,8),loop=new Sr(.76,1,24);
   function build(id){
@@ -35952,8 +36038,8 @@ function createWorkshopArms(scene,dog,mouth){
       band(hue,s*.129,.036,.012);
     }
     part(bead,gold,0,-.198,0,.054,.049,.054);
-    if(savannaColors[id]||districtColors[id]||sunsetColors[id]||relicColors[id]||forgeColors[id]||marketColors[id]||fieldColors[id]){
-      (savannaColors[id]?savannaHead:districtColors[id]?districtHead:sunsetColors[id]?sunsetHead:relicColors[id]?relicHead:forgeColors[id]?forgeHead:marketColors[id]?marketHead:fieldHead)(id,{part,wave,band,profile:clothingProfile,rod,bead,tip,hue,arc,reach,minReach});
+    if(rangerColors[id]||savannaColors[id]||districtColors[id]||sunsetColors[id]||relicColors[id]||forgeColors[id]||marketColors[id]||fieldColors[id]){
+      (rangerColors[id]?rangerHead:savannaColors[id]?savannaHead:districtColors[id]?districtHead:sunsetColors[id]?sunsetHead:relicColors[id]?relicHead:forgeColors[id]?forgeHead:marketColors[id]?marketHead:fieldHead)(id,{part,wave,band,profile:clothingProfile,rod,bead,tip,hue,arc,reach,minReach});
     }else if(id==="rapier"){
       // Faceted blade, polished fuller, basket and paired quillons.
       part(clothingProfile([[.19,.056,.025],[.48,.034,.018],[.91,.001,.001]],4,false),hue,0,0,0,1,1,1);
@@ -36035,12 +36121,13 @@ function createWorkshopArms(scene,dog,mouth){
     root.position.copy(dog.position);root.rotation.y=Math.atan2(dx,dz);
     const {held,fx,reach}=next;
     // A landed hourglass pulse repeats at 82% of the attack animation.
-    const u=id==="prism"||id==="thistle"||id==="sunshot"||id==="carbine"||id==="bellows"||id==="tram"||id==="mamba"?(attack<.66?attack*.36/.66:.36+(attack-.66)*.64/.34):
+    const u=id==="prism"||id==="thistle"||id==="sunshot"||id==="carbine"||id==="bellows"||id==="tram"||id==="mamba"||id==="fever"?(attack<.66?attack*.36/.66:.36+(attack-.66)*.64/.34):
       attack-(echo&&id==="hourglass"&&attack>.57?.46:0);
     const wave=pn.smoothstep(u,.12,.36),fade=wave*(1-pn.smoothstep(u,.39,id==="hourglass"?.56:.77));
     fx.visible=fade>.001;fx.material.opacity=fade*(reduced?.34:.76);
     const size=reach*wave*(id==="hook"?1-.65*pn.smoothstep(u,.36,.72):1);
     fx.scale.set(id==="rapier"||id==="auger"||id==="prism"||id==="thistle"||id==="mosaic"||id==="reef"||id==="sunshot"||id==="carbine"||id==="cobalt"?1:size,1,size);
+    if(rangerColors[id])rangerPose(id,held,fx,u,reduced);
     if(savannaColors[id])savannaPose(id,held,fx,u,reduced);
     if(districtColors[id])districtPose(id,held,fx,u,reduced);
     if(sunsetColors[id])sunsetPose(id,held,fx,u,reduced,time);
@@ -36108,10 +36195,10 @@ const armory=[
   {id:"auger",name:"Brass Auger",unlock:7,style:"Keep hitting within 1 s to drill up to twice as fast.",damage:26,reach:2.1,cost:9,cooldown:.6,arc:.59},
   {id:"totem",name:"Howl Totem",unlock:10,style:"Hits refresh bark. Strike during bark cooldown for double damage.",damage:29,reach:4.5,cost:21,cooldown:.89,arc:.35},
   {id:"hourglass",name:"Dusk Hourglass",unlock:12,style:"Land a pulse, then move. A stronger second blast follows you.",damage:33,reach:3.2,cost:29,cooldown:1.46,arc:-1},
-  ...fieldArms, ...marketArms, ...forgeArms, ...relicArms, ...sunsetArms, ...districtArms, ...savannaArms
+  ...fieldArms, ...marketArms, ...forgeArms, ...relicArms, ...sunsetArms, ...districtArms, ...savannaArms, ...rangerArms
 ];
 
-const bossPrize=id=>districtPrize(id)??savannaArms.find(w=>w.boss===id);
+const bossPrize=id=>armory.find(w=>w.boss===id);
 
 function createLoadout(journal){
   const menu=Te("loadout"),key="hayarden.loadout.1",cap=30,limit=10;
@@ -36152,7 +36239,7 @@ function createLoadout(journal){
     return level-old;
   }
   const icons={
-    ...fieldIcons,...marketIcons,...forgeIcons,...relicIcons,...sunsetIcons,...districtIcons,...savannaIcons,
+    ...fieldIcons,...marketIcons,...forgeIcons,...relicIcons,...sunsetIcons,...districtIcons,...savannaIcons,...rangerIcons,
     bell:'<path fill="#ffbe73" d="M18 4h4v4Q31 9 31 21l6 9H3l6-9Q9 9 18 8Z"/><path stroke="#985539" stroke-width="3" d="M9 24h22"/><path fill="#ffe2bc" d="M15 32h10a5 5 0 0 1-10 0"/>',
     fan:'<path fill="#e9846f" d="M20 36 2 11Q20-3 38 11Z"/><path stroke="#ffcf83" stroke-width="2" fill="none" d="M2 11 20 36 11 6m9 0v30l9-30m-9 30 18-25"/>',
     lantern:'<path stroke="#dea467" stroke-width="3" fill="none" d="M14 12q6-20 12 0M9 12h22l-3 21H12Z"/><path fill="#ffbf4d" d="M21 14Q7 28 21 31Q32 26 21 14Z"/><path fill="#c68960" d="M5 14h30L20 6ZM10 37h20v-5H10Z"/>',
@@ -36512,7 +36599,15 @@ const parkBosses=[
   {id:"elephant",name:"Ivory Matriarch",site:"Elephant Yard",safari:true,x:-349,z:1760,r:16,hp:2210,
     model:scene=>createElephant(scene,courtSculpture()),title:"Still earth",cry:"quake",
     tip:"Jump the red line. Below half life, jump again when it rolls back.",
-    phases:[["slam","peck","sweep","charge"],["slam","charge","sweep","slam","peck","charge"]]}
+    phases:[["slam","peck","sweep","charge"],["slam","charge","sweep","slam","peck","charge"]]},
+  {id:"giraffe",name:"Thorn Monarch",site:"Acacia Glade",safari:true,plains:true,x:-760,z:1585,r:16,hp:2290,
+    model:scene=>createGiraffe(scene,courtSculpture()),title:"The last blossom",cry:"bugle",
+    tip:"Leave the thorn circle. Below half life, run back inside when it turns green.",
+    phases:[["slam","peck","sweep","charge"],["slam","peck","charge","slam","sweep","charge"]]},
+  {id:"zebra",name:"Stripe Tempest",site:"Zebra Plain",safari:true,plains:true,x:195,z:1280,r:16,hp:2370,
+    model:scene=>createZebra(scene,courtSculpture()),title:"The storm breaks",cry:"snort",
+    tip:"Strafe to a green lane. Below half life, switch lanes before the lightning returns.",
+    phases:[["slam","charge","sweep","peck"],["slam","charge","sweep","slam","peck","charge"]]}
 ];
 // Keep the map pin, challenge gate, dog and resting boss on the same axis.
 function bossArrival(b,distance){
@@ -36540,7 +36635,8 @@ const patrols=[
   ...riverHunters.map(t=>[t.name,t.tip]),
   ...safariHunters.map(t=>[t.name,t.tip]),
   ...outerHunters.map(t=>[t.name,t.tip]),
-  ...savannaHunters.map(t=>[t.name,t.tip])
+  ...savannaHunters.map(t=>[t.name,t.tip]),
+  ...reserveHunters.map(t=>[t.name,t.tip])
 ];
 function huntJournal(){
   const key="hayarden.hunts.1";
@@ -36553,14 +36649,14 @@ function huntJournal(){
   const clean=parkBosses.map(b=>data[b.id+"Clean"]===true);
   // Keep the shorter rush records as splits when the roster grows.
   const rushKey="rush"+parkBosses.length;
-  let four=time(data.rush),six=time(data.rush6),seven=time(data.rush7),nine=time(data.rush9),eleven=time(data.rush11),thirteen=time(data.rush13),fifteen=time(data.rush15),seventeen=time(data.rush17),nineteen=time(data.rush19),rush=time(data[rushKey]);
+  let four=time(data.rush),six=time(data.rush6),seven=time(data.rush7),nine=time(data.rush9),eleven=time(data.rush11),thirteen=time(data.rush13),fifteen=time(data.rush15),seventeen=time(data.rush17),nineteen=time(data.rush19),twentyOne=time(data.rush21),rush=time(data[rushKey]);
   function save(){
-    const out={rush:four,rush6:six,rush7:seven,rush9:nine,rush11:eleven,rush13:thirteen,rush15:fifteen,rush17:seventeen,rush19:nineteen,[rushKey]:rush};
+    const out={rush:four,rush6:six,rush7:seven,rush9:nine,rush11:eleven,rush13:thirteen,rush15:fifteen,rush17:seventeen,rush19:nineteen,rush21:twentyOne,[rushKey]:rush};
     parkBosses.forEach((b,j)=>{out[b.id]=best[j];out[b.id+"Clean"]=clean[j];});
     patrols.forEach(([name],j)=>out[name]=cleared[j]);
     try{localStorage.setItem(key,JSON.stringify(out));}catch{}
   }
-  return {best,cleared,clean,get rush(){return rush;},get four(){return four;},get six(){return six;},get seven(){return seven;},get nine(){return nine;},get eleven(){return eleven;},get thirteen(){return thirteen;},get fifteen(){return fifteen;},get seventeen(){return seventeen;},get nineteen(){return nineteen;},
+  return {best,cleared,clean,get rush(){return rush;},get four(){return four;},get six(){return six;},get seven(){return seven;},get nine(){return nine;},get eleven(){return eleven;},get thirteen(){return thirteen;},get fifteen(){return fifteen;},get seventeen(){return seventeen;},get nineteen(){return nineteen;},get twentyOne(){return twentyOne;},
     wildlife(name){
       const j=patrols.findIndex(p=>p[0]===name);
       if(j<0||cleared[j])return false;
@@ -36578,6 +36674,7 @@ function huntJournal(){
       if(total&&index===14&&(!fifteen||total<fifteen))fifteen=total;
       if(total&&index===16&&(!seventeen||total<seventeen))seventeen=total;
       if(total&&index===18&&(!nineteen||total<nineteen))nineteen=total;
+      if(total&&index===20&&(!twentyOne||total<twentyOne))twentyOne=total;
       if(total&&index===parkBosses.length-1&&(!rush||total<rush))rush=total;
       save();
     }
@@ -36613,7 +36710,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   const over=()=>phase==="won"||phase==="dead";
   const distance=()=>Math.hypot(player.x-boss.x,player.z-boss.z);
   // Keep short weapons in reach without walking under the Safari bosses.
-  const clearance=()=>spec.aquatic?2.12:spec.id==="elephant"?2.02:spec.id==="lion"?1.73:1.18;
+  const clearance=()=>spec.aquatic?2.12:spec.id==="elephant"?2.02:spec.id==="lion"?1.73:spec.plains?1.86:1.18;
   const hitRadius=()=>spec.aquatic?1.45:spec.safari?clearance()-.56:.62;
   const seconds=t=>t.toFixed(1)+" s";
   const ring=be(scene,0,0,0);
@@ -36688,7 +36785,8 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   const auroraHazard=createAuroraHazards(scene);
   const eclipseHazard=createEclipseHazards(scene);
   const districtHazard=createDistrictHazards(scene),savannaHazard=createSavannaHazards(scene);
-  const slamHazards={cobra:groveHazard,stag:groveHazard,crab:wharfHazard,owl:wharfHazard,boar:lanternHazard,moth:lanternHazard,rhino:auroraHazard,ray:auroraHazard,crane:eclipseHazard,lynx:eclipseHazard,peacock:districtHazard,mantis:districtHazard,lion:savannaHazard,elephant:savannaHazard};
+  const plainsHazard=createPlainsHazards(scene);
+  const slamHazards={cobra:groveHazard,stag:groveHazard,crab:wharfHazard,owl:wharfHazard,boar:lanternHazard,moth:lanternHazard,rhino:auroraHazard,ray:auroraHazard,crane:eclipseHazard,lynx:eclipseHazard,peacock:districtHazard,mantis:districtHazard,lion:savannaHazard,elephant:savannaHazard,giraffe:plainsHazard,zebra:plainsHazard};
   let courtHazard=groveHazard;
   function burstHit(amount,x,z){hurt(amount,x,z,spec.name);}
   function specialSlam(){return next==="slam"&&!!slamHazards[spec.id];}
@@ -36736,11 +36834,11 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   let returning=null,frozen=0,oldMax=loadout.hpMax;
   const burst=fieldBurst(scene,coloredParts,new dr(1,1,6));
   const forge=forgeSkills(scene),relics=relicSkills(scene,Xn),sunset=sunsetSkills(scene,Xn);
-  const district=districtSkills(scene,Xn),savanna=savannaSkills(scene,Xn);
+  const district=districtSkills(scene,Xn),savanna=savannaSkills(scene,Xn),ranger=rangerSkills(scene,Xn);
   const skills=marketSkills(scene),special=skills.state;
   let planted=null,echoes=0,wound=0,woundUntil=0;
   function clearField(){
-    savanna.clear();district.clear();sunset.clear();relics.clear();forge.clear();skills.clear();planted=null;echoes=wound=woundUntil=0;burst.hide();
+    ranger.clear();savanna.clear();district.clear();sunset.clear();relics.clear();forge.clear();skills.clear();planted=null;echoes=wound=woundUntil=0;burst.hide();
   }
   function setWeapon(){
     const selected=armory.find(w=>w.id===loadout.weapon);
@@ -36759,7 +36857,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   let hourglassHit=false;
   function prepareAttack(){
     const {id,cooldown}=weapon;
-    const ranged=["bow","staff","sling","crossbow","orb","chakram","wand","prism","thistle","sunshot","carbine","bellows","tram","mamba"].includes(id);
+    const ranged=["bow","staff","sling","crossbow","orb","chakram","wand","prism","thistle","sunshot","carbine","bellows","tram","mamba","fever"].includes(id);
 
     if(id==="shield")block=.56;
     if(id==="greatsword")block=.85;
@@ -36829,7 +36927,8 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     // The previous stance applies to every enemy hit by this thrust.
     const lastNear=special.near;
     let nearest=Infinity;
-    const finisher=id==="mamba"?(d,h,phase,target)=>savanna.dart(target,time):
+    const finisher=id==="fever"&&!back?(d,h,phase,target)=>ranger.dart(target,time):
+      id==="hornbill"?hornbillBonus:id==="mamba"?(d,h,phase,target)=>savanna.dart(target,time):
       id==="oxpecker"?oxpeckerBonus:id==="tram"?tramBonus:id==="glaive"?sunriseBonus:id==="bellows"?bellowsBonus:id==="reef"?reefBonus:id==="mosaic"?d=>{
       nearest=Math.min(nearest,d);
       return lastNear!==null&&lastNear!==(d<=2.5)?2:1;
@@ -36841,16 +36940,25 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       id==="shield"&&primed?2.75:id==="staff"&&primed?1.95:id==="trident"&&primed?1.8:
       id==="flail"?1+Math.min(chain,3)*.23:id==="fan"&&energy>=loadout.energyMax*.94?1.8:
       id==="lantern"&&hp<loadout.hpMax/2?1.95:id==="lance"&&speed>4?2:id==="scythe"&&hp>3?1.4:1;
-    const charge=id==="rampart"?savanna.stored:id==="prism"?2*(cost-weapon.cost):0;
-    const damage=reflected||(pulse?pulse.damage:bite?weapon.damage*boost+charge:bark?12+release*24:18)*loadout.power;
+    const charge=id==="stripe"?ranger.bonus(id,speed):id==="rampart"?savanna.stored:id==="prism"?2*(cost-weapon.cost):0;
+    const stomp=kind==="stomp"&&ranger.ready(id,time)?3:1;
+    const damage=reflected||(pulse?pulse.damage:bite?weapon.damage*boost+charge:bark?12+release*24:18*stomp)*loadout.power;
     const broken=action==="stagger",open=action==="recover"||action==="walk";
     if(!dueling){
-      const options=release?{power:damage/14,reach,knockback:1.25}:{power:bite?damage/24:loadout.power};
-      if(bite)Object.assign(options,{reach,arc:reflected||pulse?-1:weapon.arc,falloff:finisher,pierce:id!=="mamba"&&id!=="bow"&&id!=="dagger"&&id!=="rapier"&&!(id==="shears"&&boost>1),pull:id==="hook"?2.9:0,
+      const options=release?{power:damage/14,reach,knockback:1.25}:{power:bite?damage/24:loadout.power*stomp};
+      if(bite)Object.assign(options,{reach,arc:reflected||pulse?-1:weapon.arc,falloff:finisher,pierce:(id!=="fever"||back)&&id!=="mamba"&&id!=="bow"&&id!=="dagger"&&id!=="rapier"&&!(id==="shears"&&boost>1),pull:id==="hook"?2.9:0,
         knockback:id==="bellows"?2.1:id==="whip"||id==="fan"?1.45:id==="shield"?.9:0});
       const hit=wildlife.strike(kind,origin,dx,dz,options);
       const eliteHit=(!hit||options.pierce!==false)&&elites.strike(kind,origin,dx,dz,options);
       if(!hit&&!eliteHit)return false;
+    }
+    if(rangerColors[id]&&!back){
+      const refund=ranger.hit(id,kind,player,time,speed);
+      if(refund){
+        energy=Math.min(loadout.energyMax,energy+refund);
+        notice("Spurs · Triple stomp",.83);
+      }
+      if(bite&&id==="stripe"&&charge)notice("Stripe Sabres · +"+charge,.77);
     }
     if(savannaColors[id]&&!back){
       savanna.hit(id,kind,player,time);
@@ -36966,7 +37074,9 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       ["Royal flight","Opal strike","Train sweep","Thousand eyes"],
       ["Ambush","Sickle jab","Blade wheel","Crosscut"],
       ["Sun pounce","Fang snap","Paw sweep","Solar Roar"],
-      ["Stampede","Tusk hook","Trunk sweep","Rift Roll"]
+      ["Stampede","Tusk hook","Trunk sweep","Rift Roll"],
+      ["Canopy rush","Crown strike","Neck swing","Briar Crown"],
+      ["Bolt rush","Head bash","Hind kick","Thunder Run"]
     ][index];
     courtHazard=slamHazards[spec.id]||groveHazard;
     moves={};
@@ -37019,6 +37129,18 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       Object.assign(moves.charge,{tip:"Sidestep the pounce",length:.55,damage:38,reach:15});
       Object.assign(moves.peck,{tip:"Sidestep the jaws",reach:3.64,damage:31,tell:.8});
       Object.assign(moves.sweep,{reach:4.42,damage:33,tell:1.22});
+    }
+    if(spec.id==="giraffe"){
+      Object.assign(moves.slam,{tip:"Leave the circle",reach:0,tell:1.26});
+      Object.assign(moves.charge,{tip:"Dodge across the lane",length:.67,damage:41,reach:15});
+      Object.assign(moves.peck,{tip:"Sidestep the crown",reach:4.13,damage:35,tell:1.01,length:.69});
+      Object.assign(moves.sweep,{tip:"Jump the neck swing",reach:4.84,damage:36,tell:1.32,length:.97});
+    }
+    if(spec.id==="zebra"){
+      Object.assign(moves.slam,{tip:"Find a green lane",reach:0,tell:1.23});
+      Object.assign(moves.charge,{tip:"Dodge across the lane",length:.49,damage:44,reach:16});
+      Object.assign(moves.peck,{tip:"Sidestep the crest",reach:3.92,damage:32,tell:.86});
+      Object.assign(moves.sweep,{tip:"Jump the kick",reach:4.52,damage:39,tell:1.25});
     }
     if(spec.id==="elephant"){
       Object.assign(moves.slam,{tip:"Jump the red line",reach:0,tell:1.28});
@@ -37087,7 +37209,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   }
   function report(){
     const won=phase==="won";
-    text(Te("outcome"),won?rush&&!advanceRun?"Twenty-one crowns":spec.title:"Down, pup");
+    text(Te("outcome"),won?rush&&!advanceRun?"Twenty-three crowns":spec.title:"Down, pup");
     text(Te("encounter"),won?spec.name+" defeated":"Defeated by "+source);
     const progress=rush?" · Rush "+seconds(rush.total+finalTime):"";
     text(Te("run-result"),won?(damaged?"Victory":"Flawless victory")+" · "+seconds(finalTime)+" · Best "+
@@ -37134,6 +37256,10 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     }
     if(weapon.id==="maul"){wound=Math.ceil(amount/2);woundUntil=time+2;}
     if(weapon.id==="tonfa"&&amount>0)sunset.hurt(player);
+    if(weapon.id==="acacia"){
+      const saved=ranger.hurt(weapon.id,player,time,amount);
+      if(saved){amount-=saved;notice("Thorns · Blocked "+saved,.84);sound.play("parry");}
+    }
     if(savannaColors[weapon.id]){
       const saved=savanna.hurt(weapon.id,amount);
       if(saved){amount-=saved;notice("Braced · Blocked "+saved,.84);sound.play("parry");}
@@ -37242,7 +37368,8 @@ function createCombat(scene,dog,state,sound,notice,canStand){
         combo=1;aim();if(charge)range=Math.min(13,dist+2);
         enter("windup",charge?.85:.61);sound.play(spec.cry);return;
       }
-      const recovery=spec.id==="elephant"?(rage?4.18:2.53):spec.id==="lion"?(rage?1.86:2.43):
+      const recovery=spec.id==="giraffe"?(rage?3.17:2.24):spec.id==="zebra"?(rage?5.98:3.32):
+        spec.id==="elephant"?(rage?4.18:2.53):spec.id==="lion"?(rage?1.86:2.43):
         spec.id==="peacock"?(rage?3.34:2.18):spec.id==="mantis"?(rage?3.53:2.51):
         spec.id==="crane"?(rage?3.98:2.81):spec.id==="lynx"&&rage?2.95:
         spec.id==="crab"||spec.id==="boar"?(rage?3.9:2.7):spec.id==="ray"&&rage?3.16:spec.id==="moth"&&rage?2.72:2.18;
@@ -37292,7 +37419,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     }
     if(!active)return;
     bar("life",hp/loadout.hpMax);bar("energy",energy/loadout.energyMax);
-    const label=savanna.label(weapon.id,player,time)||district.label(weapon.id,energy,loadout.energyMax)||sunset.label(weapon.id,time)||relics.label(weapon.id,time,food)||forge.label(weapon.id)||skills.label(weapon.id,time)||(weapon.id==="conch"?"Echo Conch "+echoes+"/3":
+    const label=ranger.label(weapon.id,time,speed)||savanna.label(weapon.id,player,time)||district.label(weapon.id,energy,loadout.energyMax)||sunset.label(weapon.id,time)||relics.label(weapon.id,time,food)||forge.label(weapon.id)||skills.label(weapon.id,time)||(weapon.id==="conch"?"Echo Conch "+echoes+"/3":
       weapon.id==="maul"&&wound&&time<=woundUntil?"Rally +"+wound+" life":weapon.name);
     text(Te("rank"),"Lv "+loadout.level+(loadout.points?" +"+loadout.points:"")+" · "+label);
     bar("xp-meter",loadout.need?loadout.xp/loadout.need:1);
@@ -37353,6 +37480,15 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       n=>{hp=Math.min(loadout.hpMax,hp+n);},
       reflected=>combatHit("bite",0,1,true,player,reflected)
     );
+    if(active&&!over()&&phase!=="intro"&&rangerColors[weapon.id]){
+      ranger.tick(player,time,reduced,
+        (origin,reach,damage)=>combatHit("bite",0,1,true,origin,0,{reach,damage}),
+        (life,stamina)=>{
+          hp=Math.min(loadout.hpMax,hp+life);
+          energy=Math.min(loadout.energyMax,energy+stamina);
+          notice("Nectar · Life and stamina",.85);sound.play("refund");
+        });
+    }
     if(weapon.id==="weaver")savanna.tick(player,time);
     if(active&&!over()&&phase!=="intro"&&weapon.id==="plume"){
       district.tick(time,reduced,
@@ -37850,7 +37986,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
     if(combat.ready&&attackWeapon==="mine")return;
     if(enemyHit && !N) {
       // Hold only the impact pose. Movement and cooldowns stay responsive.
-      contactHold=attackWeapon==="hammer"||attackWeapon==="greatsword"||attackWeapon==="maul"||attackWeapon==="gyro"||attackWeapon==="fault"||attackWeapon==="comet"||attackWeapon==="glaive"||attackWeapon==="clocktower"||attackWeapon==="mane" ? .064 : .032;
+      contactHold=attackWeapon==="hammer"||attackWeapon==="greatsword"||attackWeapon==="maul"||attackWeapon==="gyro"||attackWeapon==="fault"||attackWeapon==="comet"||attackWeapon==="glaive"||attackWeapon==="clocktower"||attackWeapon==="mane"||attackWeapon==="hornbill" ? .064 : .032;
       if(inLake)s.play("paddle",1.2);
     }
     if(!combat.arena && combat.ready && combat.loadout.weapon!=="fangs"){
@@ -38358,13 +38494,15 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
     const dog = e.position;
     if(combat.arena){
       const yaw=combat.facing,dx=Math.sin(yaw),dz=Math.cos(yaw);
-      const back=(portrait?5.3:4.75)-(inLake ? .68 : 0);
-      O.set(dog.x-dx*back,(portrait?2.96:2.5)+(inLake ? .38 : 0),dog.z-dz*back);
+      // Keep the Monarch's antlers below the boss bar even at bite range.
+      const tall=parkBosses[combat.index].id==="giraffe";
+      const back=tall?6.65:(portrait?5.3:4.75)-(inLake ? .68 : 0);
+      O.set(dog.x-dx*back,tall?3.85:(portrait?2.96:2.5)+(inLake ? .38 : 0),dog.z-dz*back);
       V.lerp(O,nt?1:1-Math.exp(-Y*12));
       t.position.copy(V);
-      const fov=portrait?67:59;
+      const fov=tall?(portrait?77:71):portrait?67:59;
       if(t.fov!==fov){t.fov=fov;t.updateProjectionMatrix();}
-      t.lookAt(dog.x+dx*3.5,inLake ? .83 : 1.18,dog.z+dz*3.5);
+      t.lookAt(dog.x+dx*3.5,tall?3.14:inLake ? .83 : 1.18,dog.z+dz*3.5);
       t.updateMatrixWorld(true);
       return;
     }
@@ -39223,7 +39361,7 @@ function df(i, t) {
     ["National Park",-525.8,1045.3,1.42],["Lake House",-370.36,1060.96,.9],
     ["Lakeside café",-440,1210,-1.57],["Play pavilion",-546,1333,0],
     ["Bustan orchard",-468,1453,1.46],["East lakeshore",-183.87,1042.8,-1.86],...bossGates,
-    ["Lake swim",-357.13,1195.56,3.66519],...expansion.places,...safariPlaces
+    ["Lake swim",-357.13,1195.56,3.66519],...expansion.places,...safariPlaces,...safariLookouts
   ];
   t.addDisplays(places);
   t.souvenirs=createSouvenirs(t.scene,places,t.canStand);
@@ -39877,7 +40015,7 @@ async function Hy() {
   const swifts=lakeSwifts(i,compact);
   expansion=await districts;
   const drawDistricts=renderDistricts(i,expansion,compact,asphalt,pavers,Gx,parkTurf);
-  const drawSafari=createSafari(i,compact,parkBosses.filter(b=>b.safari),savannaHunters.flatMap(h=>h.sites),
+  const drawSafari=createSafari(i,compact,parkBosses.filter(b=>b.safari),[...savannaHunters,...reserveHunters].flatMap(h=>h.sites),
     {turf:parkTurf,asphalt,yard:Gx,noise:streetNoise,wind:breeze,rain});
   for(const p of expansion.props)if(p.type==="lamp")nightLamps.push({x:p.x,z:p.z,y:4.85});
   const lawns=expansion.parks.map(outline=>({outline,height:.086}));
@@ -39909,7 +40047,13 @@ async function Hy() {
   const portraitX = je(-1, Qd) - 3.81;
   o.position.set(portraitX, Xn(portraitX, Qd), Qd);
   o.rotation.y = 1.84;
-  const sound = Jd(o.position,t), traffic = createTraffic(world, sound);
+  const shelters=expansion.props.filter(p=>p.type==="stop");
+  const sound = Jd(o.position,t), traffic = createTraffic(world, sound, [
+    ...districtLanes(expansion).map(lane=>({...lane,y:.113,
+      shelters:lane.bus?shelterStops(lane.points,shelters):[]})),
+    ...safariLanes().map(lane=>({...lane,y:.109})),
+    ...neighborhoodLanes([...cl,...nationalRoads])
+  ],compact);
   const districtCrowns=expansion.trees.map(([x,z,seed])=>({center:{x,z,y:4+seed%4}}));
   const leafFall=createLeafFall(i,[...crownCasters,...parkCrowns,...districtCrowns],Xn,nationalWater,seededRandom,compact);
   const wetStreet=createStreetWater(i,o,legs,traffic.vehicles,Xn,seededRandom(202701),compact,()=>sound.play("shake"));
@@ -39945,7 +40089,7 @@ async function Hy() {
       const { x, z } = t.position;
       scenery.cull(x, z);
       for (const actor of streetActors) {
-        if (!actor.visible || (actor.position.x - x) ** 2 + (actor.position.z - z) ** 2 <= 72 ** 2) continue;
+        if (!actor.visible || (actor.position.x - x) ** 2 + (actor.position.z - z) ** 2 <= (actor.userData.traffic?94:72) ** 2) continue;
         actor.visible = false;
         culled.push(actor);
       }
@@ -40171,7 +40315,7 @@ async function Hy() {
         return;
       }
       let b = h.tick(n.dataset.ready ? _ : 0, d());
-      const inGrove=h.combat.arena && ["stag","owl","moth","ray","lynx","mantis","lion"].includes(parkBosses[h.combat.index]?.id);
+      const inGrove=h.combat.arena && ["stag","owl","moth","ray","lynx","mantis","lion","zebra"].includes(parkBosses[h.combat.index]?.id);
       if(inGrove!==moonGrove){
         moonGrove=inGrove;
         lightStreet(preferEvening,rain.value,preferNight||moonGrove);

@@ -262,22 +262,110 @@ function parking(scene,cars,compact,shade,shadow){
   };
 }
 
-const shirts=[0xe4e4da,0x455764,0x9bb7c6,0x914d3c,0x365e58,0x292a31,0xd6a95d,0xf0e4d4];
-const trousers=[0x253546,0x646c70,0xad9978,0x496580,0x27262b];
+// Store routes by midpoint and check their full widths only when visited.
+// This keeps the work of finding clear pavement local to the camera.
+function sidewalkRoutes(walks,map){
+  const cells=new Map(),cell=x=>Math.floor(x/32),key=(i,j)=>i+j*4096;
+  function reserve(x,z,dx,dz,length,seed,extra){
+    const i=cell(x),j=cell(z);
+    // Leave a gap between neighbouring turnarounds, including enough
+    // space to step back from the dog without crossing into another group.
+    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+      const bin=cells.get(key(a,b));
+      if(!bin)continue;
+      for(const q of bin){
+        const u=x-q.x,v=z-q.z;
+        if(extra){
+          if(u*u+v*v<16**2)return;
+        }else if(Math.abs(u*dz-v*dx)<2&&Math.abs(u*dx+v*dz)<(length+q.length)*.5+1.6)return;
+      }
+    }
+    const id=key(i,j);
+    if(!cells.has(id))cells.set(id,[]);
+    cells.get(id).push({x,z,dx,dz,length,seed,extra});
+  }
+  for(const [x,z,u,v,seed] of walks){
+    const d=hypot(u-x,v-z);
+    if(d>0)reserve((x+u)/2,(z+v)/2,(u-x)/d,(v-z)/d,min(10,d),seed,false);
+  }
+  // Long stretches between the imported walks can accommodate another
+  // group. Stay on straight sections, away from junctions and duel gates.
+  if(map?.courts)for(const {width,points} of map.roads){
+    if(width<5)continue;
+    const offset=width/2+(width>=7.5?1.15:.875);
+    for(let i=1;i<points.length;i++){
+      const [a,b]=points[i-1],[u,v]=points[i],d=hypot(u-a,v-b);
+      const n=Math.floor(d/26);
+      if(!n)continue;
+      const dx=(u-a)/d,dz=(v-b)/d;
+      for(let k=0;k<n;k++)for(const side of sides){
+        const t=(k+.5)*d/n,x=a+t*dx+side*offset*dz,z=b+t*dz-side*offset*dx;
+        if(map.courts.some(c=>(x-c.x)**2+(z-c.z)**2<(c.r+14)**2))continue;
+        reserve(x,z,dx,dz,10,Math.round(x*3719+z*537),true);
+      }
+    }
+  }
+  return (x,z,r,near)=>{
+    for(let i=cell(x-r);i<=cell(x+r);i++)for(let j=cell(z-r);j<=cell(z+r);j++){
+      const bin=cells.get(key(i,j));
+      if(!bin)continue;
+      for(const route of bin){
+        if((route.x-x)**2+(route.z-z)**2>r*r)continue;
+        route.people??=group(route,map);
+        for(const p of route.people)near.push(p);
+      }
+    }
+  };
+}
+
+function group(route,map){
+  const {x,z,dx,dz,length,seed,extra}=route;
+  if(map){
+    const half=length/2;
+    for(let t=-half;t<=half;t+=.5){
+      const a=x+dx*t,b=z+dz*t;
+      for(const s of sides){
+        const u=a+s*.61*dz,v=b-s*.61*dx;
+        if(map.height(u,v)!==.225||map.obstacle(u,v,.24)||map.built(u,v,.24))return [];
+      }
+      if(extra&&(map.height(a,b)!==.225||map.obstacle(a,b,.35)||map.built(a,b,.35)))return [];
+    }
+  }
+  const first=walker(route,seed);
+  const type=random(seed+103);
+  if(type<.34)return [first];
+  const second=walker(route,seed+491);
+  first.lane=first.offset=-.387;second.lane=second.offset=.387;
+  if(type<.78){
+    // Shared pace, independent footfalls. A stagger keeps the silhouettes
+    // readable from the dog's height. A scare can separate the pair.
+    second.speed=first.speed;second.duration=first.duration;second.rest=first.rest;
+    second.phase=(first.phase+.28)%(2*(first.duration+first.rest));
+    first.friend=second;second.friend=first;
+  }else if((first.phase<first.duration+first.rest)===(second.phase<second.duration+second.rest)){
+    second.phase=(second.phase+second.duration+second.rest)%(2*(second.duration+second.rest));
+  }
+  return [first,second];
+}
+
+const shirts=[0xe4e4da,0x455764,0x9bb7c6,0x914d3c,0x365e58,0x292a31,0xd6a95d,0xf0e4d4,
+  0x2f688a,0xd27a65,0x80738d,0x6d865f,0xa8c8bd,0xefece6];
+const trousers=[0x253546,0x646c70,0xad9978,0x496580,0x27262b,0x423b39,0x353b58];
 const skin=[0xa87254,0xbc8d6c,0xd2a381,0x885539,0xc09174];
 const hair=[0x292221,0x403128,0x271f1d,0x876448,0x797472];
-function walker([x,z,u,v,seed]){
-  const length=hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length;
+function walker({x,z,dx,dz,length},seed){
+  x-=dx*length/2;z-=dz*length/2;
   let n=seed;
   const rand=()=>random(n++),pick=list=>list[Math.floor(rand()*list.length)];
-  const speed=1.08+.47*rand(),duration=length/speed,rest=.97+2.6*rand();
+  const speed=.98+.67*rand(),duration=length/speed,rest=.91+2.9*rand();
   const phase=rand()*2*(duration+rest);
   return {x,z,dx,dz,length,yaw:Math.atan2(dx,dz),speed,duration,rest,
-    phase,offset:0,sign:0,d:0,scale:.925+.14*rand(),build:.92+.2*rand(),
+    phase,lane:0,offset:0,sign:0,d:0,scale:.89+.19*rand(),build:.89+.23*rand(),
     shirt:pick(shirts),pants:pick(trousers),skin:pick(skin),hair:pick(hair),shorts:rand()<.39,
     shoes:rand()<.55?0xe4e1d9:0x303033,style:Math.floor(rand()*6),pack:rand()<.28,
     cycle:phase*speed*PI/.634,alarm:0,startle:.38+.17*rand(),flight:2.1+rand(),
-    look:0,nod:0,guard:0,run:0};
+    trim:pick([0x303e51,0x88473d,0x2b6161,0x565343,0xc08645]),
+    shopping:rand()<.29,chat:PI*2*rand(),gesture:0,look:0,nod:0,guard:0,run:0};
 }
 
 const wrap=a=>Math.atan2(sin(a),cos(a));
@@ -310,37 +398,51 @@ function advance(p,dt,reduced,player,threat){
   p.cycle+=distance*PI/(.634+.17*p.run);
   p.stride=reduced?0:smooth(min(next,p.duration-next)/.32)*min(1,pace);
 
-  const at=along+(reverse?-distance:distance),ahead=gap+at-along;
-  let target=0;
+  let at=along+(reverse?-distance:distance);
+  const ahead=gap+at-along;
+  let target=p.lane;
   if(ahead*ahead+side*side<2.8**2){
-    if(!p.sign)p.sign=side<0?-1:1;
-    target=p.sign*.76*smooth((2.8-hypot(ahead,side))/1.9);
+    if(!p.sign)p.sign=Math.sign(p.lane)||(side<0?-1:1);
+    target+=(p.sign*.61-p.lane)*smooth((2.8-hypot(ahead,side))/1.9);
   }else p.sign=0;
   p.offset=reduced?target:p.offset+(target-p.offset)*(1-Math.exp(-dt*10));
   // A dash can outrun the eased sidestep. Enforce clearance even at dt=0.
   if(ahead*ahead+(side+p.offset)**2<.61**2){
-    // Keep the chosen side through a head-on pass, but don't let a dog
-    // approaching from the side push someone off the pavement.
-    p.sign=(Math.abs(side)>.28?side:side+p.offset)<0?-1:1;
-    p.offset=p.sign*Math.sqrt(.61**2-ahead*ahead)-side;
+    // Yield along the sidewalk if the dog blocks a companion's lane.
+    // Never let a sidestep spill out into traffic or through a companion.
+    if(!p.lane)p.sign=(Math.abs(side)>.28?side:side+p.offset)<0?-1:1;
+    const offset=p.sign*Math.sqrt(.61**2-ahead*ahead)-side;
+    p.offset=p.sign*max(p.lane?.345:0,min(.61,p.sign*offset));
+    const delta=Math.sqrt(max(0,.61**2-(side+p.offset)**2));
+    if(Math.abs(ahead)<delta){
+      const away=at-ahead+(ahead<0?-delta:delta);
+      at=away<0||away>p.length?at-ahead+(ahead<0?delta:-delta):away;
+      at=min(p.length,max(0,at));
+    }
   }
   p.px=p.x+p.dx*at+p.dz*p.offset;
   p.pz=p.z+p.dz*at-p.dx*p.offset;
   let look=0,nod=0;
+  p.gesture=0;
   if(!reduced&&dist2<8**2){
     const dist=Math.sqrt(dist2),attention=max(p.guard,smooth((5.8-dist)/3.7));
     const bearing=wrap(Math.atan2(player.x-p.px,player.z-p.pz)-p.angle);
     look=attention*max(-1.08,min(1.08,bearing))*(1-smooth((Math.abs(bearing)-2.2)/.92));
     nod=attention*(.13+.34*smooth((4-dist)/3));
+  }else if(!reduced&&p.friend&&!p.alarm&&!p.friend.alarm&&Math.abs(p.phase-p.friend.phase)<.6){
+    const chat=smooth((sin(p.chat+p.phase*1.35)+.36)/1.28);
+    p.gesture=chat*(reverse?1:-1)*Math.sign(p.lane)*p.stride;
+    look=.82*p.gesture;
+    nod=.083*chat*sin(6*p.phase);
   }
   const ease=reduced?1:1-Math.exp(-dt*9);
   p.look+=(look-p.look)*ease;p.nod+=(nod-p.nod)*ease;
 }
 
-function footTraffic(scene,walks,compact,shade,shadow){
-  if(!walks.length)return ()=>{};
-  const limit=compact?18:36,reach=compact?61:92;
-  const people=walks.filter(([x,z,u,v])=>x!==u||z!==v).map(walker);
+function footTraffic(scene,walks,compact,shade,shadow,map){
+  if(!walks.length&&!map?.courts)return ()=>{};
+  const limit=compact?20:40,reach=compact?72:104;
+  const routes=sidewalkRoutes(walks,map);
   const cloth=new Standard({roughness:.91});
   const round=pool(scene,"walkers",new Sphere(1,8,6),cloth,limit*24);
   const limbs=pool(scene,"clothing",new Cylinder(.88,1,1,8),cloth,limit*16);
@@ -371,7 +473,10 @@ function footTraffic(scene,walks,compact,shade,shadow){
     part(limbs,shirt,0,.257,.012,.186,.454,.132);
     part(round,shirt,0,.452,.018,.218,.103,.122);
     part(limbs,skin,0,.561,.028,.066,.136,.068);
-    if(pack)part(round,0x35434a,0,.305,-.138,.164,.224,.101);
+    if(pack){
+      part(round,p.trim,0,.305,-.138,.164,.224,.101);
+      if(close)part(round,p.trim,0,.264,-.209,.123,.108,.055);
+    }
     pose.scale.set(1,1,1);pose.position.set(0,.59,.028);
     pose.rotation.set(p.nod-lean*.65,.76*p.look,0,"YXZ");pose.updateMatrix();
     parent=head.multiplyMatrices(body,pose.matrix);
@@ -381,8 +486,8 @@ function footTraffic(scene,walks,compact,shade,shadow){
     if(style===1)part(round,hair,0,.181,-.133,.069,.067,.071);
     if(style===2)part(round,hair,0,.011,-.097,.094,.169,.081,.18);
     if(style===3){
-      part(round,0x344355,0,.2,.009,.12,.095,.13);
-      part(round,0x344355,0,.173,.128,.111,.016,.093);
+      part(round,p.trim,0,.2,.009,.12,.095,.13);
+      part(round,p.trim,0,.173,.128,.111,.016,.093);
     }
     if(close){
       part(round,skin,0,.095,.122,.018,.029,.021);
@@ -409,14 +514,21 @@ function footTraffic(scene,walks,compact,shade,shadow){
       part(round,p.shoes,x,.064+lift,foot+.048,.068,.064,.137,.19*sin(PI*swing)*step);
       if(close)part(round,0xd0c9bc,x,.019+lift,foot+.05,.069,.019,.139);
       parent=body;
-      const arm=(.32+.31*p.run)*wave*s+.09+.29*p.run-(.94+.13*s)*p.guard;
+      const bag=!pack&&p.shopping&&s===1;
+      const gesture=bag?0:max(0,s*p.gesture);
+      const arm=(bag?.17:.32+.31*p.run)*wave*s+.09+.29*p.run-(.94+.13*s)*p.guard-.28*gesture;
       const elbow=-.302*sin(arm),ey=.436-.302*cos(arm);
-      const wrist=arm-.31-.82*p.run-1.63*p.guard,ax=s*.218;
+      const wrist=arm-.31-.82*p.run-1.63*p.guard-.97*gesture,ax=s*(bag?.26:.218);
       part(limbs,shirt,ax,.436-.088*cos(arm),-.088*sin(arm),.071,.201,.075,arm);
       part(limbs,skin,ax,ey+.068*cos(arm),elbow+.068*sin(arm),.049,.164,.05,arm);
       part(limbs,skin,ax,ey-.126*cos(wrist),elbow-.126*sin(wrist),.045,.278,.048,wrist);
-      part(round,skin,ax,ey-.297*cos(wrist),elbow-.297*sin(wrist),.042,.075,.049,wrist);
-      if(close&&pack)part(limbs,0x35434a,s*.125,.369,.105,.022,.303,.021,.16);
+      const handY=ey-.297*cos(wrist),handZ=elbow-.297*sin(wrist);
+      part(round,skin,ax,handY,handZ,.042,.075,.049,wrist);
+      if(close&&pack)part(limbs,p.trim,s*.125,.369,.105,.022,.303,.021,.16);
+      if(bag){
+        part(limbs,p.trim,ax,handY-.235,handZ,.076,.264,.154,-lean);
+        if(close)part(limbs,0xe2cda5,ax,handY-.067,handZ,.015,.131,.052);
+      }
     }
     parent=root;
   }
@@ -427,10 +539,7 @@ function footTraffic(scene,walks,compact,shade,shadow){
     lastTime=time;
     if((x-lastX)**2+(z-lastZ)**2>16){
       lastX=x;lastZ=z;near.length=0;
-      for(const p of people){
-        const along=max(0,min(p.length,(x-p.x)*p.dx+(z-p.z)*p.dz));
-        if((p.x+p.dx*along-x)**2+(p.z+p.dz*along-z)**2<(reach+6)**2)near.push(p);
-      }
+      routes(x,z,reach+11,near);
     }
     active.length=0;
     for(const p of near){
@@ -446,7 +555,7 @@ function footTraffic(scene,walks,compact,shade,shadow){
   };
 }
 
-export function districtLife(scene,cars,walks,compact){
+export function districtLife(scene,cars,walks,compact,map){
   // Soft contact patches remain under tyres and shoes between shadow-map updates.
   const shade=new Geometry(),pos=[0,0,0],rgba=[1,1,1,.62],index=[];
   for(let i=0;i<16;i++){
@@ -457,7 +566,7 @@ export function districtLife(scene,cars,walks,compact){
   shade.setIndex(index);
   const shadow=new Basic({vertexColors:true,color:0x161617,transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-  const parked=parking(scene,cars,compact,shade,shadow),pedestrians=footTraffic(scene,walks,compact,shade,shadow);
+  const parked=parking(scene,cars,compact,shade,shadow),pedestrians=footTraffic(scene,walks,compact,shade,shadow,map);
   return function update(cameraPosition,night,time,reduced,player,threat=false){
     shadow.opacity=night?.61:1;
     parked(cameraPosition);

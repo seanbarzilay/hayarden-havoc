@@ -1,9 +1,12 @@
-// Givatayim, Google Street View, July 2022. Each link faces the observed
-// frontage. Floors include the ground or open parking level, excluding
-// rooftop pergolas. Shop use and visible storeys reflect that capture.
+// Givatayim and Ramat Gan, Google Street View, July and August 2022.
+// Each link faces the observed frontage. Floors include the ground or
+// open parking level and exclude rooftop pergolas. Shop use and visible
+// storeys reflect each capture.
 // Matches to OSM ways, wall bearings (outward from north), palette,
 // style and bay spacing in metres are inferred from the views and pack.
 export const west = {
+  // Givatayim, July 2022
+
   // Weizmann
   // Sand plaster with glazed corner bays above awnings.
   // https://www.google.com/maps/@?api=1&map_action=pano&pano=6wrZowVlRIYstc5UoGlIDg&heading=90&pitch=17&fov=96
@@ -263,4 +266,152 @@ export const west = {
   // Cream residential block above the mapped retail podium. White surrounds frame paired rows. Height estimated.
   // https://www.google.com/maps/@?api=1&map_action=pano&pano=iF6uhwSzdAkekBOiJsNy9w&heading=320&pitch=38&fov=96
   539822369: { floors: 9, color: 0xd9c9ad, style: 'shutter', front: 156, shop: false, bay: 3.8, trim: 0xf1ebdc },
+
+  // Ramat Gan and Givatayim, August 2022
+
+  // Uziel
+  // Two stacks of enclosed balconies with red patterned panels beside a tall white shutter screen.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=KGbcljRj7RrOJhy5OPqrFw&heading=109&pitch=30&fov=96
+  342591957: { floors: 4, color: 0xc7b294, style: 'shutter', front: 279, shop: false, bay: 4.3, trim: 0x9f5846 },
+  // Weathered plaster and white louvres under red tiles. Lower level estimated behind the hedge.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=arBVuxDmzCDXVIPdNS3UBQ&heading=103&pitch=4&fov=96
+  342591879: { floors: 2, color: 0xccc5b5, style: 'house', front: 279, shop: false, bay: 4.1 },
+  // One mapped outline covers two low wings with shuttered upper bays and a small glazed shop at street level.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=WJjgedinOLYtUvYq30c28Q&heading=297&pitch=8&fov=96
+  335801243: { floors: 2, color: 0xd2c6b6, style: 'shutter', front: 108, shop: true, bay: 4.4 },
+  // Four wide bays of white shutters on each of two floors above recessed shops.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=WJjgedinOLYtUvYq30c28Q&heading=108&pitch=20&fov=96
+  342591807: { floors: 3, color: 0xb9a991, style: 'shutter', front: 280, shop: true, bay: 4.9 },
+  // Long brown row with small white shutters above a produce stall and several awnings.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=70sPWvUD9CuJSQBoqEAh8A&heading=261&pitch=8&fov=96
+  336914859: { floors: 2, color: 0xa78669, style: 'shops', front: 106, shop: true, bay: 3.8 },
+  // Two rows of enclosed balconies over thin columns and a green striped shop awning.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=e6yGpYXMyBzc8RUX2SuWSw&heading=272&pitch=14&fov=96
+  336914934: { floors: 3, color: 0xc7b59e, style: 'shutter', front: 106, shop: true, bay: 4.7 },
+  // Dark bands across two enclosed rows, paired glass balconies above and shops below. Roof setback estimated.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=ELd2DZlTlmbG6nxy6dNMRg&heading=304&pitch=33&fov=96
+  336914881: { floors: 5, color: 0xe7e2d9, style: 'glass', front: 106, shop: true, bay: 4.6, trim: 0x585858 },
+  // White brick frames within a charcoal facade above shop windows. Upper count estimated through the tree.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=JeYHw6uzt66LL0VDJspnUA&heading=271&pitch=34&fov=96
+  336914980: { floors: 5, color: 0x636665, style: 'frame', front: 106, shop: true, bay: 4.1, trim: 0xece8dc },
+  // Arched entrance below alternating rounded balconies. Height estimated from the view down the street.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=C1dVvKGz2DBa64kBXE8BxQ&heading=48&pitch=20&fov=96
+  344799430: { floors: 7, color: 0xe8d6bc, style: 'slab', front: 285, shop: false, bay: 4.7 },
+  // Three broad shutter bands, the lowest in a black frame, above a recessed base.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=C1dVvKGz2DBa64kBXE8BxQ&heading=91&pitch=17&fov=96
+  344799417: { floors: 4, color: 0xc5a484, style: 'shutter', front: 285, shop: false, bay: 4.5 },
+  // Projecting square window surrounds flank narrow central rails over open parking.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=FXDGZojjU543pRIKN5FZVg&heading=109&pitch=24&fov=96
+  344799569: { floors: 4, color: 0xcaba9f, style: 'plain', front: 279, shop: false, bay: 4.2, trim: 0xe9ddc9 },
+  // Two long rows of aluminium louvres over a colonnade with a blue shop sign.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=CRsgab0khLXysRuXD77d3A&heading=110&pitch=20&fov=96
+  344799597: { floors: 3, color: 0xd2c4aa, style: 'shutter', front: 283, shop: true, bay: 5.5 },
+  // Paired enclosed bays with blue-grey diamond panels above a planted entrance.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=oFjIMtPEICXOnC6Lmo-b0w&heading=100&pitch=21&fov=96
+  344799397: { floors: 4, color: 0xcbb699, style: 'shutter', front: 283, shop: false, bay: 4.5, trim: 0x878b88 },
+  // Dark gridded glazing and white shutters above a yellow shop sign at the left corner.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=koGb3IHwRqJbd1S3dm7fkA&heading=297&pitch=16&fov=96
+  336914874: { floors: 3, color: 0xbca386, style: 'shutter', front: 108, shop: true, bay: 4.5 },
+  // Staggered shutter boxes on the left of a weathered flat wall over open parking.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=h6D0eq-vilgOJKbvWc_gxA&heading=117&pitch=20&fov=96
+  344799378: { floors: 4, color: 0xbfb19a, style: 'shutter', front: 279, shop: false, bay: 4.3 },
+  // Two rows of enclosed balconies split by a narrow red and white screen above the entry.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=BKII7IBe5GTpMOgySf9f4g&heading=264&pitch=21&fov=96
+  336914922: { floors: 3, color: 0xcbb497, style: 'shutter', front: 109, shop: false, bay: 4.0 },
+  // A perforated cream and rust stair screen separates small windows on the tan wall.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=_gqMNkFA0lGZiXTkjZMlkQ&heading=273&pitch=22&fov=96
+  336914969: { floors: 3, color: 0xb89e83, style: 'plain', front: 109, shop: false, bay: 4.7, trim: 0xe7d2bb },
+  // Four tiers of curved balconies alternate between the centre and corners above the lobby.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=KBL1BkqzdpG5t1HzeB71wQ&heading=107&pitch=34&fov=96
+  345124792: { floors: 5, color: 0xe6d8bd, style: 'slab', front: 281, shop: false, bay: 3.8 },
+  // Boxed bays with laundry rails and a rust-coloured strip. Base estimated behind the fence.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=KBL1BkqzdpG5t1HzeB71wQ&heading=267&pitch=21&fov=96
+  336914931: { floors: 3, color: 0xb1977e, style: 'shutter', front: 108, shop: false, bay: 4.6 },
+  // Small high windows below projecting tile eaves. Lower row partly hidden by hedges.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=JI0LvwRXwsjD17FkAnXsOw&heading=292&pitch=13&fov=96
+  336914852: { floors: 2, color: 0xc4ac87, style: 'house', front: 106, shop: false, bay: 3.4 },
+  // A stack of deep glass-railed balconies beside a pale stone wall with small square openings.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=09JYNIcr2Nz-svVkxYTkUg&heading=310&pitch=40&fov=96
+  336914901: { floors: 6, color: 0xe2d7c6, style: 'glass', front: 99, shop: false, bay: 4.1, trim: 0xf1eadd },
+  // Green-tinted balcony screens above broad stairs. Top floors estimated behind palms.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=LrGi2mXu19wbb8hED6yr0g&heading=96&pitch=28&fov=96
+  345124875: { floors: 5, color: 0xe4d8c5, style: 'glass', front: 284, shop: false, bay: 4.2 },
+
+  // Alumim
+  // Twin balcony stacks with hanging planters separated by a tall central pier.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=UgKNMX8g21aCzpTW_icA1Q&heading=2&pitch=23&fov=96
+  345124850: { floors: 6, color: 0xd5c6b0, style: 'glass', front: 189, shop: false, bay: 4.3, trim: 0xf4eee0 },
+  // Long low block with barred ground windows, a recessed entrance and small square stair openings.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=JUJUyIrKgwOGmJS8FDnSag&heading=180&pitch=19&fov=96
+  345124817: { floors: 3, color: 0xc9b69d, style: 'plain', front: 9, shop: false, bay: 3.7 },
+  // Broad blank centre flanked by projecting sills on three levels over pilotis.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=I-0CI0Vj1WYxO6iJsJpeYg&heading=11&pitch=20&fov=96
+  345124825: { floors: 4, color: 0xcbb595, style: 'plain', front: 189, shop: false, bay: 5.4, trim: 0xe2d2b7 },
+  // White brick balconies with short white railings alternate between the sides and centre.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=5i9AlIBJoHkV40Ys5w3plg&heading=26&pitch=23&fov=96
+  345124799: { floors: 5, color: 0xe9e6da, style: 'slab', front: 189, shop: false, bay: 3.8 },
+  // Cream stone balconies with short dark corner rails above cylindrical columns. Upper setback estimated.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=0tWemQHzTzuAwPAy_n-J8A&heading=241&pitch=31&fov=96
+  345124862: { floors: 5, color: 0xdccab0, style: 'slab', front: 91, shop: false, bay: 4.6 },
+  // Staggered boxes with dark glass rails, roof planting and open parking. Top level estimated.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=UB8RfOxPdtllkT242HQusw&heading=278&pitch=19&fov=96
+  345124790: { floors: 7, color: 0xe4ddcf, style: 'glass', front: 59, shop: false, bay: 5.1, trim: 0xf4f0e5 },
+  // Brown cladding and a white vertical strip beside a central balcony stack. Height estimated above the glazed lobby.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=KUUmbcPc_dNUomhqDh7ILw&heading=237&pitch=43&fov=96
+  345124886: { floors: 11, color: 0x987761, style: 'tower', front: 52, shop: false, bay: 4.3, trim: 0xf4ede1 },
+  // Open veranda under a projecting roof on one side and enclosed shutters on the other.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=jU0b_4vueAkQ5kbrKU9N4g&heading=232&pitch=18&fov=96
+  345124866: { floors: 3, color: 0xc9b79c, style: 'slab', front: 59, shop: false, bay: 4.8 },
+
+  // Yosef Zvi
+  // Low cream house at number 58 with intersecting tiled roofs behind clipped hedges.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=rd3iVRNvDvFiMmhvC27dIg&heading=196&pitch=6&fov=96
+  336914961: { floors: 1, color: 0xd6c3a1, style: 'house', front: 31, shop: false, bay: 3.6 },
+  // One level under orange roof tiles with an open porch and small gable. Finish estimated during renovation.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=oXjloi5kNZ_G_77J5mz0dA&heading=203&pitch=7&fov=96
+  336914915: { floors: 1, color: 0xd7c9b4, style: 'house', front: 31, shop: false, bay: 3.9 },
+  // Flat white box with a deep black inset. Height estimated from the side elevation.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=oXjloi5kNZ_G_77J5mz0dA&heading=52&pitch=10&fov=96
+  336914939: { floors: 2, color: 0xe9e8e1, style: 'plain', front: 211, shop: false, bay: 4.1, trim: 0x414344 },
+  // Rounded upper balcony below a shallow tile roof between palms.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=4PYYHmchk-4IYUi5IxwhIQ&heading=25&pitch=8&fov=96
+  336914978: { floors: 2, color: 0xecdcc2, style: 'house', front: 210, shop: false, bay: 4.4 },
+  // Two levels with green shutters, an open corner balcony and a glazed end bay.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=ly8Eipz3VCWhAW1KCJSMaA&heading=219&pitch=15&fov=96
+  336914851: { floors: 2, color: 0xdbd3bb, style: 'house', front: 9, shop: false, bay: 4.2, trim: 0x657567 },
+  // Alternating projecting end rooms and central balconies above a recessed entrance.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=w9AbTsnW0mKIvDiVTrlG0g&heading=182&pitch=21&fov=96
+  345124902: { floors: 5, color: 0xe6dbc6, style: 'slab', front: 13, shop: false, bay: 4.9 },
+  // Paired shutter stacks between tall white piers above pilotis. Floor count estimated from the side windows.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=vcC0nCpR6C0gnPpQ-k6ARA&heading=348&pitch=30&fov=96
+  345124887: { floors: 6, color: 0xe6dfcc, style: 'shutter', front: 194, shop: false, bay: 3.6 },
+
+  // Kaplansky
+  // Broad sand-coloured stair cores between tall runs of enclosed galleries. Upper count estimated.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=LTfdx21knaiEcVHhMtPfbw&heading=348&pitch=37&fov=96
+  322957646: { floors: 9, color: 0xd3bb9c, style: 'shutter', front: 198, shop: false, bay: 4.4 },
+  // Coral panels punctuate four rows of white louvres and thin dark rails above a shaded open base.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=LTfdx21knaiEcVHhMtPfbw&heading=197&pitch=17&fov=96
+  322957645: { floors: 5, color: 0xc6c8bf, style: 'shutter', front: 10, shop: false, bay: 4.1, trim: 0xc06850 },
+  // Solid cream pier rising past four gallery levels with a mix of dark glazing and white shutters.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=habXPfcU1IZ5GGaaafqZrQ&heading=0&pitch=27&fov=96
+  322957642: { floors: 5, color: 0xd6c7a9, style: 'shutter', front: 199, shop: false, bay: 4.1 },
+  // Two gables and skylights above small gridded openings at numbers 21 and 23.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=wrKm_fg_Y-30GJTA_3DeAg&heading=31&pitch=10&fov=96
+  329751253: { floors: 2, color: 0xe8d7b9, style: 'house', front: 210, shop: false, bay: 4.1 },
+  // Small gable window over a vine-covered porch beside stone steps.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=VUIn81gXBnN9bIOY9w148w&heading=215&pitch=10&fov=96
+  329751264: { floors: 2, color: 0xb29c85, style: 'house', front: 14, shop: false, bay: 4.8 },
+  // Dark shutters and a projecting white gable at number 31 below a long red tile ridge.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=VUIn81gXBnN9bIOY9w148w&heading=35&pitch=10&fov=96
+  329751288: { floors: 2, color: 0xe1dfd3, style: 'house', front: 219, shop: false, bay: 4.0 },
+  // White flat-roofed terrace with a continuous black railing over a recessed timber door.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=4RNnLX4-HP1xiOt8bhzZeA&heading=236&pitch=12&fov=96
+  329751324: { floors: 2, color: 0xe7e3d7, style: 'shutter', front: 41, shop: false, bay: 4.2 },
+  // Four levels of shuttered galleries with a pale stone end bay over open columns. Shared outline estimated.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=39APtecGSaOeUVDfMjdF4g&heading=59&pitch=25&fov=96
+  329751307: { floors: 5, color: 0xd6d0bb, style: 'shutter', front: 221, shop: false, bay: 4.1 },
+  // Two silver louvred bands below a glazed top row, raised above a deep planted setback.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=a5ajheyzs6xHkomEj7_dCA&heading=230&pitch=22&fov=96
+  329751245: { floors: 4, color: 0xc4c1af, style: 'shutter', front: 56, shop: false, bay: 4.0 },
 };

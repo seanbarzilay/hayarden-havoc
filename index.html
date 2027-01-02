@@ -741,6 +741,10 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
 #hunt-lineup button:nth-child(19){--glow:#913955}
 #hunt-lineup button:nth-child(20){--glow:#a04c18}
 #hunt-lineup button:nth-child(21){--glow:#3b5a94}
+#hunt-lineup button:nth-child(22){--glow:#207a43}
+#hunt-lineup button:nth-child(23){--glow:#513598}
+#matriarch[data-boss=giraffe] #boss-track{border-color:#89ffb7}
+#matriarch[data-boss=zebra] #boss-track{border-color:#bc9dff}
 #matriarch[data-boss=lion] #boss-track{border-color:#ffbb54}
 #matriarch[data-boss=elephant] #boss-track{border-color:#7de5ff}
 #matriarch[data-boss=peacock] #boss-track{border-color:#60f5ca}
@@ -841,14 +845,14 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
  body:has(#quarry:not([hidden])) #field-note{top:calc(var(--safe-top) + 284px)}
 }
 </style>
-<link rel="preload" href="assets/game.js?v=11" as="script">
-<link rel="preload" href="assets/street.pack?v=4" as="fetch" crossorigin>
+<link rel="preload" href="assets/game.js?v=12" as="script">
+<link rel="preload" href="assets/street.pack?v=5" as="fetch" crossorigin>
 </head>
 <body data-phase="title">
 <section class="panel" id="title">
   <div class="eyebrow"><i></i> RAMAT GAN, ISRAEL &nbsp; / &nbsp; <span lang="he">הירדן 94</span></div>
   <h1>HaYarden<br> <span>Havoc</span></h1>
-  <p>Hunt twenty-one bosses across Ramat Gan and Givatayim, track wildlife or take on 220 missions.</p>
+  <p>Hunt twenty-three bosses across Ramat Gan and Givatayim, track wildlife or take on 220 missions.</p>
   <div class="start-actions">
     <button class="primary" id="play" disabled>Play <span aria-hidden="true">→</span></button>
     <button id="explore" type="button" disabled aria-label="Explore without a timer">Free roam</button>
@@ -857,7 +861,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
   <div class="hero-links">
   <button id="boss-start" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 6 6 4-9 4 9 6-6-3 12H5Zm3 14h14v2H5Z"/></svg>
-    Boss hunts <span>21 bosses →</span>
+    Boss hunts <span>23 bosses →</span>
   </button>
   <button id="hero-start" disabled>Stats &amp; weapons</button>
   </div>
@@ -974,10 +978,10 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
   <div id="bark-status">Bark <span id="pulse"></span></div>
 </div>
 <dialog id="hunts" aria-labelledby="hunt-heading">
-  <header><div><div class="eyebrow">Ramat Gan &amp; Givatayim · Twenty-one arenas</div>
+  <header><div><div class="eyebrow">Ramat Gan &amp; Givatayim · Twenty-three arenas</div>
     <h2 id="hunt-heading">Boss hunts</h2></div><button id="hunt-back">Back</button></header>
   <div id="hunt-lineup"></div>
-  <button id="rush-hunt"><b>Twenty-one crowns</b><span>Fight all twenty-one in order with one life bar. Recover 25 life and one biscuit between battles.</span><strong id="hunt-time"></strong></button>
+  <button id="rush-hunt"><b>Twenty-three crowns</b><span>Fight all twenty-three in order with one life bar. Recover 25 life and one biscuit between battles.</span><strong id="hunt-time"></strong></button>
   <details id="patrol"><summary>Wildlife contracts <span id="contract-count"></span></summary>
     <p>Choose a target to travel nearby. Drive it off with bites, barks or a landing. Progress saves across outings.</p>
     <div id="patrol-list"></div>
@@ -1048,7 +1052,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
     </div>
     <button id="leave-duel" hidden>Leave arena</button>
     <button id="goose-menu"><b id="goose-title">Boss hunts →</b>
-      <small>Twenty-one bosses across the city, a boss rush and 70 wildlife contracts. Bark to break guards and attack during openings.</small>
+      <small>Twenty-three bosses across the city, a boss rush and 78 wildlife contracts. Bark to break guards and attack during openings.</small>
       <small>X or right click to dodge · H to heal · F to attack · I for weapons</small>
     </button>
     <h3>Timed games</h3>
@@ -1168,7 +1172,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
 <script>
 // Evaluating the game blocks a phone for a while, so let the title paint first.
 requestAnimationFrame(() => setTimeout(() => {
-  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=11" }));
+  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=12" }));
 }));
 </script>
 </body>

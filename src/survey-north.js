@@ -214,4 +214,156 @@ export const north = {
   // https://www.google.com/maps/@?api=1&map_action=pano&pano=dboEJc2RFO90j7oMeaWxSA&heading=245&pitch=24
   334756318: { color: 0xe6d5bc, style: 'tower', front: 45, shop: false, bay: 3 },
   508687031: { color: 0xe6d5bc, style: 'tower', front: 45, shop: false, bay: 3 },
+
+  // Uziel, east side from the north. Two shuttered levels beside a brick
+  // screen, then four cream balconies above a shop.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=5qi2NN4czZxFwN-W7Bhc_w&heading=93&pitch=21
+  334755950: { floors: 3, color: 0xc0ac90, style: 'shutter', front: 272, shop: true, bay: 4.4, trim: 0x93765c },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=rwSCbv1FkE55TIgaEjusWg&heading=83&pitch=21
+  334756442: { floors: 5, color: 0xe8decb, style: 'slab', front: 272, shop: true, bay: 3.7, trim: 0xe3cda8 },
+
+  // One outline spans a taller balcony wing and a lower shop wing.
+  // Use the height of the shuttered section over the storefront.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=rwSCbv1FkE55TIgaEjusWg&heading=126&pitch=13
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=sQw6CB4A8uwJJvDgXWXFug&heading=82&pitch=21
+  334756071: { floors: 3, color: 0xbfae9c, style: 'shutter', front: 272, shop: true, bay: 4.1, trim: 0xa98d73 },
+
+  // Paired glazed projections above awnings, followed by a narrow block
+  // with a projecting bank of louvres. At the lights the blank wall above
+  // the corner shop makes the height an estimate.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=Clqj7vZDpMDa08JlNRfKyw&heading=85&pitch=21
+  334756413: { floors: 3, color: 0xcfc4ad, style: 'shutter', front: 272, shop: true, bay: 4.6 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=CUIS19p1MtbM42YTTu_50w&heading=90&pitch=21
+  334756018: { floors: 3, color: 0xd7c7b6, style: 'shutter', front: 272, shop: true, bay: 3.8 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=QlbkeitF3GmOxHyJ5SsiAA&heading=91&pitch=21
+  334756561: { floors: 3, color: 0xbba88f, style: 'shops', front: 272, shop: true, bay: 4.7, trim: 0x97856b },
+
+  // South of Sderot Jerusalem. Ochre plaster over corner shops, three
+  // rows of shutters between stone piers, then darker bands around glass.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=bJaPpbSzBL5IWkezraG_kA&heading=103&pitch=21
+  334755959: { floors: 3, color: 0xb88f70, style: 'shutter', front: 272, shop: true, bay: 4, trim: 0xe0ceba },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=65AcmRLwzKv4uvwXo98Waw&heading=98&pitch=21
+  334756141: { floors: 4, color: 0xc3b297, style: 'shutter', front: 272, shop: true, bay: 3.6 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=R8BJak3OoLZtgBeX9nVFkw&heading=90&pitch=21
+  334756572: { floors: 3, color: 0xa98771, style: 'shutter', front: 272, shop: true, bay: 3.1, trim: 0x88644d },
+
+  // White wraparound parapets, then two shuttered blocks with black
+  // rails, the second with a tall lattice screen at the corner.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=JG714OPgKJgbP37qxcarGA&heading=84&pitch=21
+  334756459: { floors: 4, color: 0xece7dd, style: 'slab', front: 272, shop: true, bay: 4.8, trim: 0xeeeae1 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=I85BmRKDEj4PB4XXGjAXRA&heading=88&pitch=21
+  334756564: { floors: 3, color: 0xc8b299, style: 'shutter', front: 272, shop: true, bay: 4, trim: 0xb88e70 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=I85BmRKDEj4PB4XXGjAXRA&heading=129&pitch=12
+  334756275: { floors: 3, color: 0xcab59d, style: 'shutter', front: 272, shop: true, bay: 4.1, trim: 0xa18c76 },
+
+  // Across the junction, three enclosed galleries above a dark awning.
+  // Farther south a rounded corner on posts shelters a small shop.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=m0lar3MqRvV5R5mtgWwrrw&heading=113&pitch=14
+  334756127: { floors: 4, color: 0xc7b59d, style: 'shutter', front: 272, shop: true, bay: 4 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=k48XjMOoaU7Bh_zn72f0kQ&heading=104&pitch=21
+  334756479: { floors: 3, color: 0xc1a68e, style: 'shutter', front: 272, shop: true, bay: 4.3, trim: 0x947e69 },
+
+  // Pink staggered balconies over a market. Next door, a dark frame
+  // around the lower gallery, then long weathered bands over shop signs.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=LVi0uJ6MbhZejObO7H9gDA&heading=111&pitch=21
+  334756040: { floors: 5, color: 0xe4dbcd, style: 'slab', front: 272, shop: true, bay: 4, trim: 0xcc9098 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=4CanlYgxnrIy3e5YyWYTUQ&heading=111&pitch=21
+  334756272: { floors: 3, color: 0xd7c8b6, style: 'shutter', front: 272, shop: true, bay: 4.1, trim: 0x655c53 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=bLJ9Fc99V6rYqndzh1jL8g&heading=112&pitch=21
+  336916981: { floors: 3, color: 0xc3b6a6, style: 'shutter', front: 273, shop: true, bay: 4.5, trim: 0x908878 },
+
+  // Two projecting shutter boxes, a continuous gallery behind trees,
+  // then a pale upper enclosure above striped awnings.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=22FJwNukW_005xascG-O1Q&heading=80&pitch=21
+  336917058: { floors: 3, color: 0xd9cbb8, style: 'shutter', front: 273, shop: true, bay: 3.5 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=79ZjeMyfSXxBP3syS9xnTA&heading=100&pitch=21
+  336917015: { floors: 3, color: 0xcdb8a0, style: 'shutter', front: 273, shop: true, bay: 4.1 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=wqlKjbpEv1wyozon-2YL9A&heading=91&pitch=21
+  336917098: { floors: 3, color: 0xded4c2, style: 'shutter', front: 273, shop: true, bay: 4.5, trim: 0xb8a58c },
+
+  // Pale stone corner with stacked side balconies over a raised base.
+  // At Negba, white shutters above an orange awning. The December 2017
+  // side view helps count the levels behind the tree.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=wqlKjbpEv1wyozon-2YL9A&heading=167&pitch=19
+  336917071: { floors: 7, color: 0xe4d9c9, style: 'slab', front: 285, shop: false, bay: 3.8, trim: 0xd6c5b0 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=HGIHsZRmhNjxozbKSGqauw&heading=96&pitch=31
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=E9B85bfwE78lc7gjsKe98w&heading=54&pitch=23
+  336917059: { floors: 7, color: 0xbca387, style: 'shutter', front: 252, shop: true, bay: 4, trim: 0x956e52 },
+
+  // South of Negba. Two low shop buildings with a single upper bay
+  // each, one glazed and one shuttered. The next has a fenced base.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=dNNpdtkganTKrNKwXgdUuA&heading=111&pitch=21
+  342591828: { floors: 2, color: 0xe2dbd2, style: 'plain', front: 270, shop: true, bay: 4.4 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=1nw_aMM8ymCeug3-4AzE5Q&heading=103&pitch=21
+  342591909: { floors: 2, color: 0xdcd4c6, style: 'shutter', front: 272, shop: true, bay: 3.6, trim: 0xb8aca0 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=o_Kz5_3g8_h90IDSAWF2Eg&heading=112&pitch=21
+  342591744: { floors: 2, color: 0xccbda4, style: 'shutter', front: 271, shop: false, bay: 3.4 },
+
+  // Three shutter rows above a hedge, then five broad glass balconies
+  // with a possible setback level. Keep the mapped height there.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=Gujv5eHUHlQkb_2CSs60KQ&heading=106&pitch=21
+  342591809: { floors: 4, color: 0xc6b69e, style: 'shutter', front: 271, shop: false, bay: 3.9, trim: 0x907e65 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=Ma6NM1mPrZAZK2T1gywbyw&heading=110&pitch=31
+  342591700: { color: 0xeae7df, style: 'glass', front: 284, shop: false, bay: 4.4, trim: 0xaeb2b2 },
+
+  // Matching three-storey galleries on posts in grey and salmon.
+  // Low supermarket behind the bus shelter in February 2015.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=_zVf-NZv526vnNLMkw4EWw&heading=101&pitch=21
+  342591723: { floors: 4, color: 0xc2b7a6, style: 'shutter', front: 284, shop: false, bay: 3.7 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=E5yD81WLFTJFk_xciK60yA&heading=98&pitch=21
+  342591661: { floors: 4, color: 0xe0b89f, style: 'shutter', front: 284, shop: false, bay: 4.1, trim: 0xc99076 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=OP_Fh87pmcOuY_l50PPtsA&heading=107&pitch=21
+  342591652: { floors: 1, color: 0xccc6b8, style: 'shops', front: 283, shop: true, bay: 5.7, trim: 0x918a77 },
+
+  // Uziel, west side from the north. Model the tiled corner shop and
+  // adjoining produce stalls as one low row on the long footprint.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=QlbkeitF3GmOxHyJ5SsiAA&heading=311&pitch=6
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=CUIS19p1MtbM42YTTu_50w&heading=269&pitch=3
+  334732624: { floors: 1, color: 0xdecdb7, style: 'shops', front: 92, shop: true, bay: 4.8, trim: 0xad7350 },
+
+  // Cream and yellow corner above a glazed storefront. Farther south,
+  // staggered white balconies on blue columns over a glazed entrance.
+  // Ground-floor use under the balconies is uncertain.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=m0lar3MqRvV5R5mtgWwrrw&heading=235&pitch=21
+  717529993: { floors: 3, color: 0xe6d4ad, style: 'shutter', front: 89, shop: true, bay: 3.6, trim: 0xcfa88c },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=4CanlYgxnrIy3e5YyWYTUQ&heading=264&pitch=20
+  335629584: { floors: 5, color: 0xe2ddd1, style: 'slab', front: 93, shop: false, bay: 4.4, trim: 0xeee8df },
+
+  // Pink tiled balcony bands, a pale stone block with round vents and
+  // five window rows, then a shorter flat end wall above parking.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=QX-79pHeGMEjNa59nTNlEA&heading=291&pitch=21
+  335629506: { floors: 4, color: 0xe7e0d8, style: 'slab', front: 93, shop: false, bay: 4.1, trim: 0xc7aaaf },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=fTTh7AvhQxz17kT4qW4kmQ&heading=281&pitch=21
+  335629533: { floors: 6, color: 0xe0d6c6, style: 'plain', front: 93, shop: false, bay: 3.6, trim: 0xb5a28e },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=RA16uUL-gQ_hCoMpWDZSIw&heading=298&pitch=21
+  335629464: { floors: 4, color: 0xe7e0d1, style: 'plain', front: 93, shop: false, bay: 4.2 },
+
+  // One shuttered level over a row of shops. At the next corner, low
+  // ochre walls and a tiled hip roof. Across the road, a low shop row
+  // with a tall sign band, estimated as two levels (December 2017).
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=HSMTIivSApXaaWIm_bnxAQ&heading=267&pitch=21
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=wqlKjbpEv1wyozon-2YL9A&heading=219&pitch=12
+  335629574: { floors: 2, color: 0xded9cf, style: 'shutter', front: 103, shop: true, bay: 4.6 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=lp6RrraQGzDEf5vBTsThyQ&heading=279&pitch=21
+  335629540: { floors: 1, color: 0xd7b684, style: 'house', front: 100, shop: false, bay: 3.5 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=E9B85bfwE78lc7gjsKe98w&heading=272&pitch=21
+  335629791: { floors: 2, color: 0xb8a68e, style: 'shops', front: 100, shop: true, bay: 4.3 },
+
+  // Two shuttered levels above the shops on both blocks, with buff
+  // stone bands on the first and pierced screens on the second.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=rytvAhM6LfpfrJo7Pnpngg&heading=284&pitch=21
+  335629634: { floors: 3, color: 0xd1c0a4, style: 'shutter', front: 103, shop: true, bay: 4.5, trim: 0xb19a78 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=1nw_aMM8ymCeug3-4AzE5Q&heading=304&pitch=21
+  335629604: { floors: 3, color: 0xe2dcd0, style: 'shutter', front: 103, shop: true, bay: 4.2, trim: 0xa2907b },
+
+  // Low homes behind fences. Infer two levels from the raised porch
+  // and shuttered bays. The painted wall behind the bus shelter hides
+  // the base of the last low building.
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=Gujv5eHUHlQkb_2CSs60KQ&heading=299&pitch=21
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=o_Kz5_3g8_h90IDSAWF2Eg&heading=236&pitch=11
+  335629590: { floors: 2, color: 0xd1c2a9, style: 'plain', front: 103, shop: false, bay: 3.8 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=Ma6NM1mPrZAZK2T1gywbyw&heading=298&pitch=21
+  335629648: { floors: 2, color: 0xcfc1aa, style: 'shutter', front: 102, shop: false, bay: 3.5 },
+  // https://www.google.com/maps/@?api=1&map_action=pano&pano=_zVf-NZv526vnNLMkw4EWw&heading=290&pitch=21
+  335629508: { floors: 1, color: 0xe9e3d6, style: 'plain', front: 107, shop: false, bay: 4.3 },
 };

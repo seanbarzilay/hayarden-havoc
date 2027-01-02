@@ -53,6 +53,38 @@ const species={
       [.54,1.135,.393,.55],[.745,1.14,.323,.461],[.915,1.11,.144,.265]],
     neck:[.63,1.264,.66,.322,-.188],legs:[1.05,-.661,.563,.23,.048],
     head:[.555,.152,.199,.859],ear:.197,tail:1.02
+  },
+  ostrich:{
+    coat:0x26232b,hair:0xfff5d9,nose:0xe5a070,
+    barrel:[[-.56,1.21,.05,.067],[-.45,1.19,.22,.202],[-.27,1.156,.309,.313],
+      [-.067,1.118,.354,.372],[.14,1.119,.329,.363],[.304,1.15,.277,.309],
+      [.433,1.178,.164,.2],[.485,1.203,.063,.098]],
+    neck:[.321,1.276,1.091,.072,-1.33],legs:[.998,-.045,0,.143,.037],
+    head:[.198,.077,.084,.09],tail:.34
+  },
+  oryx:{
+    coat:0xd0b089,hair:0x281f20,nose:0x302828,
+    barrel:[[-.813,1.026,.07,.095],[-.752,1.03,.21,.245],[-.548,1.025,.286,.319],
+      [-.285,.98,.284,.299],[-.013,.969,.321,.342],[.3,.99,.313,.37],
+      [.52,1.031,.282,.37],[.697,1.021,.21,.31],[.767,1.015,.071,.15]],
+    neck:[.525,1.13,.686,.207,-.714],legs:[1.01,-.538,.487,.183,.037],
+    head:[.438,.115,.138,.423],ear:.193,tail:.848
+  },
+  buffalo:{
+    coat:0x493e36,hair:0x211c1b,nose:0x292424,
+    barrel:[[-1.16,1.14,.119,.18],[-1.062,1.14,.341,.409],[-.81,1.133,.458,.521],
+      [-.52,1.089,.48,.492],[-.19,1.049,.531,.526],[.16,1.06,.565,.595],
+      [.48,1.126,.539,.654],[.74,1.159,.503,.629],[.956,1.088,.39,.489],[1.086,1.06,.157,.263]],
+    neck:[.771,1.224,.711,.424,.084],legs:[1.12,-.765,.704,.315,.075],
+    head:[.617,.232,.247,.676],ear:.285,tail:.927
+  },
+  eland:{
+    coat:0xc79562,hair:0x492d21,nose:0x433326,
+    barrel:[[-1.093,1.285,.071,.118],[-.99,1.289,.312,.361],[-.754,1.28,.406,.479],
+      [-.386,1.22,.404,.422],[-.13,1.18,.459,.477],[.215,1.207,.472,.566],
+      [.49,1.296,.428,.643],[.655,1.357,.372,.628],[.852,1.306,.301,.482],[.961,1.26,.122,.277]],
+    neck:[.674,1.414,.849,.296,-.504],legs:[1.263,-.724,.641,.258,.054],
+    head:[.523,.148,.169,.482],ear:.263,tail:.865
   }
 };
 
@@ -98,6 +130,33 @@ function pigment(kind,part,u,v){
     if((body&&u>.3||neck)&&v<.61+.12*cos(42*u)&&sin(ridge*(body?85:36))>.29)return 0x514742;
     return v>.71?0x615246:coat;
   }
+  if(kind==="ostrich"){
+    if(neck)return u<.12+.018*sin(v*37)?coat:u<.17?hair:0xd4a28d;
+    if(leg)return u<.24?coat:u<.5?0x926957:0xc48971;
+    return sin(58*u+4*sin(8*v))>.55?0x2e2b34:coat;
+  }
+  if(kind==="oryx"){
+    if(face)return u>.762||v<.116||abs(v-.266-.408*u)<.079?hair:0xfff9e8;
+    if(leg)return u<.35||u<.68&&v<.42?hair:0xfff4db;
+    if(neck)return v<.085||v>.83?hair:coat;
+    const edge=v+.045*cos(5.5*u);
+    if(edge>.719)return 0xfff7e2;
+    return edge>.612||v<.051||abs(u-.809+.083*v)<.041&&v>.365?hair:coat;
+  }
+  if(kind==="buffalo"){
+    if(face)return u>.65||v>.63?hair:v<.16?0x685749:coat;
+    if(leg)return u>.435?0x2e2725:coat;
+    if(neck&&sin(37*u+2*sin(7*v))>.59)return 0x453a31;
+    return v<.23?0x57493d:coat;
+  }
+  if(kind==="eland"){
+    if(leg)return u<.54?coat:u<.71?0x70482f:0xecd1a4;
+    if(face)return abs(u-.53+.339*v)<.052&&v<.45?0xfff2d5:v<.14?hair:coat;
+    if(neck)return v>.6?0xaf794e:coat;
+    const stripe=u+.064*sin(5*v+u*3);
+    if(stripe>.16&&stripe<.87&&v<.54+.046*sin(u*26)&&abs(sin(stripe*PI*8))<.167)return 0xffedc9;
+    return v>.722?0xf0d6ad:coat;
+  }
   const fold=body?min(abs(u-.28+.06*sin(5*v)),abs(u-.75-.07*cos(4*v)),abs(u-.85-.055*cos(4*v))):
     neck?abs(sin(17*u+2*v))*.05:abs(sin(22*u+sin(6*v)))*.08;
   return fold<.01&&v>.22?0x736962:fold<.018&&v>.2?0xa3998d:coat;
@@ -125,11 +184,14 @@ function hide(kind,compact){
 const white=0xffffff,black=0x191516,bone=0xcbb598;
 // Merge the lofts, curved horns and soft tissue attached to a joint.
 // Closed rings share vertices across the spine to keep the normals smooth.
-function sculpt(compact){
+function sculpt(compact,distant=false){
   const pos=[],rgb=[],uv=[],indices=[],tint=new Color();
   const axis=new Vector(),up=new Vector(),across=new Vector();
   function sweep(color,rows,n=10,strip=-1,from=0,to=1){
-    if(compact)n=max(6,n-4);
+    if(distant){
+      n=n>=16?6:4;
+      if(rows.length>5)rows=rows.filter((_,i)=>i%2===0||i===rows.length-1);
+    }else if(compact)n=max(6,n-4);
     const base=pos.length/3;
     for(let i=0;i<rows.length;i++){
       const [x,y,z,w,h=w,c=color]=rows[i];
@@ -179,19 +241,59 @@ function sculpt(compact){
   return {sweep,oval,geometry};
 }
 
-function face(g,kind,p){
+function horns(g,kind,s,distant){
+  if(kind==="buffalo"){
+    // Heavy paired bosses meet over the brow, drop below the ears and curl up.
+    g.sweep(0x8a7964,[[0,.222,.033,.123,.092],[s*.115,.24,.026,.135,.119],
+      [s*.216,.208,.013,.122,.107],[s*.347,.11,-.014,.09,.085],
+      [s*.474,.037,-.022,.067],[s*.551,.056,.013,.054],
+      [s*.59,.131,.069,.042,.042,0x5b4e42],[s*.586,.248,.11,.026,.026,0x3a3330],
+      [s*.531,.373,.139,.003,.003,black]],12);
+    return;
+  }
+  const spiral=kind==="eland",horn=[],ridge=[],steps=distant?4:32;
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,r=(spiral?.061:.036)*(1-.958*t**1.42);
+    const x=s*(spiral?.069+.101*t:.048+.149*t),y=spiral?.115+.619*t:.097+.938*t;
+    const z=spiral?.018-.475*t:.023-.644*t-.055*sin(PI*t);
+    const band=!spiral&&i%2&&t<.73&&!distant;
+    horn.push([x,y,z,band?r*.84:r,r,band?0x645446:0x322c28]);
+    if(spiral&&!distant&&t<.82){
+      const a=t*tau*2.6;
+      ridge.push([x+s*r*cos(a),y+.61*r*sin(a),z+.79*r*sin(a),r*.32]);
+    }
+  }
+  g.sweep(black,horn,10);
+  if(ridge.length)g.sweep(0x90775d,ridge,6);
+}
+
+function face(g,kind,p,distant=false){
   const [l,w,h]=p.head,rhino=kind==="rhino",gnu=kind==="wildebeest";
-  const broad=rhino?1.04:gnu?.84:.69;
+  const broad=rhino?1.04:kind==="buffalo"?.926:gnu?.84:.69;
   const rows=[[-.285,.07,.16,.21],[-.195,.02,.78,.81],[0,0,.98,1],
     [.18,0,1,1.01],[.36,-.05,.88,.88],[.58,-.13,broad*.91,.67],
     [.78,-.18,broad,.58],[.92,-.19,broad*.81,.51]];
   g.sweep(white,rows.map(([z,y,a,b])=>[0,y*h,z*l,a*w,b*h]),16,2);
   const lip=rhino?1.14:broad;
-  g.oval(p.nose,0,-.22*h,.907*l,lip*w,.556*h,.166*l,14);
-  g.oval(black,0,-.445*h,.928*l,lip*w*.957,.082*h,.144*l);
-  g.oval(p.nose,0,-.59*h,.881*l,lip*w*.9,.24*h,.174*l,12);
+  if(distant){
+    g.sweep(p.nose,[[0,-.23*h,.78*l,lip*w,h*.58],[0,-.23*h,1.062*l,lip*w*.87,h*.45]]);
+  }else{
+    g.oval(p.nose,0,-.22*h,.907*l,lip*w,.556*h,.166*l,14);
+    g.oval(black,0,-.445*h,.928*l,lip*w*.957,.082*h,.144*l);
+    g.oval(p.nose,0,-.59*h,.881*l,lip*w*.9,.24*h,.174*l,12);
+  }
   for(const s of sides){
     const x=w*s;
+    if(kind==="buffalo"||kind==="eland"||kind==="oryx")horns(g,kind,s,distant);
+    if(distant){
+      const tip=kind==="buffalo"?-.044:h*.63+.72*p.ear;
+      g.sweep(p.coat,[[x*.7,h*.64,0,.28*p.ear],[x+s*p.ear*.61,tip,0,.03*p.ear]]);
+      if(kind==="gazelle"||gnu||kind==="giraffe"){
+        const wide=gnu?.417:kind==="giraffe"?.096:.09;
+        g.sweep(p.hair,[[x*.48,h*.53,0,w*.29],[s*wide,.197,-.05,w*.21],[s*wide,.37,-.07,.009]]);
+      }
+      continue;
+    }
     g.oval(black,x*lip*.653,-.132*h,1.014*l,w*.183,h*.139,l*.05);
     const eye=rhino?.134:.224;
     g.oval(p.hair,x*.931,h*.21,l*.216,w*eye,h*eye,l*eye*.41,12);
@@ -224,9 +326,9 @@ function face(g,kind,p){
         [0,y+rise*.34,z+.017,r*.65],[0,y+rise*.7,z-.006,r*.3],
         [0,y+rise,z-.067,.007,.007,0x635242]],14);
     }
-    g.oval(p.coat,0,.111,.492,.245,.093,.16);
+    if(!distant)g.oval(p.coat,0,.111,.492,.245,.093,.16);
   }
-  if(gnu){
+  if(gnu&&!distant){
     for(let i=-4;i<=4;i++){
       const x=i*.022;
       g.sweep(p.hair,[[x,-.14,.069,.044],[x,-.23,.018,.037],
@@ -236,14 +338,20 @@ function face(g,kind,p){
   }
 }
 
-function mane(g,kind,p){
+function mane(g,kind,p,distant=false){
   const [,,l,w]=p.neck,giraffe=kind==="giraffe",rhino=kind==="rhino";
   const narrow=giraffe?.47:rhino?.88:.57;
   const profile=[[-.18,.25,.26],[-.11,.78,.81],[-.019,.98,1.17],[.154,.935,1.25],[.392,.798,1.07],
     [.673,.668,.9],[.88,narrow,.699],[1.049,narrow*.78,.517]];
   g.sweep(white,profile.map(([t,a,b])=>[0,0,l*t,w*a,w*b]),16,1);
-  if(rhino||kind==="gazelle")return;
-  const length=giraffe?.102:.129;
+  if(kind==="eland"){
+    // Loose fold of skin from the chest to the throat.
+    g.sweep(0xa66d44,[[0,-.216,-.072,.091,.13],[0,-.377,.118,.083,.214],
+      [0,-.412,.268,.057,.219],[0,-.315,.468,.052,.153],
+      [0,-.194,.661,.046,.118],[0,-.109,.803,.027,.068]]);
+  }
+  if(rhino||kind==="gazelle"||kind==="buffalo"||distant)return;
+  const length=giraffe?.102:kind==="eland"||kind==="oryx"?.067:.129;
   for(let i=0;i<24;i++){
     const t=i/24,z=t*l,y=w*(1.3-.73*t),c=kind==="zebra"&&i%4===2?p.coat:p.hair;
     const h=length*(.71+.45*hash(i))*min(1,t*7+.23);
@@ -271,33 +379,101 @@ function limbs(upper,lower,foot,kind,p){
   }
 }
 
-function model(scene,kind,count,compact){
-  const p=species[kind],material=hide(kind,compact);
-  const body=sculpt(compact),neck=sculpt(compact),head=sculpt(compact),ear=sculpt(compact);
-  const tail=sculpt(compact),upper=sculpt(compact),lower=sculpt(compact),foot=sculpt(compact);
-  body.sweep(white,p.barrel.map(([z,y,w,h])=>[0,y,z,w,h]),20,0);
-  mane(neck,kind,p);
-  face(head,kind,p);
+function ostrich({neck,head,wing,tail,upper,lower,foot},p,distant){
+  const skin=0xd3a18a,down=0xe4c9a6;
+  neck.sweep(white,[[0,0,-.09,.14],[0,0,.042,.153],[0,-.044,.172,.102],
+    [0,-.042,.345,.069],[0,0,.524,.061],[0,.047,.749,.055],
+    [0,.042,.918,.052],[0,0,p.neck[2],.057]],14,1);
+  head.oval(down,0,0,.014,.078,.084,.106,14);
+  head.sweep(p.nose,[[0,-.016,.066,.062,.031],[0,-.023,.121,.057,.025],
+    [0,-.029,.186,.034,.014],[0,-.034,.209,.008,.006]],10);
+  if(distant)return;
+  head.oval(black,0,-.036,.133,.055,.005,.061);
+  head.oval(0xc47c57,0,-.046,.126,.051,.012,.061);
+  for(const s of sides){
+    head.oval(0x774b32,s*.065,.014,.052,.024,.037,.034);
+    head.oval(black,s*.072,.015,.054,.022,.029,.028);
+    head.oval(white,s*.092,.025,.061,.004,.007,.006);
+    head.oval(0x773e34,s*.032,-.005,.123,.009,.004,.012);
+    head.sweep(0x594337,[[s*.073,.036,.024,.004],[s*.085,.046,.051,.01],[s*.068,.036,.084,.004]]);
+  }
+  // Layer white flight feathers below the dark coverts on each folded wing.
+  wing.oval(p.coat,0,-.057,-.27,.118,.223,.383,12);
+  for(let i=0;i<9;i++){
+    const t=i/8,y=.091-.321*t,z=-.773+.28*t*t;
+    wing.sweep(p.hair,[[0,.016,-.173,.03],[0,y*.63,-.402,.114,.063],
+      [0,y-.044,z+.122,.104,.061],[0,y-.083,z,.008,.019]],8);
+    wing.sweep(i%2?0x373440:p.coat,[[0,.012,0,.029],[0,y*.65,-.258,.128,.073],
+      [0,y*.96,z+.233,.112,.049],[0,y,z+.168,.009]],8);
+  }
+  for(let i=-4;i<=4;i++){
+    const x=i*.047,h=.24-.025*abs(i);
+    tail.sweep(i%3?p.hair:0x403942,[[0,0,.165,.079],[x*.63,.086,0,.092],
+      [x,h,-.163,.069],[x*1.15,h-.04,-.292+.062*hash(i),.009]],8);
+  }
+  const [hip,,,,r]=p.legs,len=(hip-1.93*r)*.51;
+  upper.sweep(white,[[0,0,-.099,.101],[0,0,.038,.121],[0,0,.154,.087],
+    [0,0,.348,.049],[0,0,len,.057]],12,3,0,.52);
+  lower.sweep(white,[[0,0,-.029,.051],[0,0,.069,.044],[0,0,len*.82,.032],
+    [0,0,len,.039]],10,3,.48,1);
+  foot.oval(skin,0,-.021,.02,.044,.044,.069);
+  for(const s of sides){
+    const z=s<0?.231:.168,y=.026-1.93*r;
+    foot.sweep(skin,[[0,y,0,.028,.026],[s*.031,y,.082,.03,.026],
+      [s*.058,y,z-.036,.022,.02],[s*.061,y,z,.006,.009,black]]);
+  }
+}
+
+function mammal({ear,tail,upper,lower,foot},kind,p){
   limbs(upper,lower,foot,kind,p);
   const e=p.ear;
   ear.sweep(p.coat,[[0,0,0,.123*e],[0,.28*e,0,.238*e,.15*e],
     [0,.66*e,-.09*e,.271*e,.142*e],[0,e,-.2*e,.018*e]],10);
   ear.sweep(kind==="zebra"?p.hair:0x975d4d,[[0,.15*e,.13*e,.045*e],
     [0,.53*e,.109*e,.197*e,.049*e],[0,.88*e,-.065*e,.016*e]],8);
-  const t=p.tail,k=kind==="wildebeest"?.26:.62;
+  const t=p.tail,k=kind==="wildebeest"||kind==="oryx"?.26:.62;
   tail.sweep(p.coat,[[0,0,0,t*.06],[0,-t*.17,-t*.13,t*.033],[0,-t*k,-t*.179,t*.021]]);
   for(let i=-2;i<=2;i++){
     const x=t*i*.014;
     tail.sweep(p.hair,[[0,-t*k+.023*t,-t*.18,t*.023],[x,-t*(k+.155),-t*.19,t*.036],
       [x*1.87,-t*(1-.153*hash(i)),-t*.248,t*.002]],6);
   }
+}
+
+function model(scene,kind,count,compact,farMaterial){
+  const p=species[kind],bird=kind==="ostrich",distant=!!farMaterial;
+  const material=farMaterial||hide(kind,compact);
+  const names=distant?["body","neck","head","leg"]:
+    ["body","neck","head",bird?"wing":"ear","tail","upper","lower","foot"];
+  const shapes=Object.fromEntries(names.map(name=>[name,sculpt(compact,distant)]));
+  const {body,neck,head,leg}=shapes;
+  body.sweep(white,p.barrel.map(([z,y,w,h])=>[0,y,z,w,h]),20,0);
+  if(bird)ostrich(shapes,p,distant);
+  else{
+    mane(neck,kind,p,distant);
+    face(head,kind,p,distant);
+    if(!distant)mammal(shapes,kind,p);
+  }
+  if(distant){
+    // Keep the silhouette and markings. Bake the tail into the rump and
+    // swing a single tapered leg from hip to sole in place of each IK chain.
+    const [hip,,,,r]=p.legs,[z,y]=p.barrel[0];
+    leg.sweep(white,[[0,0,0,r*2.6],[0,0,hip*.34,r*2.1],[0,0,hip*.53,r*1.25],
+      [0,0,hip,r*1.15]],4,3);
+    if(bird){
+      body.sweep(p.hair,[[0,y+.15,z-.263,.166,.09],[0,y,z+.094,.22,.098]]);
+      for(const s of sides)body.oval(p.hair,s*.301,1.096,-.364,.067,.093,.225);
+    }else{
+      body.sweep(p.hair,[[0,y,z+.045,.051],[0,y-p.tail*.6,z-p.tail*.16,.027],[0,y-p.tail,z-p.tail*.23,.043]]);
+    }
+  }
   const parts={};
-  for(const [name,shape] of Object.entries({body,neck,head,ear,tail,upper,lower,foot})){
-    const copies=name==="ear"?2:["upper","lower","foot"].includes(name)?4:1;
+  for(const [name,shape] of Object.entries(shapes)){
+    const copies=name==="ear"||name==="wing"?2:["upper","lower","foot","leg"].includes(name)?(bird?2:4):1;
     const mesh=new Instances(shape.geometry(),material,count*copies);
-    mesh.name="Safari "+kind+" "+name;
+    mesh.name="Safari "+kind+(distant?" far ":" ")+name;
     mesh.visible=mesh.frustumCulled=false;
-    mesh.receiveShadow=mesh.castShadow=true;
+    mesh.receiveShadow=mesh.castShadow=!distant;
     mesh.count=0;
     scene.add(mesh);
     parts[name]=mesh;
@@ -305,25 +481,29 @@ function model(scene,kind,count,compact){
   return parts;
 }
 
-const radius=1.42;
+const radius=1.42,biped=[false],quadruped=[false,true];
 // A quarter circle per bout, with time to feed and look around in between.
 // The smoothed distance doubles as the phase of the four-beat walk.
 function travel(cycle){
   return floor(cycle)+smooth((cycle-floor(cycle))/.385);
 }
 export function createSafariHerds(scene,sites,compact){
-  const batches=[],herd=[],reach=compact?82:132;
+  const batches=[],herd=[];
   for(const kind of Object.keys(species)){
     const group=sites.filter(site=>site.kind===kind);
     if(!group.length)continue;
     const parts=model(scene,kind,group.length,compact);
     batches.push(...Object.values(parts));
+    const groupModel={kind,count:group.length,parts,far:null};
     for(const {x,z,y=.086} of group){
       // Nearby animals share a broad heading so the centres of their
       // grazing circles keep roughly the spacing of the original sites.
       const seed=x*7.14+z*3.97;
       const heading=2.2*sin(x*.021)+2.4*cos(z*.018)+.45*hash(seed);
-      herd.push({x,y,z,parts,p:species[kind],heading,scale:.89+.17*hash(seed+7),
+      // Stagger the switch and the horizon so a whole herd never pops at once.
+      const near=(compact?49:76)+hash(seed+9)*12,far=(compact?173:253)+hash(seed+21)*44;
+      herd.push({x,y,z,groupModel,near2:near*near,far2:far*far,
+        p:species[kind],heading,scale:.89+.17*hash(seed+7),
         offset:hash(seed+29),rate:1/(14+5*hash(seed+37)),phase:tau*hash(seed+51)});
     }
   }
@@ -336,14 +516,15 @@ export function createSafariHerds(scene,sites,compact){
     node.matrixWorld.multiplyMatrices(parent.matrixWorld,node.matrix);
     mesh.setMatrixAt(mesh.count++,node.matrixWorld);
   }
-  function pose(animal,time,dog){
-    const {x,y,z,p,parts,scale,rate,offset,phase,heading}=animal;
+  function pose(animal,parts,time,dog){
+    const {x,y,z,p,scale,rate,offset,phase,heading}=animal;
+    const bird=p===species.ostrich,distant=!!parts.leg;
     const cycle=time*rate+offset,u=cycle-floor(cycle),walk=clamp(u/.385);
     const turn=(travel(cycle)-travel(offset))*PI/2,a=heading+turn;
     const px=x+radius*(cos(heading)-cos(a)),pz=z+radius*(sin(a)-sin(heading));
     const dx=dog?dog.x-px:0,dz=dog?dog.z-pz:0;
     const alert=dog?smooth((10-hypot(dx,dz))/6):0;
-    const bearing=atan2(dx*cos(a)-dz*sin(a),dz*cos(a)+dx*sin(a));
+    const bearing=alert?atan2(dx*cos(a)-dz*sin(a),dz*cos(a)+dx*sin(a)):0;
     const attention=alert*max(-1,min(1,bearing));
     const stride=smooth(7*walk)*smooth(7*(1-walk));
     const feed=(1-alert)*smooth((u-.416)/.095)*smooth((.913-u)/.1);
@@ -352,38 +533,54 @@ export function createSafariHerds(scene,sites,compact){
     root.position.set(px,y,pz);root.scale.setScalar(scale);root.rotation.y=a;
     root.updateMatrixWorld();
     place(parts.body,root,joint,0,bob,0,0);
-    const [dock,back,,depth]=p.barrel[0];
-    place(parts.tail,root,joint,0,back+depth*.47+bob,dock+.01,.08+.067*sin(idle*2),0,
-      .13*sin(idle*1.46)+.39*sin(idle*6)*max(0,cos(idle*.97))**8);
+    if(!distant){
+      const [dock,back,,depth]=p.barrel[0];
+      place(parts.tail,root,joint,0,back+depth*.47+bob,dock+.01,.08+.067*sin(idle*2),0,
+        .13*sin(idle*1.46)+.39*sin(idle*6)*max(0,cos(idle*.97))**8);
+    }
 
     const [base,height,reach,,rest]=p.neck,[length,width,depthHead,pitch]=p.head;
     const facePitch=pitch+feed*(1.12-pitch)-.114*alert+.034*sin(2.6*idle);
     const bite=Math.asin(clamp((height-.96*length*sin(facePitch)-depthHead*.67-.039)/reach));
-    const nod=rest+(bite-rest)*feed-.096*alert+.019*sin(idle*1.7)+feed*.009*cos(idle*5.4);
+    const peck=bird?.17*feed*max(0,sin(idle*5.4)):0;
+    const nod=rest+(bite-rest)*feed-.096*alert+.019*sin(idle*1.7)+feed*.009*cos(idle*5.4)-peck;
     const look=.36*attention+.077*sin(idle*.71);
     place(parts.neck,root,neck,0,height+bob,base,nod,look);
     place(parts.head,neck,head,0,0,reach,facePitch-nod,.51*attention+.101*sin(idle*.95),0,"XYZ");
-    for(const s of sides){
+    if(!distant)for(const s of sides){
+      if(bird){
+        const fluff=.052*sin(idle*2.3)+.23*alert+.14*stride*sin(tau*pace);
+        place(parts.wing,root,joint,s*.269,1.237+bob,.184,.067+fluff,-s*(.075+fluff),s*.129);
+        continue;
+      }
       const flick=max(0,cos(idle*1.62+s*1.39))**28;
-      place(parts.ear,head,joint,s*width*.693,depthHead*.738,length*.025,
-        -.1-.33*flick,s*(.38+.57*flick),-s*(.763-.45*alert+.26*flick));
+      const buffalo=p===species.buffalo;
+      place(parts.ear,head,joint,s*width*.693,depthHead*(buffalo?.28:.738),length*.025,
+        -.1-.33*flick,s*(.38+.57*flick),-s*((buffalo?1.92:.763)-.45*alert+.26*flick));
     }
 
     // Each planted foot follows the inverse circular path of the shoulder
     // or hip above it. Solve the knee and hock in the tilted leg plane.
     const [hip,hind,fore,track,r]=p.legs,ankle=1.93*r,bone=(hip-ankle)*.51;
-    for(const s of sides)for(const front of [false,true]){
+    for(const s of sides)for(const front of bird?biped:quadruped){
       const step=pace+(s===1?.5:0)+(front?.25:0),f=step-floor(step),swing=clamp((f-.6)/.4);
       const arc=(.3-f+smooth(swing))*.69*hip*stride/radius;
       const x=s*track,z=front?fore:hind;
       const lateral=(radius/scale-x)*(1-cos(arc))+z*sin(arc)+s*feed*track*(front?.49:.09);
       const along=(radius/scale-x)*sin(arc)+z*(cos(arc)-1);
-      const lift=hip*.109*sin(PI*swing)*stride,dy=hip+bob-lift-ankle;
+      const lift=hip*.109*sin(PI*swing)*stride,dy=hip+bob-lift-(distant?0:ankle);
       const roll=atan2(lateral,dy),down=hypot(lateral,dy);
       const span=hypot(down,along);
+      const angle=PI/2-atan2(along,down);
+      if(distant){
+        joint.scale.z=span/hip;
+        place(parts.leg,root,joint,x,hip+bob,z,angle,0,roll,"ZXY");
+        joint.scale.z=1;
+        continue;
+      }
       const bend=(front?.38:-1)*Math.acos(min(1,span/(2*bone)));
       const segment=span/(2*cos(bend));
-      const angle=PI/2-atan2(along,down),thigh=angle-bend;
+      const thigh=angle-bend;
       joint.scale.z=segment/bone;
       place(parts.upper,root,joint,x,hip+bob,z,thigh,0,roll,"ZXY");
       const drop=segment*sin(thigh);
@@ -397,8 +594,14 @@ export function createSafariHerds(scene,sites,compact){
   return (eye,time,reduced,dog)=>{
     for(const mesh of batches)mesh.count=0;
     for(const animal of herd){
-      if((eye.x-animal.x)**2+(eye.z-animal.z)**2>reach*reach)continue;
-      pose(animal,reduced?0:time,dog);
+      const d2=(eye.x-animal.x)**2+(eye.z-animal.z)**2;
+      if(d2>animal.far2)continue;
+      const group=animal.groupModel;
+      if(d2>animal.near2&&!group.far){
+        group.far=model(scene,group.kind,group.count,compact,group.parts.body.material);
+        batches.push(...Object.values(group.far));
+      }
+      pose(animal,d2>animal.near2?group.far:group.parts,reduced?0:time,dog);
     }
     for(const mesh of batches){
       mesh.visible=mesh.count>0;
@@ -406,3 +609,6 @@ export function createSafariHerds(scene,sites,compact){
     }
   };
 }
+
+// The Safari bosses use the herd silhouettes and patterned hides under their armour.
+export {model as safariAnimal,species as safariSpecies};

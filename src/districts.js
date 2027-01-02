@@ -129,7 +129,7 @@ export function indexDistricts(data,courts=[]){
     if(floor>.08)return floor;
     return garden(x,z) ? .086 : floor;
   }
-  return {tiles,roads,blocks,buildings:blocks.map(b=>b.points),places,parks,trees,cars,props,walks,
+  return {courts,tiles,roads,blocks,buildings:blocks.map(b=>b.points),places,parks,trees,cars,props,walks,
     bounds:[-1860,-1720,1420,1632],surfaces:data.parks,height,built,obstacle};
 }
 
@@ -164,7 +164,7 @@ export function renderDistricts(scene,map,compact,asphalt,pavers,yard,grass){
   const blocks=districtBlocks(scene,map.blocks,compact,map.roads);
   const furniture=districtFurniture(scene,map.props,compact);
   const trees=districtTrees(scene,map.trees,compact);
-  const activity=districtLife(scene,map.cars,map.walks,compact);
+  const activity=districtLife(scene,map.cars,map.walks,compact,map);
   return (eye,time,reduced,dog,threat)=>{
     const night=!!scene.userData.night;
     streets(eye,night);
