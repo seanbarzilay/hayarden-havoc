@@ -146,7 +146,7 @@ Custom relays keep a best total and stage times for each code. Replays show how 
 
 ## Menu and activities
 
-Press **Esc** or tap **Menu** during play. Choose **Golden hour** for long shadows or **Moonlight** for a night walk. Turn the active setting off to return to daylight. **Rain** adds overcast skies, falling drops, puddles and rain sounds. Passing vehicles leave tracks and throw up spray. Barks echo off nearby buildings. Listen for changes in the dog’s paw sounds as he moves from pavement to park grass and the lake boardwalk. Rain works at any time of day. In clear weather, shafts of light show through gaps between trees and buildings. Windows along the skyline light up at night. **Dog companion** brings a smaller tricolor dog who follows you on land and reacts when you bark. **Badges** tracks 125 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
+Press **Esc** or tap **Menu** during play. Choose **Golden hour** for long shadows or **Moonlight** for a night walk. Turn the active setting off to return to daylight. **Rain** adds overcast skies, falling drops, puddles and rain sounds. Passing vehicles leave tracks and throw up spray. Barks echo off nearby buildings. Listen for changes in the dog’s paw sounds as he moves from pavement to park grass and the lake boardwalk. Rain works at any time of day. In clear weather, shafts of light show through gaps between trees and buildings. Windows along the skyline light up at night. **Dog companion** brings a smaller tricolor dog who follows you on land and reacts when you bark. **Badges** tracks 128 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
 
 **Photo mode** freezes the action. Drag or use the arrow keys to orbit, zoom with the slider or wheel and use **Turn around** for the opposite view. Toggle **Look here** to have him turn toward the camera with a slight head tilt. Toggle it again to restore his original pose. Zoom all the way in for a portrait. **Save PNG** captures the street and dog with attribution. The grid and controls stay out of the photo. Pedestrians standing between the lens and the dog are hidden for that shot.
 
@@ -163,8 +163,11 @@ Select **Menu → Time trials** and choose a course. Starting a trial leaves the
 * HaYarden run heads north from #94 toward Pinhas Rotenberg.
 * Rosh Pina loop heads north from the promenade, turns east at Pinhas Rotenberg and returns along Shaar Yashuv.
 * National Park lake loop runs 1,086 metres around the lake through 24 gates. Follow the shore when the next gate is across a bend in the water.
+* HaTefutzot sprint heads south for 266 metres through nine gates.
+* HaMeri bends follows a winding 443-metre street through 15 gates.
+* Jerusalem Boulevard run crosses the northern districts through 21 gates over 733 metres.
 
-Tap the clock to see course options. Visiting another destination ends the current trial and resets any fetch streak. The five routes have 63 gates in total.
+Tap the clock to see course options. Visiting another destination ends the current trial and resets any fetch streak. The eight routes have 108 gates in total. Finish the three outer district trials to earn the **Across town** badge.
 
 ## Stats & weapons
 
@@ -272,9 +275,11 @@ The arrow points toward your target. Watch for a warning ring or lane, then atta
 
 ## Exploring the neighborhood
 
-Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 79 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
+Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 119 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
 
-The minimap keeps north at the top. Use **Zoom in** on the full map to center on your pin or your dog. The gold arrow shows which way the dog faces. Press **M** to pause, then pick a place or tap a street. Visited places have blue-gray dots and check marks in the list. Pick **Nearest unvisited place** to work toward the City guide badge. The mint marker shows the direction and straight-line distance to your waypoint. In Free roam you can also choose **Jump here** for a named destination.
+The minimap keeps north at the top. Drag the map to pan. Pinch, scroll or tap **+** and **−** to zoom. Choose **Find me** to center on your dog, or **Full map** to see the entire city. The gold arrow shows which way the dog faces. Press **M** to pause, then pick a place or tap a street. Visited places have blue-gray dots and check marks in the list. Pick **Nearest unvisited place** to work toward the City guide badge. The mint marker shows the direction and straight-line distance to your waypoint. In Free roam you can also choose **Jump here** for a named destination.
+
+The [outer districts](map/README.md) add 40 destinations along 121 km of mapped roads and paths in Ramat Gan and neighboring communities. Head north on HaYarden to leave the original neighborhood on foot. For a shorter visit, use **Jump to…** to start on Sderot Jerusalem, HaMeri or Ben Gurion. Visit Givatayim Park, David Park and HaTefuzot Garden for **Garden walk**. Visit all 40 new landmarks for **Beyond HaYarden**.
 
 Choose **Objectives → Souvenir hunt** for a list of 12 keepsakes. Pick a missing souvenir to travel to the area and follow the map pin. The collection is saved on this device.
 
@@ -324,7 +329,7 @@ Golden hour lowers the sun and warms the sky, fog and direct light. Moonlight br
 
 ### Loading and the build
 
-`index.html` loads `assets/game.js`. The street generator does not ship with it. `npm run build` runs the generator once in Chrome and stores the result in `assets`, which is committed so GitHub Pages can serve it as is. Keep the `music` and `portraits` directories alongside `assets` when deploying. Run the build after changing anything in `src`.
+`index.html` loads `assets/game.js`. The street generator does not ship with it. `npm run build` runs the generator once in Chrome and stores the result in `assets`, which is committed so GitHub Pages can serve it as is. Keep `map/districts.pack`, `music` and `portraits` alongside `assets` when deploying. Run the build after changing anything in `src`.
 
 ```sh
 npm ci
@@ -339,7 +344,7 @@ CHROME=/path/to/chrome npm run build
 
 ## Street details and sources
 
-The layout uses 749 mapped building footprints. A few building edges are set back to clear the modeled sidewalks and traffic lanes. Roads and building footprints use map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the Open Database License. Google Street View provided visual references from different years. The game contains no Street View photographs. The people, license plates, shop interiors, prices, opening hours and signal timing are fictional.
+The layout uses 749 mapped building footprints in the original neighborhood, 251 more around National Park and 4,603 in the [outer districts](map/README.md). A few building edges are set back to clear the modeled sidewalks and traffic lanes. Roads and building footprints use map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the Open Database License. Google Street View provided visual references from different years. The game contains no Street View photographs. The people, license plates, shop interiors, prices, opening hours and signal timing are fictional.
 
 Pedestrians use animated skeletons with independent walking, turning and idle movements. The 20 pedestrian designs vary in face shape, hairstyle, build, clothing and footwear. Shoppers, shopkeepers and delivery riders have different outfits and accessories. The fleet includes sedans, wagons, hatchbacks, crossovers, vans, taxis and scooters. Drivers respond to traffic signals, occupied crossings, traffic ahead and debris. Engine and tire sounds change with each nearby vehicle's speed, distance and direction.
 

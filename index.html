@@ -142,17 +142,22 @@ body:not([data-phase=playing]) :is(#navigator,#bite,#field-note){display:none}
 #field-note:empty{display:none}
 /* Keep the cups and numbered markers clear while the player tracks the bone. */
 body #field-note.below-cups{top:58%}
-#atlas{color:var(--paper);width:min(92vw,calc(87dvh - 140px),740px);border:1px solid #ffe3b44f;background:#132525;padding:14px;border-radius:16px;box-shadow:0 20px 80px #0007;overflow:auto;max-height:94dvh}
+#atlas{color:var(--paper);width:min(92vw,max(390px,calc((94dvh - 260px)*var(--map-ratio) + 30px)),820px);border:1px solid #ffe3b44f;background:#132525;padding:14px;border-radius:16px;box-shadow:0 20px 80px #0007;overflow:auto;max-height:94dvh;overscroll-behavior:contain}
 #atlas::backdrop{background:#051718bb}
-#atlas header,#atlas footer,.map-key{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#atlas header,#atlas footer,.map-key,.map-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 #atlas h2{font-size:1.22rem;letter-spacing:-.035em;margin:0 auto 0 0}
 #atlas button,#atlas select{font:inherit;font-size:.81rem;font-weight:700;border:1px solid #efddb945;border-radius:7px;background:#233b39;color:var(--paper);min-height:36px;padding:5px 10px}
-#atlas button:hover{background:#35605b}
-#atlas select{color:#ffcb81;min-width:0;flex:1}
+#atlas button:enabled:hover{background:#35605b}
+#atlas button:disabled{opacity:.45;cursor:default}
+#atlas select{color:#ffcb81;min-width:0;flex:1 1 115px}
+#atlas .map-tools{gap:6px;margin:8px 0}
+#atlas .map-tools button{flex:auto;min-height:40px}
+#atlas .map-tools .zoom{flex:0 0 42px;font-size:1.25rem;line-height:1}
 #atlas .map-key{font-size:.73rem;color:#dce2cc;margin:8px 0 0}
 #atlas .map-key span{display:flex;align-items:center;gap:5px}
 #atlas .map-key i{background:var(--color);width:9px;height:9px;border-radius:50%}
-#atlas canvas{display:block;width:min(100%,max(245px,calc(61dvh - 125px)));height:auto;cursor:crosshair;border-radius:9px;margin:12px auto 6px;touch-action:none}
+#atlas canvas{display:block;width:min(100%,max(245px,calc((94dvh - 260px)*var(--map-ratio))));height:auto;aspect-ratio:var(--map-ratio);cursor:crosshair;border-radius:9px;margin:12px auto 6px;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#atlas canvas:active{cursor:grabbing}
 #atlas p{font-size:.8rem;margin:7px 0 12px;color:#d0ddcf}
 #atlas .map-state{color:#efc58d;font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.09em}
 #atlas #map-go{background:#ffc577;color:#122220}
@@ -165,7 +170,7 @@ body.touch #bite::after{height:5px;left:18%;right:18%}
 @media(max-width:560px){
   #navigator,body.touch #navigator{--diam:clamp(86px,25vw,112px);top:calc(var(--safe-top) + 107px);bottom:auto;left:calc(var(--safe-left) + 14px)}
   #road-name,#map-progress,#pin-distance{font-size:.6rem;max-width:116%;padding:3px 5px}
-  #atlas{padding:10px;width:min(96vw,max(300px,calc(87dvh - 140px)))}
+  #atlas{padding:10px;width:96vw}
   #atlas header,#atlas footer{gap:6px}
   #atlas .map-state{font-size:.6rem}
   #atlas button,#atlas select{font-size:.75rem;padding:4px 8px}
@@ -176,18 +181,23 @@ body.touch #bite::after{height:5px;left:18%;right:18%}
   #map-progress,#pin-distance{font-size:.6rem;line-height:1.1;margin-top:2px;padding:2px 5px}
   body.touch #bite{bottom:calc(var(--safe-bottom) + 41px);right:calc(var(--safe-right) + 111px)}
 }
-@media(max-height:570px) and (orientation:landscape), (min-aspect-ratio:7/5) and (min-width:930px){
-  #atlas{width:min(94vw,calc(80dvh + 409px),1160px);display:grid;grid-template-columns:auto 1fr;column-gap:20px;align-items:center;grid-template-rows:1fr auto auto 1fr}
+@media(max-height:570px) and (orientation:landscape), (min-width:840px){
+  #atlas{width:min(94vw,calc(84dvh*var(--map-ratio) + 410px),1200px);display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:20px;align-items:center;grid-template-rows:1fr auto auto auto 1fr}
   #atlas header{align-self:start}
   #atlas footer{align-self:start}
   #atlas p{margin-block:16px}
   #atlas .map-key{gap:12px}
   #atlas:not([open]){display:none}
-  #atlas canvas{grid-row:1/5;grid-column:1;width:min(56dvh,630px);max-width:53vw;margin:0}
+  #atlas canvas{grid-row:1/6;grid-column:1;width:min(calc((94dvh - 38px)*var(--map-ratio)),max(180px,calc(94vw - 365px)),780px);margin:0}
 }
-@media(min-height:620px) and (min-aspect-ratio:7/5) and (min-width:930px){
-  #atlas{grid-template-rows:auto 1fr auto auto auto}
-  #atlas canvas{grid-row:1/6}
+@media(max-height:430px) and (orientation:landscape){
+  #atlas{padding:8px;column-gap:10px}
+  #atlas .map-key{gap:4px 8px}
+  #atlas p{margin-block:8px}
+}
+@media(min-height:620px) and (min-width:840px){
+  #atlas{grid-template-rows:auto auto 1fr auto auto auto}
+  #atlas canvas{grid-row:1/7}
   #map-nearby{display:block}
   #map-nearby h3{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:#e7c38a;margin:0 0 12px}
   #map-nearby button{display:flex;width:100%;align-items:center;justify-content:space-between;background:none;border:0;border-bottom:1px solid #f0dfbd22;padding:0 8px;min-height:clamp(38px,6dvh,56px);border-radius:0}
@@ -823,7 +833,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
  body:has(#quarry:not([hidden])) #field-note{top:calc(var(--safe-top) + 284px)}
 }
 </style>
-<link rel="preload" href="assets/game.js?v=8" as="script">
+<link rel="preload" href="assets/game.js?v=9" as="script">
 <link rel="preload" href="assets/street.pack?v=4" as="fetch" crossorigin>
 </head>
 <body data-phase="title">
@@ -907,8 +917,14 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
 </button>
 <div id="field-note" role="status"></div>
 <dialog id="atlas" aria-labelledby="map-heading">
-  <header><h2 id="map-heading">Ramat Gan</h2><button type="button" id="map-zoom">Zoom in</button><button type="button" id="map-close" autofocus>Resume</button></header>
-  <canvas width="1760" height="2500" aria-label="Map of Ramat Gan. Choose a landmark below or tap the map to place a pin."></canvas>
+  <header><h2 id="map-heading">Ramat Gan</h2><button type="button" id="map-close" autofocus>Resume</button></header>
+  <canvas aria-label="Map of Ramat Gan. Drag to pan, pinch or scroll to zoom, tap to pin a waypoint."></canvas>
+  <div class="map-tools" role="group" aria-label="Map controls">
+    <button type="button" class="zoom" id="map-minus" aria-label="Zoom out">−</button>
+    <button type="button" class="zoom" id="map-zoom" aria-label="Zoom in">+</button>
+    <button type="button" id="map-all">Full map</button>
+    <button type="button" id="map-me">Find me</button>
+  </div>
   <section id="map-nearby">
     <h3>Nearby</h3>
     <div></div>
@@ -1144,7 +1160,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
 <script>
 // Evaluating the game blocks a phone for a while, so let the title paint first.
 requestAnimationFrame(() => setTimeout(() => {
-  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=8" }));
+  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=9" }));
 }));
 </script>
 </body>

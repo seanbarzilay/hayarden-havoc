@@ -1,3 +1,5 @@
+import { loadDistricts, renderDistricts } from "./districts.js";
+import { parkedSurface } from "./district-life.js";
 import { $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
 import { createCobra, createStag, createCourtHazard } from "./grove-bosses.js";
 import { cityBlock, cityMaterial, sunlightScatter } from "./city-light.js";
@@ -6571,7 +6573,8 @@ function addNationalVerges(world,damage,forms,trunkMat,shade){
   }};
 }
 
-const playableBounds = [-713, 1632];
+let expansion;
+const playableBounds = [-1720, 1632];
 const streetscapeBounds = [-747, 392];
 const carriagewayHalfWidth = 3.15;
 const curbOffset = 3.24;
@@ -7122,6 +7125,7 @@ function inGarden(points,x,z) {
   return inside;
 }
 function onCrossStreet(x,z) {
+  if(expansion?.height(x,z))return true;
   if(z>300 && (nationalStreetContains(x,z)||nationalContains(x,z)||parkBayContains(x,z)))return true;
   if(x>=387 && x<458 && z>=111 && z<212 &&
      (inGarden(ganHaEmOutline,x,z) || inGarden(ganHaEmPlay,x,z))) return true;
@@ -7181,6 +7185,7 @@ function nearbyObstacles(posts, x, z, padding) {
 }
 function ri(i, t, e = 0.35, overSeat = false, allowWater = false) {
   if(t<playableBounds[0] || t>playableBounds[1] || (!allowWater && nationalWater(i,t,e)))return false;
+  if(expansion?.obstacle(i,t,e,false,overSeat))return false;
   const plaza = t>=-229.75 && t<=-220.85;
   // A demolished facade opens the lot even beyond the old sidewalk limit.
   if ((t < -710 || t > 365 || i < je(-1,t)-(plaza ? 19.5 : 9) || i > je(1,t)+10) &&
@@ -7192,6 +7197,7 @@ function ri(i, t, e = 0.35, overSeat = false, allowWater = false) {
   return !insideBuilding(i, t, e);
 }
 function insideBuilding(i, t, e, razed = false) {
+  if(!razed && expansion?.built(i,t,e))return true;
   const minZ = t - e, maxZ = t + e;
   for (let row = Math.floor(minZ / collisionRowSize); row <= Math.floor(maxZ / collisionRowSize); row++) {
     for (const { points: r, left, right, near, far } of collisionRows.get(row) || emptyCollisionRow) {
@@ -7340,6 +7346,8 @@ function chaseCoverFader(scene) {
 }
 var Yr = Pd(-0.015),
   Xn = (x,z)=>{
+    const district=expansion?.height(x,z);
+    if(district)return district;
     const base=Yr.heightAt(x,z);
     if(z<775 || !nationalContains(x,z))return base;
     const bridge=z>1051 && z<1084 && x> -386 && x< -335 &&
@@ -21508,6 +21516,22 @@ function createStreetRaces(scene) {
       [-195.5,1050.5],[-173,1012.3],[-192.5,968],[-230.9,938.4],[-269,915],
       [-314.9,909.9],[-355.3,936.8],[-400.4,935.6],[-446.6,934.2],[-482.3,955.2],
       [-499.7,989.5],[-474.6,1028.6],[-429.8,1040.6],[-408.5,1053.7]
+    ]),
+    course("east","HaTefutzot sprint",[1052.79,-1023.85],[
+      [1040.41,-997.0],[1028.22,-970.05],[1016.77,-942.79],[1005.37,-915.5],[993.16,-888.57],
+      [982.53,-860.97],[970.92,-833.77],[958.83,-806.78],[947.36,-779.53]
+    ]),
+    course("bends","HaMeri bends",[-1176.46,-1096.72],[
+      [-1195.9,-1119.16],[-1215.35,-1141.59],[-1232.38,-1165.62],[-1239.35,-1193.64],[-1237.91,-1223.29],
+      [-1233.27,-1252.55],[-1226.22,-1281.39],[-1217.32,-1309.63],[-1205.46,-1336.85],[-1191.46,-1363.03],
+      [-1177.45,-1389.21],[-1167.68,-1416.51],[-1166.86,-1446.19],[-1165.83,-1475.86],[-1164.89,-1505.53]
+    ]),
+    course("boulevard","Jerusalem Boulevard run",[-247.19,-1584.61],[
+      [-212.34,-1582.56],[-177.49,-1580.59],[-142.63,-1578.78],[-107.75,-1577.3],[-72.87,-1575.82],
+      [-37.99,-1574.41],[-3.16,-1575.02],[31.57,-1578.44],[66.25,-1582.45],[100.93,-1586.46],
+      [135.61,-1590.47],[170.32,-1594.14],[205.04,-1597.8],[239.56,-1602.71],[273.99,-1608.47],
+      [308.74,-1611.72],[343.5,-1614.96],[378.26,-1618.21],[413.07,-1620.66],[447.8,-1619.96],
+      [482.14,-1613.7]
     ])
   ];
 
@@ -22348,6 +22372,9 @@ function createGuide(game,places,clearInput,view,startRoam) {
     ["all-souvenirs","Local collector","Find all 12 souvenirs",()=>game.souvenirs.found===game.souvenirs.total],
     ["daily","Daily triple","Finish today’s three missions",()=>game.objectives.triple],
     ["rush","Extra time","Earn 15 extra seconds in Street Rush",()=>game.objectives.banks>=3],
+    ["three-roads","Across town","Finish the HaTefutzot, HaMeri and Jerusalem Boulevard time trials",()=>races.routes.slice(5,8).every(r=>r.best)],
+    ["garden-walk","Garden walk","Visit Givatayim Park, David Park and HaTefuzot Garden",()=>["Givatayim Park","David Park","HaTefuzot Garden"].every(p=>visited.has(p))],
+    ["outer-streets","Beyond HaYarden","Visit all 40 outer district landmarks",()=>expansion.places.every(([name])=>visited.has(name))],
     ["explore","City guide","Visit all landmarks",()=>visited.size===places.length-1],
     ["snap","First bite","Bite a prop",()=>state.bites>=1],
     ["perch","Parkour pup","Land on a bench or picnic table",()=>state.seats>0],
@@ -37406,6 +37433,8 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
   const furniture=[];
   addStreetPerches((x,z,y,yaw,width,depth)=>furniture.push({x,z,y,dx:Math.sin(yaw),dz:Math.cos(yaw),width,depth}));
   function seatAt(x,z,margin) {
+    const platform=expansion.obstacle(x,z,margin,true);
+    if(platform)return platform;
     for(const seat of furniture){
       if(seat.broken)continue;
       const a=x-seat.x,b=z-seat.z;
@@ -37439,6 +37468,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
     return top;
   }
   function surfaceY(top,x,z){
+    if(top.kind==="parked")return parkedSurface(top.seed,(x-top.x)*top.dx+(z-top.z)*top.dz);
     return top.kind==="car"?carTop(top,(x-top.start.x)*top.dx+(z-top.start.z)*top.dz):top.y;
   }
   const wake=createWake(i,nationalWater);
@@ -37515,8 +37545,9 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
             a.rooftops++;
             at(top,8.7,pos.x,pos.z,"stomp");
           }else{
-            if(!top.kind)a.seats++;
-            const label={table:"Café table",chair:"Chair",bin:"Bin",recycling:"Recycling bin",crate:"Crate"};
+            if(top.kind==="parked")a.rooftops++;
+            if(!top.kind||top.kind==="bench")a.seats++;
+            const label={parked:"Car roof",table:"Café table",chair:"Chair",bin:"Bin",recycling:"Recycling bin",crate:"Crate"};
             notice((label[top.kind] || (top.depth>.4?"Picnic table":"Bench"))+" landing",1);
           }
         }
@@ -38212,7 +38243,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
     }
     const seat=playerMove && seatAt(x,z,.5);
     const exiting=seat && (x-seat.x)**2+(z-seat.z)**2>(fromX-seat.x)**2+(fromZ-seat.z)**2;
-    const overSeat=seat && (raised && (support===seat || e.position.y+.06>=seat.y)
+    const overSeat=seat && (raised && (support===seat || e.position.y+.06>=surfaceY(seat,x,z))
       || exiting && seatAt(fromX,fromZ,.5)===seat);
     // Keep patrols, timed routes, the fetch ball and map landings on dry land.
     const allowWater=playerMove && (inLake || (!combat.arena && !objectives.busy && !races.active));
@@ -38546,17 +38577,28 @@ function createStreetMap(game,places,clearInput,view) {
   const mini=small.getContext("2d"), full=big.getContext("2d");
   const sheet=document.createElement("canvas"), pen=sheet.getContext("2d");
   sheet.width=0;
-  const ox=1160, oz=792, scale=1.25, size=small.width, mid=size/2, zoom=mid/52;
+  const [minX,minZ,maxX,maxZ]=expansion.bounds;
+  const pad=88, ox=pad-minX, oz=pad-minZ, width=maxX+ox+pad, height=maxZ+oz+pad;
+  // Keep the shared surface close to its original memory budget as the city grows.
+  const scale=Math.min(1.25,3200/Math.max(width,height)), size=small.width, mid=size/2, zoom=mid/52;
+  atlas.style.setProperty("--map-ratio",String(width/height));
   const gold="#ffcb81", paper="#fff4d9", mint="#59ebcf", coral="#ff996f", ink="#112627";
   let pin=null, lastPaint=-1, lastName=-1, player=null;
-  const roads=[...cl,...nationalRoads,...nationalMap.paths.map(path=>({...path,kind:"path"}))]
+  const roads=[...cl,...nationalRoads,...expansion.roads,...nationalMap.paths.map(path=>({...path,kind:"path"}))]
     .filter(way=>way.points.length>1);
+  const namedRoads=roads.filter(way=>way.name && way.name!=="Stop").map(({name,points})=>{
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for(const [x,z] of points){
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,z);bottom=Math.max(bottom,z);
+    }
+    return {name,points,left:left-35,right:right+35,top:top-35,bottom:bottom+35};
+  });
   const foot=way=>["path","steps","pedestrian","footway","cycleway"].includes(way.kind);
   const spots=places.slice(1).map(([name,x,z],index)=>({name,x,z,index:index+1,
     boss:parkBosses.find(b=>b.name===name)}));
   const items=game.hunt.items;
   const showTreats=()=>game.state.freeRoam&&!game.objectives.dedicatedField;
-  const parks=[nationalMap.boundary,nationalMap.plaza,...localGardens,ganHaEmOutline,ganHaEmPlay,[[-188,-71],[-78,-71],[-79,-17],[-183,-14]],
+  const parks=[...expansion.parks,nationalMap.boundary,nationalMap.plaza,...localGardens,ganHaEmOutline,ganHaEmPlay,[[-188,-71],[-78,-71],[-79,-17],[-183,-14]],
     [[45,-222],[220,-225],[283,-250],[292,-186],[261,-180],[261,-212],[45,-210]]];
   function line(points,closed=false) {
     pen.beginPath();
@@ -38564,9 +38606,9 @@ function createStreetMap(game,places,clearInput,view) {
     if(closed) pen.closePath();
   }
   function drawSheet() {
-    sheet.width=big.width*scale;sheet.height=big.height*scale;
+    sheet.width=Math.ceil(width*scale);sheet.height=Math.ceil(height*scale);
     pen.scale(scale,scale);pen.translate(ox,oz);
-    pen.fillStyle="#203535";pen.fillRect(-ox,-oz,big.width,big.height);
+    pen.fillStyle="#203535";pen.fillRect(-ox,-oz,width,height);
     pen.lineJoin=pen.lineCap="round";
     for(const points of parks) {
       line(points,true);pen.fillStyle="#39664e";pen.fill();
@@ -38582,15 +38624,17 @@ function createStreetMap(game,places,clearInput,view) {
     for(const island of nationalMap.islands){
       line(island,true);pen.fillStyle="#39664e";pen.fill();
     }
-    for(const {points,levels} of [...qc,...nationalBuildings]) {
+    function building(points,levels){
       line(points,true);pen.fillStyle=levels>=6?"#526562":"#405652";pen.fill();
       pen.strokeStyle="#162d2f";pen.lineWidth=.95;pen.stroke();
     }
+    for(const {points,levels} of [...qc,...nationalBuildings])building(points,levels);
+    for(const points of expansion.buildings)building(points);
     for(const edge of [true,false]) for(const road of roads) {
       const path=foot(road), major=["tertiary","secondary","primary"].includes(road.kind);
       line(road.points);
       pen.strokeStyle=edge?"#152829":path?"#92ac8f":major?"#dfd1af":"#a1b0a6";
-      pen.lineWidth=(path?1.75:major?7.1:5.8)+(edge?2.25:0);
+      pen.lineWidth=(path?2.1:pn.clamp(road.width||(major?7.1:5.8),4,16))+(edge?2.25:0);
       pen.stroke();
     }
     pen.fillStyle="#73998a";
@@ -38630,8 +38674,8 @@ function createStreetMap(game,places,clearInput,view) {
   function closestStreet(x,z) {
     for(const b of parkBosses)if((x-b.x)**2+(z-b.z)**2<(b.r+1)**2)return b.site;
     let best=35**2,title=nationalContains(x,z)?"National Park":"Ramat Gan";
-    for(const road of roads) {
-      if(!road.name || road.name==="Stop") continue;
+    for(const road of namedRoads) {
+      if(x<road.left || x>road.right || z<road.top || z>road.bottom)continue;
       for(let j=1;j<road.points.length;j++) {
         const [u,v]=road.points[j-1],[a,b]=road.points[j], dx=a-u,dz=b-v;
         const t=pn.clamp(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1),0,1);
@@ -38699,69 +38743,94 @@ function createStreetMap(game,places,clearInput,view) {
   function setText(id,text) {
     const el=Te(id);if(el.textContent!==text) el.textContent=text;
   }
-  // Frame the selected destination, or the dog if no pin is set. The same
-  // transform is inverted for taps, including when clipped at a map edge.
-  const zoomButton=Te("map-zoom");
-  let atlasScale=1, left=0, top=0;
-  zoomButton.onclick=()=>{
-    atlasScale=atlasScale===1 ? 2.25 : 1;
-    zoomButton.textContent=atlasScale===1 ? "Zoom in" : "Full map";
-    paintAtlas();
+  // The view stays in world metres. Scale only the background, so labels and
+  // hit targets keep a predictable size on both phones and desktop displays.
+  const zoomIn=Te("map-zoom"),zoomOut=Te("map-minus"),maxZoom=16;
+  let level=1,left=-ox,top=-oz,frame=0;
+  function setView(k,x,z){
+    level=pn.clamp(k,1,maxZoom);
+    left=pn.clamp(x,-ox,width*(1-1/level)-ox);
+    top=pn.clamp(z,-oz,height*(1-1/level)-oz);
+    if(!frame)frame=requestAnimationFrame(paintMap);
+  }
+  function centerOn(point,k){
+    setView(k,point.x-width/(2*k),point.z-height/(2*k));
+  }
+  // Keep the same point under the cursor or between the fingertips.
+  function zoomAt(factor,from,to=from){
+    const k=pn.clamp(level*factor,1,maxZoom);
+    setView(k,left+width*(from.x/level-to.x/k),top+height*(from.y/level-to.y/k));
+  }
+  zoomIn.onclick=()=>{
+    if(level===1)centerOn(pin||player.position,2);
+    else zoomAt(2,{x:.5,y:.5});
   };
-  function paintAtlas() {
+  zoomOut.onclick=()=>zoomAt(.5,{x:.5,y:.5});
+  Te("map-all").onclick=()=>setView(1,-ox,-oz);
+  Te("map-me").onclick=()=>centerOn(player.position,Math.max(level,5));
+  function paintMap(){
+    frame=0;
     if(!atlas.open)return;
     if(!sheet.width)drawSheet();
-    const focus=pin||player.position;
-    const spanX=big.width/atlasScale,spanZ=big.height/atlasScale;
-    left=pn.clamp(focus.x+ox-spanX*.5,0,big.width-spanX);
-    top=pn.clamp(focus.z+oz-spanZ*.5,0,big.height-spanZ);
-    full.setTransform(atlasScale,0,0,atlasScale,-left*atlasScale,-top*atlasScale);
-    full.drawImage(sheet,0,0,big.width,big.height);
-    const {x,z}=player.position;
+    const {width:w,height:h}=big.getBoundingClientRect();
+    if(!w||!h)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const bw=Math.round(w*dpr),bh=Math.round(h*dpr);
+    if(big.width!==bw||big.height!==bh){big.width=bw;big.height=bh;}
+    full.setTransform(bw/w,0,0,bh/h,0,0);
+    full.imageSmoothingQuality=level===1?"high":"low";
+    full.drawImage(sheet,(left+ox)*scale,(top+oz)*scale,width*scale/level,height*scale/level,0,0,w,h);
+    zoomIn.disabled=level===maxZoom;
+    zoomOut.disabled=level===1;
+    const px=x=>(x-left)*w*level/width, py=z=>(z-top)*h*level/height;
+    const visible=p=>p.x>=left && p.z>=top && p.x<=left+width/level && p.z<=top+height/level;
+    const x=px(player.position.x),y=py(player.position.z);
     const gate=game.races.target||game.objectives.target;
-    if(gate){
-      full.strokeStyle=mint;full.lineWidth=6;full.beginPath();
-      full.moveTo(x+ox,z+oz);full.lineTo(gate.x+ox,gate.z+oz);full.stroke();
+    for(const target of [gate,pin]){
+      if(!target)continue;
+      if(target===pin)full.setLineDash([6,5]);
+      full.beginPath();full.moveTo(x,y);full.lineTo(px(target.x),py(target.z));
+      full.strokeStyle=mint;full.lineWidth=2;full.stroke();full.setLineDash([]);
     }
-    if(pin) {
-      full.setLineDash([12,10]);full.beginPath();full.moveTo(x+ox,z+oz);full.lineTo(pin.x+ox,pin.z+oz);
-      full.lineWidth=5;full.strokeStyle=mint;full.stroke();full.setLineDash([]);
-    }
-    const labels=[],wide=big.clientWidth>440;
-    const markers=spots.map(p=>[p.x+ox,p.z+oz]);
-    if(showTreats())for(const item of items)if(!item.found)markers.push([item.x+ox,item.z+oz]);
-    full.font="750 "+(wide?24:34)+"px system-ui";full.lineJoin="round";full.lineWidth=7;
+    const labels=[],font=w>440?13:11,r=pn.clamp(w*level/225,2.5,5);
+    const sites=spots.filter(visible),treats=showTreats()?items.filter(p=>!p.found&&visible(p)):[];
+    const markers=[...sites,...treats].map(p=>[px(p.x),py(p.z),r+2]);
+    markers.push([x,y,13]);
+    for(const target of [gate,pin])if(target)markers.push([px(target.x),py(target.z)-13,15]);
+    full.font="750 "+font+"px system-ui";full.lineJoin="round";full.lineWidth=3.5;
     full.textAlign="center";
-    for(const place of spots) {
-      const anchor=place.x+ox, Z=place.z+oz, w=full.measureText(place.name).width/2+10;
-      if(anchor<left || anchor>left+spanX || Z<top || Z>top+spanZ || w*2>spanX)continue;
-      const X=pn.clamp(anchor,left+w,left+spanX-w);
-      const height=wide?24:34;
-      // Prefer labels above the dot, flipping them below to clear nearby markers.
-      const Y=[Z-(place.index===pin?.index?56:22),Z+height+20].find(y=>{
-        const cy=y-height*.37;
-        if(y<top+height || y>top+spanZ-10)return false;
-        if(Math.abs(x+ox-X)<w+14 && Math.abs(z+oz-cy)<height+15)return false;
-        if(pin && Math.abs(pin.x+ox-X)<w+12 && Math.abs(pin.z+oz-24-cy)<height+14)return false;
-        if(markers.some(([a,b])=>Math.abs(a-X)<w && Math.abs(b-cy)<height*.5+12))return false;
-        return !labels.some(([a,b,h])=>Math.abs(a-X)<h+w && Math.abs(b-y)<height*1.65);
+    for(const place of sites) {
+      const anchor=px(place.x),Z=py(place.z),half=full.measureText(place.name).width/2+5;
+      if(half*2>w)continue;
+      const X=pn.clamp(anchor,half,w-half);
+      const Y=[Z-(place===pin?35:r+6),Z+font+r+5].find(baseline=>{
+        const cy=baseline-font*.37;
+        if(baseline<font+2 || baseline>h-5)return false;
+        if(markers.some(([a,b,d])=>Math.abs(a-X)<half+d && Math.abs(b-cy)<font*.5+d))return false;
+        return !labels.some(([a,b,c])=>Math.abs(a-X)<c+half && Math.abs(b-baseline)<font*1.5);
       });
       if(Y===undefined)continue;
-      labels.push([X,Y,w]);full.strokeStyle=ink;full.strokeText(place.name,X,Y);
+      labels.push([X,Y,half]);full.strokeStyle=ink;full.strokeText(place.name,X,Y);
       full.fillStyle=place.boss?gold:paper;full.fillText(place.name,X,Y);
     }
-    for(const place of spots)placeMark(full,place,place.x+ox,place.z+oz,wide?8:11,game.guide.visited.has(place.name)?"#96b1c5":paper);
-    if(showTreats())for(const item of items)if(!item.found)biscuit(full,item.x+ox,item.z+oz,wide?12:16);
-    arrow(full,x+ox,z+oz,wide?22:31);
-    if(pin)waypoint(full,pin.x+ox,pin.z+oz,1.35);
-    if(gate)waypoint(full,gate.x+ox,gate.z+oz,1.6);
+    for(const place of sites)placeMark(full,place,px(place.x),py(place.z),r,game.guide.visited.has(place.name)?"#96b1c5":paper);
+    for(const item of treats)biscuit(full,px(item.x),py(item.z),r+1.5);
+    arrow(full,x,y,11);
+    if(pin)waypoint(full,px(pin.x),py(pin.z),.75);
+    if(gate)waypoint(full,px(gate.x),py(gate.z),.82);
+  }
+  function paintAtlas() {
+    if(!atlas.open)return;
+    if(!frame)frame=requestAnimationFrame(paintMap);
+    const {x,z}=player.position;
+    const gate=game.races.target||game.objectives.target;
     select.value=pin?.item===nextTreat && nextTreat?"treat":String(pin?.index||0);
     for(const [button,place] of nearbyButtons)button.setAttribute("aria-pressed",String(place===pin || !!place.item && place.item===pin?.item));
     Te("map-go").hidden=!(game.state.freeRoam && pin?.index);
     Te("map-go").textContent=game.combat.arena||game.races.active||game.objectives.active?"End & jump":"Jump here";
     Te("map-clear").hidden=!pin;Te("treat-key").hidden=!showTreats();
     const pinName=pin?.boss?pin.name+" · "+pin.boss.site:pin?.name;
-    setText("map-hint",pin?pinName+" · "+Math.round(Math.hypot(pin.x-x,pin.z-z))+" m away":gate?gate.name+" · "+Math.round(Math.hypot(gate.x-x,gate.z-z))+" m away":"Choose a place or tap the map to set a waypoint.");
+    setText("map-hint",pin?pinName+" · "+Math.round(Math.hypot(pin.x-x,pin.z-z))+" m away":gate?gate.name+" · "+Math.round(Math.hypot(gate.x-x,gate.z-z))+" m away":"Drag to pan · Pinch or scroll to zoom · Tap to pin");
   }
   select.add(new Option("Choose a place","0"));
   const unseen=new Option("Nearest unvisited place","new");
@@ -38795,22 +38864,27 @@ function createStreetMap(game,places,clearInput,view) {
       if(spot.item)button.className="treat";
       meters.textContent=Math.round(distance(spot))+" m";
       button.append(spot.item?"Nearest treat":spot.name,meters);
-      button.onclick=()=>{pin=spot;paintAtlas();};
+      button.onclick=()=>choose(spot);
       nearbyButtons.set(button,spot);
       list.append(button);
     }
   }
   for(const spot of spots.slice().sort((a,b)=>a.name.localeCompare(b.name)))
     select.add(new Option(spot.name,String(spot.index)));
-  select.onchange=()=>{
-    pin=select.value==="new"?nextPlace:select.value==="treat"?treatPin(nextTreat):spots[Number(select.value)-1]||null;
+  function choose(spot){
+    pin=spot;
+    if(pin)centerOn(pin,Math.max(level,4));
     paintAtlas();
-  };
-  big.onclick=ev=>{
+  }
+  select.onchange=()=>choose(select.value==="new"?nextPlace:select.value==="treat"?treatPin(nextTreat):spots[Number(select.value)-1]||null);
+  function point(ev){
     const r=big.getBoundingClientRect();
-    const x=left+(ev.clientX-r.left)/r.width*big.width/atlasScale-ox;
-    const z=top+(ev.clientY-r.top)/r.height*big.height/atlasScale-oz;
-    let nearest=null,best=Math.max(19,12*big.width/(r.width*atlasScale));
+    return {x:(ev.clientX-r.left)/r.width,y:(ev.clientY-r.top)/r.height};
+  }
+  function dropPin(p){
+    if(p.x<0||p.x>1||p.y<0||p.y>1)return;
+    const x=left+p.x*width/level,z=top+p.y*height/level;
+    let nearest=null,best=12*width/(big.clientWidth*level);
     for(const spot of spots) {
       const d=Math.hypot(x-spot.x,z-spot.z);
       if(d<best){nearest=spot;best=d;}
@@ -38831,12 +38905,49 @@ function createStreetMap(game,places,clearInput,view) {
     }
     if(!nearest){setText("map-hint","Pick a street or park inside the playable area.");return;}
     pin=nearest;paintAtlas();
+  }
+  big.addEventListener("wheel",ev=>{
+    ev.preventDefault();
+    const delta=ev.deltaY*(ev.deltaMode===1?16:ev.deltaMode===2?big.clientHeight:1);
+    zoomAt(Math.exp(pn.clamp(-delta*(ev.ctrlKey ? .01 : .003),-.8,.8)),point(ev));
+  },{passive:false});
+  const fingers=new Map();
+  let tap=null;
+  big.onpointerdown=ev=>{
+    if(ev.button || fingers.size>=2)return;
+    big.setPointerCapture(ev.pointerId);
+    tap=fingers.size?null:{x:ev.clientX,y:ev.clientY};
+    fingers.set(ev.pointerId,point(ev));
+  };
+  function gesture(){
+    const [a,b]=fingers.values();
+    if(!b)return {...a,span:1};
+    const span=Math.hypot((a.x-b.x)*width,(a.y-b.y)*height);
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,span:Math.max(span,1)};
+  }
+  const isTap=ev=>tap && Math.hypot(ev.clientX-tap.x,ev.clientY-tap.y)<5;
+  big.onpointermove=ev=>{
+    if(!fingers.has(ev.pointerId)||isTap(ev))return;
+    tap=null;
+    const before=gesture();
+    fingers.set(ev.pointerId,point(ev));
+    const after=gesture();
+    zoomAt(after.span/before.span,before,after);
+  };
+  big.onpointerup=big.onpointercancel=big.onlostpointercapture=ev=>{
+    if(!fingers.delete(ev.pointerId))return;
+    if(ev.type==="pointerup" && isTap(ev))dropPin(point(ev));
+    tap=null;
   };
   function toggle() {
     if(game.state.phase!=="playing"||!player)return;
     clearInput();
     if(atlas.open)atlas.close();
-    else {listNearby();atlas.showModal();game.pauseAudio(true);paintAtlas();}
+    else {
+      listNearby();atlas.showModal();game.pauseAudio(true);
+      centerOn(pin||player.position,level);
+      paintAtlas();
+    }
   }
   dial.onclick=Te("map-close").onclick=toggle;
   Te("map-clear").onclick=()=>{pin=null;paintAtlas();};
@@ -38849,6 +38960,7 @@ function createStreetMap(game,places,clearInput,view) {
     pin=null;toggle();
   };
   atlas.onclose=()=>{
+    fingers.clear();tap=null;
     if(atlas.open||game.guide.paused)return;
     game.pauseAudio(false);
     clearInput();view.focus({preventScroll:true});lastPaint=lastName=-1;
@@ -38920,7 +39032,7 @@ function df(i, t) {
     ["National Park",-525.8,1045.3,1.42],["Lake House",-370.36,1060.96,.9],
     ["Lakeside café",-440,1210,-1.57],["Play pavilion",-546,1333,0],
     ["Bustan orchard",-468,1453,1.46],["East lakeshore",-183.87,1042.8,-1.86],...bossGates,
-    ["Lake swim",-357.13,1195.56,3.66519]
+    ["Lake swim",-357.13,1195.56,3.66519],...expansion.places
   ];
   t.addDisplays(places);
   t.souvenirs=createSouvenirs(t.scene,places,t.canStand);
@@ -39258,7 +39370,7 @@ function addDistantSkyline(scene) {
   const random = seededRandom(182554);
   const geometries = [];
   const skyline = cityMaterial(nightDrive);
-  const terrain = new de(new ti(3400, 4200), new On({ color: 0xa29782 }));
+  const terrain = new de(new ti(5200, 5000), new On({ color: 0xa29782 }));
   terrain.rotation.x = -Math.PI / 2;
   terrain.position.y = -0.035;
   scene.add(terrain);
@@ -39267,13 +39379,14 @@ function addDistantSkyline(scene) {
       if (random() < 0.17) continue;
       const angle = (2 * Math.PI * (block + random() * 0.8)) / 156;
       // Keep the backdrop beyond the expanded network, centered on its northward extent.
-      const distance = 764 + layer * 85 + random() * 38;
+      const distance = 1920 + layer * 85 + random() * 38;
       const cluster = 0.42 + 0.58 * latticeNoise(Math.cos(angle) * 3 + 7, Math.sin(angle) * 3 + 20);
       const height = 5 + random() ** 2 * (28 + layer * 12) * cluster;
       const width = 7 + random() * (height > 17 ? 12 : 15);
       const depth = 8 + random() * 12;
-      const x = Math.cos(angle) * distance,
-        z = Math.sin(angle) * (distance + 90) - 64;
+      const border=distance/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));
+      const x = Math.cos(angle) * border-210,
+        z = Math.sin(angle) * border;
       // Keep the old southern skyline clear of the park approaches.
       if(z>335 && x>-750 && x<560)continue;
       geometries.push(cityBlock(width,height,depth,layer*156+block).rotateY(-angle).translate(x, height / 2 - 0.04, z));
@@ -39543,6 +39656,7 @@ async function Hy() {
   const progress = document.getElementById("scene-progress");
   const ask = startWorker("assets/worker.js?v=4");
   const sky = ask({ sky: skyColors(false) }).then(painted => addAfternoonSky(i, e, painted));
+  const districts=loadDistricts();
   const arriving = restoreStreet({
     base: "assets/", ask, sky, shared: bakedObjects(), scene: i, weatherStreet, setPalette,
     buildings: qc, refreshShade: () => projectStreetShade(direction),
@@ -39569,7 +39683,11 @@ async function Hy() {
   const {park,verges,parkCrowns}=addNationalTerrain(south,roadsidePosts,parkDamage);
   const lakeBirds=addLakeBirds(park);
   const swifts=lakeSwifts(i,compact);
-  const updateGrass=createGrass({scene:i,map:nationalMap,verges,courts:parkBosses,ground:Yr.heightAt,plots:scenery.state.grassPlots,
+  expansion=await districts;
+  const drawDistricts=renderDistricts(i,expansion,compact,asphalt,pavers,Gx,parkTurf);
+  for(const p of expansion.props)if(p.type==="lamp")nightLamps.push({x:p.x,z:p.z,y:4.85});
+  const lawns=expansion.parks.map(outline=>({outline,height:.086}));
+  const updateGrass=createGrass({scene:i,map:nationalMap,verges,courts:parkBosses,ground:Xn,plots:[...scenery.state.grassPlots,...lawns],
     noise:streetNoise,wind:breeze,dog:o.position,compact,seededRandom});
   roadsidePosts.push(...addNationalLandmarks(south,parkDamage));
   addParkEntry(south,roadsidePosts,parkDamage);
@@ -39624,6 +39742,7 @@ async function Hy() {
     if (drops) drops.visible = rain.value && !h.reduced;
     verges.update(t.position);
     const wildlife=playing&&!rain.value&&!h.reduced&&!h.combat.arena&&!h.objectives.busy;
+    drawDistricts(t.position,breeze.value,h.reduced,o.position);
     updateGrass(t.position,wildlife);
     swifts(breeze.value,t.position,wildlife);
     {
