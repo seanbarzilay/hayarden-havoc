@@ -209,9 +209,7 @@ function registrations(scene,limit){
   }};
 }
 
-function parking(scene,cars,compact,shade,shadow){
-  if(!cars.length)return ()=>{};
-  const limit=compact?54:104,range=compact?116:172;
+function carFinish(){
   const finish=new Standard({vertexColors:true,roughness:.37,metalness:.17});
   finish.onBeforeCompile=shader=>{
     shader.vertexShader="attribute float painted; varying float pane;\n"+shader.vertexShader.replace("#include <color_vertex>",`
@@ -232,6 +230,42 @@ function parking(scene,cars,compact,shade,shadow){
         #include <opaque_fragment>
       `);
   };
+  return finish;
+}
+
+// Reuse the district silhouettes beyond the main street's detail radius.
+// Only the render pass uses these batches. The actual cars still own the
+// physics, route, damage, and platform state.
+export function distantCars(scene,limit,shadow){
+  const finish=carFinish(),pose=new Transform();
+  const bodies=profiles.map((_,i)=>pool(scene,"distant cars "+i,vehicle(i),finish,limit));
+  const spots=pool(scene,"distant shadows",new Plane(1,1).rotateX(-PI/2),shadow,limit,false);
+  const batches=[...bodies,spots];
+  return {
+    add({object,profile:p},color){
+      const type=p.crossover?2:p.kind==="sedan"?0:1;
+      const mesh=bodies[type],length=p.front-p.back;
+      pose.position.copy(object.position);
+      pose.rotation.y=object.rotation.y;
+      pose.translateZ((p.front+p.back)/2);
+      pose.scale.set(p.width/.864,p.height/profiles[type][1],length/4.2);
+      pose.updateMatrix();
+      mesh.setColorAt(mesh.count,color);
+      mesh.setMatrixAt(mesh.count++,pose.matrix);
+      pose.position.y-=.009;
+      pose.scale.set(p.width*2.68,1,length+.55);
+      pose.updateMatrix();
+      spots.setMatrixAt(spots.count++,pose.matrix);
+    },
+    show(){for(const mesh of batches)upload(mesh)},
+    clear(){for(const mesh of batches){mesh.count=0;mesh.visible=false}}
+  };
+}
+
+function parking(scene,cars,compact,shade,shadow){
+  if(!cars.length)return ()=>{};
+  const limit=compact?54:104,range=compact?116:172;
+  const finish=carFinish();
   const bodies=[0,1,2].map(i=>pool(scene,"parked cars "+i,vehicle(i),finish,limit));
   const plates=registrations(scene,limit),spots=pool(scene,"car shadows",shade,shadow,limit,false);
   const data=cars.map(({x,z,yaw,seed})=>({

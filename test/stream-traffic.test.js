@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {busGap,shelterStops,crossingGap,drivingRoute,streamTraffic,trafficDepot} from "../src/stream-traffic.js";
+import {busGap,shelterStops,crossingChecks,crossingGap,drivingRoute,streamTraffic,trafficDepot} from "../src/stream-traffic.js";
 
 const place=v=>v.route.pose(v.distance,v.pose);
 const dog=(x,z=10)=>({x,z});
@@ -156,4 +156,27 @@ test("buses pause once per right-hand shelter, aligning the door through a bend"
   assert.equal(busGap(bus,.04),75);
   bus.distance=150;
   assert.equal(busGap(bus,.04),Infinity);
+});
+
+test("the crossing shortlist matches a full scan after pooling and fast travel",()=>{
+  const cars=Array.from({length:80},(_,i)=>({
+    route:{},voice:i,speed:i%7+2,streamed:i%3===0,
+    halfLength:2,halfWidth:1,pose:{x:10*(i%10),z:10*Math.floor(i/10),dx:i%2,dz:1-i%2}
+  }));
+  const checks=crossingChecks(cars);
+  function compare(){
+    checks.refresh();
+    const streamed=cars.filter(v=>v.streamed&&!v.idle);
+    for(const v of cars)if(!v.idle)
+      assert.equal(checks.gap(v),crossingGap(v,v.streamed?cars:streamed));
+  }
+  compare();
+  assert.ok(cars.some(v=>Number.isFinite(checks.gap(v))));
+  for(const v of cars)if(v.streamed)v.idle=true;
+  compare();
+  cars[0].idle=false;
+  cars[0].pose.x=700;
+  compare();
+  cars[0].pose.x=10;
+  compare();
 });

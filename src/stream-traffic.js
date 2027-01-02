@@ -26,6 +26,35 @@ export function trafficDepot(){
     distanceAt:()=>0,pose:(_,p)=>{p.x=p.z=9999;p.dx=0;p.dz=1}};
 }
 
+// Only streamed drivers need to negotiate crossings with the fixed
+// traffic network. Build a conservative rectangle once per simulation
+// step. Keep vehicle order intact for the arrival-time tie breaker.
+const crossingReach=24;
+export function crossingChecks(vehicles){
+  const streamed=[],candidates=[];
+  let west,east,north,south;
+  const inside=({x,z})=>x>=west && x<=east && z>=north && z<=south;
+  return {
+    refresh(){
+      streamed.length=candidates.length=0;
+      west=north=Infinity;
+      east=south=-Infinity;
+      for(const v of vehicles)if(v.streamed&&!v.idle){
+        streamed.push(v);
+        west=Math.min(west,v.pose.x-crossingReach);
+        east=Math.max(east,v.pose.x+crossingReach);
+        north=Math.min(north,v.pose.z-crossingReach);
+        south=Math.max(south,v.pose.z+crossingReach);
+      }
+      if(streamed.length)for(const v of vehicles)if(!v.idle&&inside(v.pose))candidates.push(v);
+    },
+    gap(v){
+      if(!inside(v.pose))return Infinity;
+      return crossingGap(v,v.streamed?candidates:streamed);
+    }
+  };
+}
+
 // Give way to crossing traffic. Compare arrival times at the intersection
 // of the two headings. Once a driver has entered, let them clear it first.
 export function crossingGap(car,traffic){
@@ -34,7 +63,7 @@ export function crossingGap(car,traffic){
   for(const other of traffic){
     if(other.route===car.route||other.idle)continue;
     const q=other.pose,x=q.x-p.x,z=q.z-p.z;
-    if(Math.abs(x)>24||Math.abs(z)>24)continue;
+    if(Math.abs(x)>crossingReach||Math.abs(z)>crossingReach)continue;
     const cross=p.dx*q.dz-p.dz*q.dx;
     if(Math.abs(cross)<.24)continue;
     const ahead=(x*q.dz-z*q.dx)/cross,across=(x*p.dz-z*p.dx)/cross;

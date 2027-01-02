@@ -845,7 +845,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
  body:has(#quarry:not([hidden])) #field-note{top:calc(var(--safe-top) + 284px)}
 }
 </style>
-<link rel="preload" href="assets/game.js?v=12" as="script">
+<link rel="preload" href="assets/game.js?v=13" as="script">
 <link rel="preload" href="assets/street.pack?v=5" as="fetch" crossorigin>
 </head>
 <body data-phase="title">
@@ -1172,7 +1172,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
 <script>
 // Evaluating the game blocks a phone for a while, so let the title paint first.
 requestAnimationFrame(() => setTimeout(() => {
-  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=12" }));
+  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=13" }));
 }));
 </script>
 </body>

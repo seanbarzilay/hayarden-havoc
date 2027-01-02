@@ -359,6 +359,12 @@ Golden hour lowers the sun and warms the sky, fog and direct light. Moonlight br
 * Beyond the nearby shadow map, a second channel in the road texture stores projected building and tree shade. The shader blends between both sources using the [sunlight direction](https://threejs.org/docs/pages/DirectionalLight.html) and distance from the shadow map border.
 * Apartment walls use the horizontal direction of each facade for plaster grain. Rain streaks and darker bases draw on [Dorsey, Pedersen and Hanrahan’s work on runoff](https://www.cs.jhu.edu/~misha/ReadingSeminar/Papers/Dorsey96b.pdf). The renderer skips distant batches of small details while retaining building silhouettes and road surfaces.
 
+### Frame-rate benchmark
+
+Run `npm run benchmark` with Chrome installed, or set `CHROME` to its executable. To compare another compatible bundle against the same local map and assets, run `npm run benchmark -- /path/to/game.js`. Run the two versions separately on the same machine.
+
+The benchmark disables Chrome’s frame cap and measures 240 animation frames per scene at 1600 × 900 after a warmup. It visits HaYarden, Ben Gurion, Oryx ridge and the Thorn Monarch encounter. Overall FPS is total frames divided by total measured time. The median and 90th percentile show typical and slower frame times. Normal play still follows the display refresh rate.
+
 ### Loading and the build
 
 `index.html` loads `assets/game.js`. The street generator does not ship with it. `npm run build` runs the generator once in Chrome and stores the result in `assets`, which is committed so GitHub Pages can serve it as is. Keep `map/districts.pack`, `music` and `portraits` alongside `assets` when deploying. Run the build after changing anything in `src`.

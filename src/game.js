@@ -1,10 +1,10 @@
 import { districtLanes } from "./district-lanes.js";
 import { safariLanes } from "./safari-lanes.js";
 import { neighborhoodLanes } from "./neighborhood-lanes.js";
-import { trafficDepot, streamTraffic, crossingGap, busGap, shelterStops } from "./stream-traffic.js";
+import { trafficDepot, streamTraffic, crossingChecks, busGap, shelterStops } from "./stream-traffic.js";
 import { loadDistricts, renderDistricts } from "./districts.js";
-import { parkedSurface } from "./district-life.js";
-import { $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
+import { parkedSurface, distantCars } from "./district-life.js";
+import { ui, $e, $t, An, Ar, Be, Bn, Ci, En, Fn, Ir, Je, Ke, Le, Li, Lr, Ms, Oe, On, P, Pi, Pr, Qe, Qn, Rr, Rs, Sr, Tc, Ui, Zt, _s, a0, ac, ax, bg, bn, br, bx, co, cs, cx, de, dr, dt, du, dx, el, en, ex, fg, fi, fn, fx, gl, go, gx, hi, hx, id, il, js, ln, lo, lr, lx, mu, mx, ne, ni, nx, on, or, os, ox, p0, pi, pn, px, rr, rx, se, sr, sx, tc, ti, tn, to, ts, tx, up, ux, vx, wn, x0, xa, xs, xx, y0, yi, ys, z0, za, zn, zs } from "./three.js";
 import { createCobra, createStag, createCourtHazard } from "./grove-bosses.js";
 import { cityBlock, cityMaterial, sunlightScatter } from "./city-light.js";
 import { moon, nightSky, streetLights } from "./night.js";
@@ -289,13 +289,14 @@ const collarLeather = Qt(0x882f20, { roughness: 0.69 });
 const collarEdge = Qt(0x5c251c, { roughness: 0.63 });
 const brass = Qt(0xa98a4e, { metalness: 0.73, roughness: 0.34 });
 
-function dogLoft(rows, sides, tint, material = coat, ground = false, deform) {
+function dogLoft(rows, sides, tint, material = coat, ground = false, deform, dynamicLeg = false) {
   const stride = sides + 1,
     count = (rows + 1) * stride;
   const geometry = new Le(),
     points = new se(new Float32Array(count * 3), 3);
   const uv = new se(new Float32Array(count * 2), 2);
   const colors = tint && new se(new Float32Array(count * 3), 3);
+  const offsets = dynamicLeg && new Float32Array(count * 2);
   const indices = [];
   const radial = Array.from({ length: stride }, (_, j) => [
     Math.cos((j / sides) * Math.PI * 2),
@@ -305,6 +306,7 @@ function dogLoft(rows, sides, tint, material = coat, ground = false, deform) {
     for (let j = 0; j <= sides; j++) {
       const index = i * stride + j;
       uv.setXY(index, j / sides, i / rows);
+      if (offsets) offsets.set(deform(i / rows, ...radial[j], 1, 1), index * 2);
       if (colors) {
         const color = tint(i / rows, ...radial[j]);
         colors.setXYZ(index, color.r, color.g, color.b);
@@ -321,6 +323,29 @@ function dogLoft(rows, sides, tint, material = coat, ground = false, deform) {
   const axis = new P(),
     across = new P(),
     up = new P();
+  // Leg rings deform every frame, but their radial profile is fixed.
+  // Differentiate along and around each ring, wrapping the UV seam.
+  const legNormals = dynamicLeg && new se(new Float32Array(count * 3), 3);
+  if (dynamicLeg) {
+    geometry.setAttribute("normal", legNormals);
+    mesh.frustumCulled = false;
+  }
+  function updateLegNormals() {
+    const p = points.array;
+    for (let i = 0; i <= rows; i++) {
+      for (let j = 0; j <= sides; j++) {
+        const k = (i * stride + j) * 3;
+        const left = j === 0 ? k + 3 * (sides - 1) : k - 3;
+        const right = j === sides ? k - 3 * (sides - 1) : k + 3;
+        const a = i === 0 ? k : k - stride * 3;
+        const b = i === rows ? k : k + stride * 3;
+        across.set(p[right]-p[left], p[right+1]-p[left+1], p[right+2]-p[left+2]);
+        up.set(p[b]-p[a], p[b+1]-p[a+1], p[b+2]-p[a+2]);
+        axis.crossVectors(across, up).normalize().toArray(legNormals.array, k);
+      }
+    }
+    legNormals.needsUpdate = true;
+  }
   function shape(sections, longitudinal=false) {
     const n = sections.length - 1;
     function section(u, field) {
@@ -353,9 +378,10 @@ function dogLoft(rows, sides, tint, material = coat, ground = false, deform) {
       up.crossVectors(axis, across);
       for (let j = 0; j <= sides; j++) {
         const [co, si] = radial[j];
-        const dxdy = deform && deform(i / rows, co, si, rx, ry);
-        const dx = dxdy ? dxdy[0] : rx * co,
-          dy = dxdy ? dxdy[1] : ry * si;
+        const k = (i * stride + j) * 2;
+        const dxdy = !offsets && deform && deform(i / rows, co, si, rx, ry);
+        const dx = dxdy ? dxdy[0] : rx * (offsets ? offsets[k] : co),
+          dy = dxdy ? dxdy[1] : ry * (offsets ? offsets[k + 1] : si);
         const x1 = x + dx * across.x + dy * up.x;
         const y1 = y + dx * across.y + dy * up.y;
         const z1 = z + dx * across.z + dy * up.z;
@@ -363,6 +389,7 @@ function dogLoft(rows, sides, tint, material = coat, ground = false, deform) {
       }
     }
     points.needsUpdate = true;
+    if (dynamicLeg) return updateLegNormals();
     geometry.computeVertexNormals();
     const normals = geometry.getAttribute("normal");
     for (let i = 0; i <= rows; i++) {
@@ -392,14 +419,18 @@ function addGuardHairs(mesh, count, length, direction, dynamic = false, style = 
   const { lift = .18, reach, flow } = style;
   const { position, color } = mesh.geometry.attributes;
   const faces = mesh.geometry.index.array;
+  let colored=0;
   const strands = new Le();
   const positions = new Float32Array(count * 9), colors = new Float32Array(count * 9);
   const normals = new Float32Array(count * 9);
   const root = new P(), shade = new P(), n = new P(), tangent = new P(), side = new P(), tmp = new P();
-  function groom() {
+  // The seeded prefix is a uniform sample. Keep the full silhouette for
+  // portraits, and only regenerate resolvable leg hairs in the chase view.
+  function groom(samples=count) {
+    strands.setDrawRange(0,samples*3);
     const random = seededRandom(count + 1827);
     const normal = mesh.geometry.attributes.normal;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < samples; i++) {
       const f = Math.floor(random() * faces.length / 3) * 3;
       const u = Math.sqrt(random()), v = random() * u;
       root.setScalar(0);
@@ -430,7 +461,16 @@ function addGuardHairs(mesh, count, length, direction, dynamic = false, style = 
         shade.toArray(colors, i * 9 + 3 * j);
       }
     }
-    strands.attributes.position.needsUpdate = strands.attributes.normal.needsUpdate = true;
+    for(const a of [strands.attributes.position,strands.attributes.normal]){
+      a.clearUpdateRanges();
+      a.addUpdateRange(0,samples*9);
+      a.needsUpdate=true;
+    }
+    // A larger prefix can first become visible when entering photo mode.
+    if(samples>colored){
+      strands.attributes.color.needsUpdate=true;
+      colored=samples;
+    }
   }
   strands.setAttribute("position", new Qe(positions, 3));
   strands.setAttribute("normal", new Qe(normals, 3));
@@ -842,8 +882,7 @@ function sculptDogLeg(dog, side, hind) {
   }, coat, false, (t, co, si, rx, ry) => [
     rx * co * (1 + (hind ? 0.22 : 0.12) * Math.max(si, 0) * (1 - pn.smoothstep(t, 0.25, 0.5))),
     ry * si * (1 - 0.13 * Math.max(-co * side, 0))
-  ]
-  );
+  ], true);
   dog.add(leg.mesh);
   const shadow = new de(pawShadowPlane, pawShadowMaterial.clone());
   shadow.scale.set(0.22, 1, 0.31);
@@ -997,7 +1036,7 @@ function poseDogLeg(dog, body, rig, phase, gait, sprint, dash, turn, jump, swim,
     [x, paw.position.y + 0.055, z - 0.02, 0.041, 0.045],
     [x, paw.position.y + 0.032, z - 0.015, 0.032, 0.031]
   ]);
-  rig.groom();
+  rig.groom(dog.userData.closeUp ? undefined : 220);
 }
 
 function createDogGear(body, head) {
@@ -3025,6 +3064,7 @@ function Ad(scene, personal=false) {
   // Save the actual animation frame, including blinks and ear flicks.
   // Recompute from it on every orbit so posing never accumulates drift.
   function portraitPose() {
+    for(const leg of legs)leg.groom();
     const rest = head.rotation.clone();
     const lids = eyes.map(eye => eye.scale.y);
     const folds = ears.map(ear => ear.rotation.z);
@@ -18537,7 +18577,7 @@ function createTraffic(world, sound, lanes=[], compact=false) {
   // remaining traffic against each oriented footprint, including bus ends.
   const specials=vehicles.filter(v=>v.coverage);
   const stream=depot&&streamTraffic(lanes,depot,vehicles,place);
-  const nearbyDrivers=[];
+  const intersections=crossingChecks(vehicles);
   function hit(x,z,radius,force,onBreak,onChip) {
     let count=0;
     for(const v of specials) {
@@ -18639,8 +18679,7 @@ function createTraffic(world, sound, lanes=[], compact=false) {
     if (dt <= 0) return;
     stream?.tick(dt,dog);
     for(const v of specials)if(v.wear&&v.object.visible)settle(v,dt,reduced);
-    nearbyDrivers.length=0;
-    for(const v of vehicles)if(v.streamed&&!v.idle)nearbyDrivers.push(v);
+    intersections.refresh();
     occupied.clear();
     if (query) for (const crossing of crossings) if (query(crossing)) occupied.add(crossing);
     for (const [index,clock] of clocks.entries()) {
@@ -18657,13 +18696,11 @@ function createTraffic(world, sound, lanes=[], compact=false) {
     for (const vehicle of vehicles) {
       if(vehicle.idle)continue;
       const { route, distance, pose, halfLength, halfWidth, speed } = vehicle;
-      let limit = Infinity, target = vehicle.cruise, emergency = false;
+      let target = vehicle.cruise, emergency = false;
       // Evaluate a crossing from both approaches, including where a new
       // side street meets a fixed route with its own traffic lights.
-      if(nearbyDrivers.length){
-        limit=crossingGap(vehicle,vehicle.streamed?vehicles:nearbyDrivers);
-        target=Math.min(target,Math.sqrt(8*limit));
-      }
+      let limit=intersections.gap(vehicle);
+      if(limit<Infinity)target=Math.min(target,Math.sqrt(8*limit));
       if(vehicle.bus){
         const stop=busGap(vehicle,dt);
         limit=Math.min(limit,stop);
@@ -18803,7 +18840,7 @@ function createTraffic(world, sound, lanes=[], compact=false) {
       vehicle.suspension.rotation.x = pn.damp(vehicle.suspension.rotation.x,
         pn.clamp(slowing / dt * 0.0051, 0, vehicle.halfLength > 4 ? .009 : emergency ? 0.052 : 0.023), 10, dt);
       vehicle.spin = (vehicle.spin + advance / vehicle.wheelRadius) % (2 * Math.PI);
-      for (const wheel of vehicle.wheels) wheel.rotation.x = vehicle.spin;
+      if(dx*dx+dz*dz<110**2)for (const wheel of vehicle.wheels) wheel.rotation.x = vehicle.spin;
     }
     mayhem.queued = 0;
     for (const vehicle of vehicles) {
@@ -19978,8 +20015,22 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound, bystand
     if (!(dt > 0)) return;
     time += dt;
     for (const person of bystanders) advanceAlarm(person,dt,reduced);
+    const frameTime=dt;
     const halfHeight = Math.tan(camera.fov * Math.PI / 360);
     for (const actor of actors) {
+      // Stagger offscreen walks. Crossings, alarms and drops still run
+      // at full rate, as do all walkers inside the street render radius.
+      const far=(actor.x-dog.x)**2+(actor.z-dog.z)**2>86**2;
+      const dt=(actor.deferred??0)+frameTime;
+      if(far&&actor.mode!=="cross"&&!actor.alarm&&!actor.reaction&&!actor.drop?.object.visible){
+        actor.nextWalk??=time+actor.seed*.21;
+        if(time<actor.nextWalk){
+          actor.deferred=dt;
+          continue;
+        }
+        actor.nextWalk=time+.21;
+      }else actor.nextWalk=0;
+      actor.deferred=0;
       const { mesh } = actor.rig;
       const oldX = mesh.position.x, oldZ = mesh.position.z;
       let desired = actor.yaw, recoil = 0, head = 0;
@@ -20092,7 +20143,7 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound, bystand
         Math.abs(inView.y + 0.9) < height + 2;
       const interval = dropping || distanceSq < 16 ** 2 ? 0 :
         !onScreen || distanceSq > 44 ** 2 ? 1 / 12 : 1 / 30;
-      const updateJoints = !interval || time >= actor.nextPose;
+      const updateJoints = dropping || !far && (!interval || time >= actor.nextPose);
       if (updateJoints) actor.nextPose = interval ? Math.max(time, actor.nextPose + interval) : time;
       posePedestrian(actor, time, stride, recoil, head, dt, updateJoints);
       if (dropping) {
@@ -20118,6 +20169,8 @@ function createPedestrians(world, shopfronts, obstacles, traffic, sound, bystand
   function reset() {
     for (const actor of bystanders) actor.alarm=null;
     for (const actor of actors) {
+      actor.deferred=0;
+      actor.nextWalk=undefined;
       actor.alarm=null;
       actor.reaction = actor.ready = actor.refill = actor.effectX = actor.effectZ = 0;
       if (actor.held) {
@@ -39783,16 +39836,18 @@ function streetCamera(renderer, scene, camera, compact, lighting) {
   // Screen-space obscurance. Store visibility, two bytes of linear depth
   // and a slope-aware filter width in the existing RGBA8 target.
   const contact = pass(`
-    vec3 tangentAt(vec3 p, vec2 stepUV) {
-      vec3 a = pointAt(at + stepUV) - p, b = p - pointAt(at - stepUV);
+    vec3 tangentAt(vec3 p, vec2 center, vec2 stepUV) {
+      vec3 a = pointAt(center + stepUV) - p, b = p - pointAt(center - stepUV);
       return abs(a.z) < abs(b.z) ? a : b;
     }
     void main() {
-      vec3 p = pointAt(at);
+      // Snap to a full-resolution depth texel, even at odd viewport sizes.
+      vec2 center = (floor(at / pixel) + .5) * pixel;
+      vec3 p = pointAt(center);
       float depth = -p.z;
       if (depth >= 52.) { gl_FragColor = vec4(1.); return; }
-      vec3 dx = tangentAt(p, vec2(pixel.x, 0.));
-      vec3 dy = tangentAt(p, vec2(0., pixel.y));
+      vec3 dx = tangentAt(p, center, vec2(pixel.x, 0.));
+      vec3 dy = tangentAt(p, center, vec2(0., pixel.y));
       vec3 n = normalize(cross(dx, dy));
       float footprint = 2. * depth * slope.y * pixel.y;
       float reach = min(68., .72 / footprint);
@@ -39803,7 +39858,7 @@ function streetCamera(renderer, scene, camera, compact, lighting) {
       const int count = ${compact ? 9 : 16};
       for (int i = 0; i < count; i++) {
         float t = (float(i) + noise) / float(count);
-        vec2 uv = at + round(dir * (1. + reach * t * t)) * pixel;
+        vec2 uv = center + round(dir * (1. + reach * t * t)) * pixel;
         vec3 delta = pointAt(clamp(uv, .5 * pixel, 1. - .5 * pixel)) - p;
         float d2 = dot(delta, delta);
         // Reduce the apparent thickness of foreground silhouettes. Keep
@@ -39843,23 +39898,25 @@ function streetCamera(renderer, scene, camera, compact, lighting) {
     float visibility(float depth) {
       if (depth >= 52.) return 1.;
       // Filter exact texels so that no bilinear fetch crosses an edge
-      // before the depth test. Use the narrower tolerance at each pair.
-      ivec2 here = ivec2(gl_FragCoord.xy);
-      ivec2 last = textureSize(occlusion, 0) - 1;
-      vec4 center = texelFetch(occlusion, here, 0);
-      float sum = center.r, weight = 1.;
-      for (int y = -2; y <= 2; y++)
-        for (int x = -2; x <= 2; x++) {
-          int r2 = x*x + y*y;
-          if (r2 == 0 || r2 > 4) continue;
-          vec4 tap = texelFetch(occlusion, clamp(here + ivec2(x,y), ivec2(0), last), 0);
+      // before the depth test.
+      // Reconstruct the half-resolution pass against the original depth.
+      // Never assume the closest sample belongs to the same silhouette.
+      ivec2 size = textureSize(occlusion, 0);
+      vec2 coord = at * vec2(size);
+      ivec2 here = ivec2(coord);
+      float sum = 0., weight = 0.;
+      for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+          ivec2 p = clamp(here + ivec2(x,y), ivec2(0), size - 1);
+          vec4 tap = texelFetch(occlusion, p, 0);
           float dz = dot(tap.gb, vec2(63.75, .25)) - depth;
-          float width = min(center.a, tap.a) * .125;
-          float w = max(0., 1. - dz*dz / (width*width)) * (1. - .17 * float(r2));
+          float width = max(.004, tap.a * .125);
+          vec2 delta = vec2(p) + .5 - coord;
+          float w = max(0., 1. - dz*dz / (width*width)) * max(0., 1. - .39 * dot(delta,delta));
           sum += w * tap.r;
           weight += w;
         }
-      return sum / weight;
+      return weight > .001 ? sum / weight : 1.;
     }
     void main() {
       float depth = distanceAt(at);
@@ -39920,7 +39977,7 @@ function streetCamera(renderer, scene, camera, compact, lighting) {
     const { width, height } = renderer.domElement;
     if (width !== frame.width || height !== frame.height) {
       frame.setSize(width, height);
-      shade.setSize(width, height);
+      shade.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
       highlights.setSize(Math.ceil(width / 4), Math.ceil(height / 4));
       pixel.set(1 / width, 1 / height);
     }
@@ -40033,6 +40090,8 @@ async function Hy() {
   for (const material of reflective) material.userData.glossy = true;
   // Glossy surfaces use the street itself once it stands. Keep the moving cast out of the capture.
   function captureBlock() {
+    // The probe sees all six directions, independent of the chase camera.
+    scenery.cull(je(-1, Qd), Qd);
     const cast = [o, drops, lighting.halos, ...pedestrians.meshes, ...pigeons.meshes, ...traffic.vehicles.map(v => v.object)].filter(object => object?.visible);
     for (const object of cast) object.visible = false;
     const streetProbe = new Rs(e);
@@ -40072,8 +40131,42 @@ async function Hy() {
     if (mesh.material?.userData.glossy) reflective.add(mesh.material);
   });
   for (const material of scenery.materials) if (material.envMap === i.environment) skyLit.add(material);
+  // Three normally traverses even invisible descendants for transforms.
+  // These three containers have no bones or custom transforms of their
+  // own. Update visible roots normally, including their entire skeleton.
+  // Explicit full updates (e.g. reflection capture) keep Three's behavior.
+  function updateVisible(force){
+    if(force)return on.prototype.updateMatrixWorld.call(this,true);
+    this.updateWorldMatrix(false,false);
+    for(const child of this.children)if(child.visible)child.updateMatrixWorld();
+  }
+  i.updateMatrixWorld=world.updateMatrixWorld=south.updateMatrixWorld=updateVisible;
+  const cameraView=r.shadow.getFrustum().clone(),clip=new ne(),actorBounds=new ui();
   const streetActors = [...a.map(prop => prop.object), ...pedestrians.meshes, ...traffic.vehicles.map(v=>v.object)];
   const culled = [];
+  const carDetails=new Map();
+  for(const car of [...a.filter(prop=>prop.kind==="car"),...traffic.vehicles]){
+    if(car.bus||car.scooter)continue;
+    car.object.traverse(mesh=>{
+      const mat=mesh.material;
+      if(mat?.userData?.bodywork||carPaint.includes(mat))carDetails.set(car.object,{car,color:mat.color});
+    });
+  }
+  const distant=distantCars(i,carDetails.size,underCar);
+  function batchCar(actor){
+    const detail=carDetails.get(actor);
+    if(!detail)return false;
+    const {car,color}=detail;
+    if(!car.profile||car.profile.kind==="van"||car.stage||car.wear||car.wrecked||car.alarmEnd>0)return false;
+    // Preserve the full model for working lights and dithered route ends.
+    if(car.route){
+      if(i.userData.night||car.braking||car.fade?.value<1)return false;
+      const at=actor.position[car.route.axis],bounds=car.route.bounds;
+      if(!car.streamed&&(at-bounds[0]<12||bounds[1]-at<12))return false;
+    }
+    distant.add(car,color);
+    return true;
+  }
   const lighting=streetLights(compact,nightLamps,scenery.demolition,traffic.vehicles);
   i.add(lighting.halos);
   const photograph = streetCamera(e, i, t, compact,lighting);
@@ -40085,11 +40178,25 @@ async function Hy() {
     drawDistricts(t.position,breeze.value,h.reduced,o.position,playing && (!!h.wave || h.attacking));
     updateGrass(t.position,wildlife);
     swifts(breeze.value,t.position,wildlife);
+    // Headlights can illuminate the street from outside the view.
+    lighting.update(t,!!i.userData.night);
     {
       const { x, z } = t.position;
-      scenery.cull(x, z);
+      t.updateMatrixWorld();
+      cameraView.setFromProjectionMatrix(clip.multiplyMatrices(t.projectionMatrix,t.matrixWorldInverse));
+      const shadows=e.shadowMap.needsUpdate;
+      scenery.cull(x,z,cameraView,shadows);
       for (const actor of streetActors) {
-        if (!actor.visible || (actor.position.x - x) ** 2 + (actor.position.z - z) ** 2 <= (actor.userData.traffic?94:72) ** 2) continue;
+        if (!actor.visible) continue;
+        const d2=(actor.position.x-x)**2+(actor.position.z-z)**2;
+        if(d2<=(actor.userData.traffic?94:72)**2){
+          // Test a whole rig before walking its bones and individual meshes.
+          // Keep off-camera casters when refreshing the sun shadow map.
+          actorBounds.center.copy(actor.position);
+          actorBounds.radius=actor.userData.traffic?8:5;
+          if((shadows||cameraView.intersectsSphere(actorBounds)) &&
+              (d2<22**2 || focus>0 || !batchCar(actor)))continue;
+        }
         actor.visible = false;
         culled.push(actor);
       }
@@ -40116,9 +40223,10 @@ async function Hy() {
       }
     }
     try {
-      lighting.update(t,!!i.userData.night);
+      distant.show();
       photograph(playing,focus);
     } finally {
+      distant.clear();
       for (const actor of culled) actor.visible = true;
       culled.length = 0;
     }
@@ -40343,6 +40451,7 @@ async function Hy() {
       animateNeighbours(_,t.position,h.reduced);
       if (!h.reduced) breeze.value += _;
       h.observeStreet();
+      o.userData.closeUp=!playing;
       (l(_, b),
         wetStreet(_,b,rain.value,playing),
         leafFall(_,o.position,b.speed,h.wave,rain.value,h.reduced || !playing,b.airborne || b.elevated || b.swim>.05),

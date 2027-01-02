@@ -2,7 +2,7 @@
   "name": "hayarden-havoc",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs" },
+  "scripts": { "build": "node build.mjs", "benchmark": "node benchmark.mjs" },
   "devDependencies": {
     "acorn": "8.15.0",
     "acorn-walk": "8.3.4",

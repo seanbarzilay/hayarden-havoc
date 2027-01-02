@@ -148,6 +148,9 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
     const { group } = chunk, material = decode(group.material);
     const [[buffers]] = await Promise.all([ask({ pack: address(chunk.pack), run: chunk.run, group: { uv: group.uv, blended: group.blended } }), dress(material)]);
     const mesh = chunk.mesh = new de(fill(new Le(), buffers), material);
+    // A row of balconies or a strip of road can have a bounding sphere
+    // several blocks wide. Use its actual world-space extents for culling.
+    mesh.geometry.computeBoundingBox();
     mesh.castShadow = !!group.cast;
     mesh.receiveShadow = !!group.receive;
     mesh.matrixAutoUpdate = false;
@@ -194,9 +197,18 @@ export async function restoreStreet({ base, ask, sky, shared, scene, weatherStre
     for (const [, job] of jobs.slice(0, 12 - active)) { active++; job().finally(() => active--); }
     return jobs.length > 0 || active > 0;
   }
-  function cull(x, z) {
-    for (const { mesh, limit, x: cx, z: cz, radius } of chunks)
-      if (mesh && limit) mesh.visible = (cx - x) ** 2 + (cz - z) ** 2 <= (limit + radius) ** 2;
+  function cull(x, z, view, shadows) {
+    for (const { mesh, limit } of chunks) {
+      if (!mesh) continue;
+      const box = mesh.geometry.boundingBox;
+      const dx = Math.max(box.min.x - x, 0, x - box.max.x);
+      const dz = Math.max(box.min.z - z, 0, z - box.max.z);
+      // Even the large permanent batches disappear into exponential
+      // street fog beyond 540 m (less than 0.1% contrast).
+      const range = limit || 540;
+      mesh.visible = dx*dx + dz*dz <= range*range &&
+        (!view || (shadows && mesh.castShadow) || view.intersectsBox(box));
+    }
   }
   // Wrecked props rest on these points, so play cannot start without them.
   async function loadContacts() {
