@@ -41,13 +41,13 @@ export function parkedSurface(seed,longitudinal){
 }
 function vehicle(type){
   const [belt,roof,rear,back,front]=profiles[type];
-  const rubber=0x202327,chrome=0xb7bdc0,glass=0x324855;
+  const rubber=0x202327,chrome=0xb7bdc0,glass=[0x253745,0x233a40,0x232d3c][type];
   const pos=[],rgb=[],index=[],mask=[],tint=new Color();
   function vertex(p,c){
     pos.push(...p);
     tint.setHex(c??0xffffff);
     rgb.push(tint.r,tint.g,tint.b);
-    mask.push(c==null?1:0);
+    mask.push(c==null?1:c===glass?-1:0);
   }
   function quad(a,b,c,d,color){
     const i=pos.length/3;
@@ -58,10 +58,43 @@ function vehicle(type){
     return [[w-r,y,z1],[-w+r,y,z1],[-w,y,z1-r],[-w,y,z0+r],
       [-w+r,y,z0],[w-r,y,z0],[w,y,z0+r],[w,y,z1-r]];
   }
+  // Cut seals, posts and quarter lights directly into each sloping panel.
+  // All strips share edges so they don't flicker when seen from the kerb.
+  function glazing(a,b,c,d,i){
+    const mix=(p,q,t)=>p.map((n,k)=>n+(q[k]-n)*t);
+    const point=(u,v)=>mix(mix(a,d,u),mix(b,c,u),v);
+    function strip(u,v,l,r,color=rubber){
+      quad(point(u,.055),point(l,.94),point(r,.94),point(v,.055),color);
+    }
+    quad(a,point(0,.055),point(1,.055),d,rubber);
+    quad(point(0,.94),b,c,point(1,.94),rubber);
+    strip(0,.02,0,.02);
+    strip(.98,1,.98,1);
+    if(i===0||i===4){
+      strip(.02,.98,.02,.98,glass);
+      return;
+    }
+    const post=(z,w)=>(-.228-z)/(w-z);
+    const low=post(a[2],d[2]),high=post(b[2],c[2]);
+    const width=.052/Math.abs(c[2]-b[2]);
+    strip(low-.021,low+.021,high-width,high+width);
+    if(i===2){
+      strip(.02,low-.021,.02,high-width,glass);
+      strip(low+.021,.81,high+width,.79,glass);
+      strip(.81,.825,.79,.82);
+      strip(.825,.98,.82,.98,glass);
+    }else{
+      strip(.02,.175,.02,.18,glass);
+      strip(.175,.19,.18,.21);
+      strip(.19,low-.021,.21,high-width,glass);
+      strip(low+.021,.98,high+width,.98,glass);
+    }
+  }
   function link(a,b,windows=false){
     for(let i=0;i<8;i++){
       const j=(i+1)%8;
-      quad(a[i],b[i],b[j],a[j],windows&&i%2===0?(i===0?0x496275:glass):null);
+      if(windows&&i%2===0)glazing(a[i],b[i],b[j],a[j],i);
+      else quad(a[i],b[i],b[j],a[j]);
     }
   }
   const bottom=ring(.17,.78,-2,2,.18),bumper=ring(.37,.837,-2.1,2.1,.17);
@@ -80,17 +113,31 @@ function vehicle(type){
     for(let i=0;i<p.length;i+=3)vertex([p[i],p[i+1],p[i+2]],c);
     for(const i of g.index.array)index.push(k+i);
   }
+  function trim(s,x,y,z,w,h,c){
+    const l=x-s*w/2,r=x+s*w/2;
+    quad([r,y-h/2,z],[r,y+h/2,z],[l,y+h/2,z],[l,y-h/2,z],c);
+  }
   part(box,rubber,0,.466,2.086,1.15,.195,.043);
-  part(box,chrome,0,.69,2.074,.87,.036,.039);
+  for(let j=0;j<4;j++)trim(1,0,.404+j*.041,2.109,1.07,.011,0x51585e);
+  const grille=belt-.216;
+  part(box,rubber,0,grille,2.059,.73,.158,.071);
+  for(let j=-1;j<=1;j++)trim(1,0,grille+j*.044,2.096,.694,.012,type===1?chrome:0x60686e);
+  trim(1,0,grille,2.098,.109,.076,chrome);
+  trim(1,0,grille,2.099,.068,.042,rubber);
   part(box,rubber,0,.31,-2.065,1.41,.085,.055);
   part(box,chrome,0,.71,-2.069,.15,.055,.034);
   for(const s of sides){
     part(box,0xdee6df,s*.58,belt-.22,2.053,.439,.118,.08);
     part(box,0x9c2632,s*.58,belt-.217,-2.046,.445,.151,.086);
     part(box,0xe2b785,s*.66,belt-.253,-2.093,.168,.032,.012);
+    trim(1,s*.57,belt-.218,2.096,.36,.057,0xabbfce);
+    trim(1,s*.52,belt-.211,2.098,.16,.034,0xf6f5ec);
+    trim(1,s*.747,belt-.235,2.098,.056,.068,0xe59137);
+    trim(-1,s*.525,belt-.197,-2.094,.226,.033,0xe34b42);
+    trim(-1,s*.46,belt-.25,-2.095,.13,.029,0xe9e2d1);
+    trim(-1,s*.61,.353,-2.101,.163,.046,0x932323);
     part(box,rubber,s*.849,.234,0,.054,.098,2.23);
     part(box,rubber,s*.853,.563,-.228,.009,.374,.014,-s*.065);
-    part(box,rubber,s*.75,(belt+roof-.085)/2,-.228,.039,roof-belt-.065,.104,s*.135/(roof-belt-.085));
     part(box,rubber,s*.811,belt+.043,.847,.115,.052,.071);
     part(box,null,s*.831,belt+.094,.847,.138,.114,.152);
     part(box,chrome,s*.84,belt+.094,.767,.111,.078,.009);
@@ -167,14 +214,29 @@ function parking(scene,cars,compact,shade,shadow){
   const limit=compact?54:104,range=compact?116:172;
   const finish=new Standard({vertexColors:true,roughness:.37,metalness:.17});
   finish.onBeforeCompile=shader=>{
-    shader.vertexShader="attribute float painted;\n"+shader.vertexShader.replace("#include <color_vertex>",
-      "vColor=vec4(color*mix(vec3(1.),instanceColor,painted),1.);");
+    shader.vertexShader="attribute float painted; varying float pane;\n"+shader.vertexShader.replace("#include <color_vertex>",`
+      pane=max(0.,-painted);
+      vColor=vec4(color*mix(vec3(1.),instanceColor,max(0.,painted)),1.);
+    `);
+    // Approximate the reflected skyline in view space. Modulating the
+    // lit glass keeps reflections in step with dusk and street lighting.
+    shader.fragmentShader="varying float pane;\n"+shader.fragmentShader
+      .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.15,pane);")
+      .replace("#include <opaque_fragment>",`
+        if(pane>.5){
+          vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
+          float sky=smoothstep(-.04,.19,ray.y);
+          float rim=pow(1.-saturate(dot(normal,geometryViewDir)),3.);
+          outgoingLight+=totalDiffuse*vec3(.85,1.03,1.16)*(.28+sky*(2.1-ray.y)+rim*3.);
+        }
+        #include <opaque_fragment>
+      `);
   };
   const bodies=[0,1,2].map(i=>pool(scene,"parked cars "+i,vehicle(i),finish,limit));
   const plates=registrations(scene,limit),spots=pool(scene,"car shadows",shade,shadow,limit,false);
   const data=cars.map(({x,z,yaw,seed})=>({
     x,z,d:0,type:carModel(seed),id:Math.floor(random(seed+43)*64),
-    color:paint[Math.floor(random(seed+19)*paint.length)],
+    color:paint[Math.floor(random(seed+19)*paint.length)].clone().multiplyScalar(.87+.16*random(seed+32)),
     pose:new Matrix().makeRotationY(yaw).setPosition(x,.103,z)
   }));
   const near=[],mat=new Matrix(),footprint=new Matrix().makeScale(1.29,1,2.61).setPosition(0,.006,0);
@@ -209,10 +271,70 @@ function walker([x,z,u,v,seed]){
   let n=seed;
   const rand=()=>random(n++),pick=list=>list[Math.floor(rand()*list.length)];
   const speed=1.08+.47*rand(),duration=length/speed,rest=.97+2.6*rand();
+  const phase=rand()*2*(duration+rest);
   return {x,z,dx,dz,length,yaw:Math.atan2(dx,dz),speed,duration,rest,
-    phase:rand()*2*(duration+rest),offset:0,sign:0,d:0,scale:.925+.14*rand(),build:.92+.2*rand(),
+    phase,offset:0,sign:0,d:0,scale:.925+.14*rand(),build:.92+.2*rand(),
     shirt:pick(shirts),pants:pick(trousers),skin:pick(skin),hair:pick(hair),shorts:rand()<.39,
-    shoes:rand()<.55?0xe4e1d9:0x303033,style:Math.floor(rand()*6),pack:rand()<.28};
+    shoes:rand()<.55?0xe4e1d9:0x303033,style:Math.floor(rand()*6),pack:rand()<.28,
+    cycle:phase*speed*PI/.634,alarm:0,startle:.38+.17*rand(),flight:2.1+rand(),
+    look:0,nod:0,guard:0,run:0};
+}
+
+const wrap=a=>Math.atan2(sin(a),cos(a));
+function advance(p,dt,reduced,player,threat){
+  const half=p.duration+p.rest;
+  let reverse=p.phase>=half,t=p.phase%half;
+  const along=reverse?max(0,p.length-t*p.speed):min(p.length,t*p.speed);
+  // Resolve the dog into along-path and lateral distances. Reverse by
+  // mirroring the patrol clock at the same point, even during a rest.
+  const x=player?p.x-player.x:0,z=player?p.z-player.z:0;
+  const gap=player?along+x*p.dx+z*p.dz:Infinity,side=x*p.dz-z*p.dx;
+  const dist2=gap*gap+(side+p.offset)**2;
+  p.angle??=p.yaw+(reverse?PI:0)+PI*smooth((t-p.duration)/p.rest);
+  p.alarm=reduced?0:max(0,p.alarm-dt);
+  if(!reduced&&threat&&dist2<8**2&&p.alarm===0){
+    p.alarm=p.flight;
+    reverse=Math.abs(gap)<.35?along>p.length/2:gap<0;
+    t=(reverse?p.length-along:along)/p.speed;
+  }
+  const age=p.flight-p.alarm,room=smooth((p.duration-t)*p.speed/1.3);
+  p.guard=smooth(age/.14)*max(smooth((p.startle+.14-age)/.28),(1-room)*smooth(p.alarm/.55)*.68);
+  p.run=smooth((age-p.startle+.09)/.32)*smooth(p.alarm/.73)*room;
+  const heading=p.yaw+(reverse?PI:0)+(p.alarm?0:PI*smooth((t-p.duration)/p.rest));
+  const turn=wrap(heading-p.angle);
+  if(!reduced&&age>.12)p.angle+=max(-8*dt,min(8*dt,turn));
+  const pace=p.alarm?smooth((age-p.startle+.12)/.23)*max(0,cos(turn))*(1+1.23*p.run):1;
+  const next=reduced?t:min(p.alarm?p.duration:half,t+dt*pace);
+  const distance=max(0,min(next,p.duration)-t)*p.speed;
+  p.phase=((reverse?half:0)+next)%(2*half);
+  p.cycle+=distance*PI/(.634+.17*p.run);
+  p.stride=reduced?0:smooth(min(next,p.duration-next)/.32)*min(1,pace);
+
+  const at=along+(reverse?-distance:distance),ahead=gap+at-along;
+  let target=0;
+  if(ahead*ahead+side*side<2.8**2){
+    if(!p.sign)p.sign=side<0?-1:1;
+    target=p.sign*.76*smooth((2.8-hypot(ahead,side))/1.9);
+  }else p.sign=0;
+  p.offset=reduced?target:p.offset+(target-p.offset)*(1-Math.exp(-dt*10));
+  // A dash can outrun the eased sidestep. Enforce clearance even at dt=0.
+  if(ahead*ahead+(side+p.offset)**2<.61**2){
+    // Keep the chosen side through a head-on pass, but don't let a dog
+    // approaching from the side push someone off the pavement.
+    p.sign=(Math.abs(side)>.28?side:side+p.offset)<0?-1:1;
+    p.offset=p.sign*Math.sqrt(.61**2-ahead*ahead)-side;
+  }
+  p.px=p.x+p.dx*at+p.dz*p.offset;
+  p.pz=p.z+p.dz*at-p.dx*p.offset;
+  let look=0,nod=0;
+  if(!reduced&&dist2<8**2){
+    const dist=Math.sqrt(dist2),attention=max(p.guard,smooth((5.8-dist)/3.7));
+    const bearing=wrap(Math.atan2(player.x-p.px,player.z-p.pz)-p.angle);
+    look=attention*max(-1.08,min(1.08,bearing))*(1-smooth((Math.abs(bearing)-2.2)/.92));
+    nod=attention*(.13+.34*smooth((4-dist)/3));
+  }
+  const ease=reduced?1:1-Math.exp(-dt*9);
+  p.look+=(look-p.look)*ease;p.nod+=(nod-p.nod)*ease;
 }
 
 function footTraffic(scene,walks,compact,shade,shadow){
@@ -224,68 +346,83 @@ function footTraffic(scene,walks,compact,shade,shadow){
   const limbs=pool(scene,"clothing",new Cylinder(.88,1,1,8),cloth,limit*16);
   const spots=pool(scene,"foot shadows",shade,shadow,limit,false);
   const pose=new Transform(),root=new Matrix(),mat=new Matrix(),tint=new Color();
+  const body=new Matrix(),head=new Matrix();
+  let parent=root;
   function part(mesh,color,x,y,z,w,h,d,pitch=0,roll=0){
     pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.rotation.set(pitch,0,roll);
     pose.updateMatrix();
     mesh.setColorAt(mesh.count,tint.setHex(color));
-    mesh.setMatrixAt(mesh.count++,mat.multiplyMatrices(root,pose.matrix));
+    mesh.setMatrixAt(mesh.count++,mat.multiplyMatrices(parent,pose.matrix));
   }
   function draw(p){
     const {scale,build,shirt,pants,skin,hair,style,pack}=p;
     const close=p.d<30**2;
     const step=p.stride,cycle=p.cycle,wave=cos(cycle)*step;
-    const hip=.907-.051*wave*wave,sway=.022*sin(cycle)*step;
+    const hip=.907-(.051+.033*p.run)*wave*wave-.038*p.guard,sway=.022*sin(cycle)*step;
     root.makeRotationY(p.angle).setPosition(p.px,.225,p.pz);
     pose.position.set(0,.006,0);pose.scale.set(.53,1,.44);pose.rotation.set(0,0,0);pose.updateMatrix();
     spots.setMatrixAt(spots.count++,mat.multiplyMatrices(root,pose.matrix));
     pose.scale.set(scale*build,scale,scale);root.scale(pose.scale);
     part(round,pants,sway,hip+.023,0,.177,.123,.123);
-    part(limbs,shirt,sway,hip+.257,.012,.186,.454,.132);
-    part(round,shirt,sway,hip+.452,.018,.218,.103,.122);
-    part(limbs,skin,sway,hip+.561,.028,.066,.136,.068);
-    part(round,skin,sway,hip+.697,.041,.102,.145,.114);
-    part(round,hair,sway,hip+.762,.014,.113,.102,.122);
-    part(round,hair,sway,hip+.694,-.031,.108,.117,.082);
-    if(style===1)part(round,hair,sway,hip+.771,-.105,.069,.067,.071);
-    if(style===2)part(round,hair,sway,hip+.601,-.069,.094,.169,.081,.18);
+    const lean=.19*p.run-.14*p.guard;
+    pose.scale.set(1,1,1);pose.position.set(sway,hip,0);
+    pose.rotation.set(lean,.24*p.look-.105*wave,0);pose.updateMatrix();
+    parent=body.multiplyMatrices(root,pose.matrix);
+    part(limbs,shirt,0,.257,.012,.186,.454,.132);
+    part(round,shirt,0,.452,.018,.218,.103,.122);
+    part(limbs,skin,0,.561,.028,.066,.136,.068);
+    if(pack)part(round,0x35434a,0,.305,-.138,.164,.224,.101);
+    pose.scale.set(1,1,1);pose.position.set(0,.59,.028);
+    pose.rotation.set(p.nod-lean*.65,.76*p.look,0,"YXZ");pose.updateMatrix();
+    parent=head.multiplyMatrices(body,pose.matrix);
+    part(round,skin,0,.107,.013,.102,.145,.114);
+    part(round,hair,0,.172,-.014,.113,.102,.122);
+    part(round,hair,0,.104,-.059,.108,.117,.082);
+    if(style===1)part(round,hair,0,.181,-.133,.069,.067,.071);
+    if(style===2)part(round,hair,0,.011,-.097,.094,.169,.081,.18);
     if(style===3){
-      part(round,0x344355,sway,hip+.79,.037,.12,.095,.13);
-      part(round,0x344355,sway,hip+.763,.156,.111,.016,.093);
+      part(round,0x344355,0,.2,.009,.12,.095,.13);
+      part(round,0x344355,0,.173,.128,.111,.016,.093);
     }
-    if(pack)part(round,0x35434a,sway,hip+.305,-.138,.164,.224,.101);
-    if(close)part(round,skin,sway,hip+.685,.15,.018,.029,.021);
+    if(close){
+      part(round,skin,0,.095,.122,.018,.029,.021);
+      const shades=style===0||style===4;
+      for(const s of sides){
+        part(round,0x282526,s*.044,.125,.116,shades?.05:.011,shades?.031:.008,.012);
+        part(round,skin,s*.103,.1,-.002,.016,.032,.021);
+      }
+    }
     for(const s of sides){
+      parent=root;
       const x=.091*s+sway;
       // The planted foot travels backwards at road speed. Bend the knee
       // from the hip/ankle distance as the other foot clears the ground.
       const phase=(cycle/(2*PI)+(s===1?0:.5))%1;
       const swing=max(0,phase*2-1);
-      const foot=.317*step*(phase<.5?1-4*phase:2*smooth(swing)-1);
-      const lift=.09*step*sin(PI*swing),dy=hip-.086-lift;
+      const foot=(.317+.085*p.run)*step*(phase<.5?1-4*phase:2*smooth(swing)-1);
+      const lift=(.09+.12*p.run)*step*sin(PI*swing),dy=hip-.086-lift;
       const bend=Math.acos(min(1,hypot(dy,foot)/.83));
       const thigh=Math.atan2(foot,dy)+bend;
       const knee=.415*sin(thigh),ky=hip-.415*cos(thigh);
       part(limbs,pants,x,(hip+ky)/2,knee/2,.079,.443,.081,-thigh);
       part(limbs,p.shorts?skin:pants,x,(ky+.086+lift)/2,(knee+foot)/2,.06,.431,.063,2*bend-thigh);
       part(round,p.shoes,x,.064+lift,foot+.048,.068,.064,.137,.19*sin(PI*swing)*step);
-      const arm=.32*wave*s+.09,elbow=-.302*sin(arm),ey=hip+.436-.302*cos(arm);
-      const wrist=arm-.31,ax=s*.218+sway;
-      part(limbs,shirt,ax,hip+.436-.088*cos(arm),-.088*sin(arm),.071,.201,.075,arm);
+      if(close)part(round,0xd0c9bc,x,.019+lift,foot+.05,.069,.019,.139);
+      parent=body;
+      const arm=(.32+.31*p.run)*wave*s+.09+.29*p.run-(.94+.13*s)*p.guard;
+      const elbow=-.302*sin(arm),ey=.436-.302*cos(arm);
+      const wrist=arm-.31-.82*p.run-1.63*p.guard,ax=s*.218;
+      part(limbs,shirt,ax,.436-.088*cos(arm),-.088*sin(arm),.071,.201,.075,arm);
       part(limbs,skin,ax,ey+.068*cos(arm),elbow+.068*sin(arm),.049,.164,.05,arm);
       part(limbs,skin,ax,ey-.126*cos(wrist),elbow-.126*sin(wrist),.045,.278,.048,wrist);
       part(round,skin,ax,ey-.297*cos(wrist),elbow-.297*sin(wrist),.042,.075,.049,wrist);
-      if(close){
-        const shades=style===0||style===4;
-        part(round,0x282526,sway+s*.044,hip+.715,.144,shades?.05:.011,shades?.031:.008,.012);
-        part(round,skin,sway+s*.103,hip+.69,.026,.016,.032,.021);
-        part(round,0xd0c9bc,x,.019+lift,foot+.05,.069,.019,.139);
-        if(pack)part(limbs,0x35434a,sway+s*.125,hip+.369,.105,.022,.303,.021,.16);
-      }
+      if(close&&pack)part(limbs,0x35434a,s*.125,.369,.105,.022,.303,.021,.16);
     }
+    parent=root;
   }
   const near=[],active=[];
   let lastX=Infinity,lastZ=Infinity,lastTime;
-  return ({x,z},time,reduced,player)=>{
+  return ({x,z},time,reduced,player,threat)=>{
     const dt=lastTime===undefined?0:min(.2,max(0,time-lastTime));
     lastTime=time;
     if((x-lastX)**2+(z-lastZ)**2>16){
@@ -297,27 +434,9 @@ function footTraffic(scene,walks,compact,shade,shadow){
     }
     active.length=0;
     for(const p of near){
-      const half=p.duration+p.rest;
-      if(!reduced)p.phase=(p.phase+dt)%(2*half);
-      const reverse=p.phase>=half,t=p.phase%half;
-      const progress=min(t,p.duration)*p.speed,along=reverse?p.length-progress:progress;
-      p.px=p.x+p.dx*along;p.pz=p.z+p.dz*along;
+      advance(p,dt,reduced,player,threat);
       p.d=(p.px-x)**2+(p.pz-z)**2;
       if(p.d>reach**2)continue;
-      p.angle=p.yaw+(reverse?PI:0)+PI*smooth((t-p.duration)/p.rest);
-      p.stride=reduced?0:smooth(min(t,p.duration-t)/.32);
-      p.cycle=progress*PI/.634;
-      let target=0;
-      if(player){
-        const a=p.px-player.x,b=p.pz-player.z,dist=hypot(a,b);
-        if(dist<2.7){
-          if(!p.sign)p.sign=a*p.dz-b*p.dx<0?-1:1;
-          target=p.sign*.85*smooth((2.7-dist)/1.75);
-        }else p.sign=0;
-      }
-      p.offset=reduced?target:p.offset+(target-p.offset)*(1-Math.exp(-dt*10));
-      p.px+=p.dz*p.offset;p.pz-=p.dx*p.offset;
-      if(player&&(p.px-player.x)**2+(p.pz-player.z)**2<.49**2)continue;
       active.push(p);
     }
     if(active.length>limit)active.sort((a,b)=>a.d-b.d);
@@ -339,9 +458,9 @@ export function districtLife(scene,cars,walks,compact){
   const shadow=new Basic({vertexColors:true,color:0x161617,transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   const parked=parking(scene,cars,compact,shade,shadow),pedestrians=footTraffic(scene,walks,compact,shade,shadow);
-  return function update(cameraPosition,night,time,reduced,player){
+  return function update(cameraPosition,night,time,reduced,player,threat=false){
     shadow.opacity=night?.61:1;
     parked(cameraPosition);
-    pedestrians(cameraPosition,time,reduced,player);
+    pedestrians(cameraPosition,time,reduced,player,threat);
   };
 }

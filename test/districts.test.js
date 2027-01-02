@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
+import {survey} from "../src/district-survey.js";
 import {indexDistricts} from "../src/districts.js";
 import {parkedSurface} from "../src/district-life.js";
 
@@ -43,4 +44,41 @@ test("parking collisions follow the roof and drop to the hood",()=>{
   assert.equal(top.y,parkedSurface(car.seed,0));
   assert.ok(parkedSurface(car.seed,1.7)<top.y);
   assert.ok(!city.obstacle(car.x,car.z,0,false,true));
+});
+
+test("district duel floors and gate approaches stay clear",()=>{
+  const courts=[{x:-1440,z:-655,r:16},{x:253,z:-1254,r:16}];
+  const arena=indexDistricts(JSON.parse(gunzipSync(readFileSync(file))),courts);
+  for(const {x,z,r} of courts){
+    for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+      if(dx*dx+dz*dz>r*r)continue;
+      assert.equal(arena.height(x+dx,z+dz),.10);
+      assert.ok(!arena.built(x+dx,z+dz,.19));
+      assert.ok(!arena.obstacle(x+dx,z+dz,.19));
+    }
+    assert.ok(arena.height(x,z-r-2)>0);
+    assert.ok(!arena.obstacle(x,z-r-2,.19));
+    for(const [a,b,u,v] of arena.walks){
+      const dx=u-a,dz=v-b;
+      const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+      assert.ok(Math.hypot(a+t*dx-x,b+t*dz-z)>r+7);
+    }
+  }
+});
+
+test("surveyed buildings resolve to mapped footprints with a usable front wall",()=>{
+  const byId=new Map(city.blocks.map(b=>[b.seed,b]));
+  for(const [id,profile] of Object.entries(survey)){
+    const block=byId.get(Number(id));
+    assert.ok(block,id);
+    assert.equal(block.style,profile.style);
+    assert.ok(block.floors>0);
+    if(profile.floors)assert.equal(block.floors,profile.floors);
+    const heading=profile.front*Math.PI/180;
+    assert.ok(block.points.some(([x,z],i)=>{
+      const [u,v]=block.points[(i+1)%block.points.length];
+      const length=Math.hypot(u-x,v-z);
+      return length>3 && ((x-u)*Math.cos(heading)+(z-v)*Math.sin(heading))>.86*length;
+    }),id);
+  }
 });

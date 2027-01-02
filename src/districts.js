@@ -1,5 +1,6 @@
 import {download} from "./street/pack.js";
 import {Le as Geometry, se as Attribute, de as Mesh} from "./three.js";
+import {survey} from "./district-survey.js";
 import {districtBlocks} from "./district-blocks.js";
 import {districtRoads} from "./district-roads.js";
 import {districtFurniture} from "./district-furniture.js";
@@ -39,13 +40,21 @@ function distance2(x,z,ax,az,dx,dz,inv){
   return (u-dx*f)**2+(v-dz*f)**2;
 }
 
-export function indexDistricts(data){
-  const {trees,places,tiles,walks}=data;
+export function indexDistricts(data,courts=[]){
+  const {places,tiles}=data;
+  // Clear the approaches too. A pedestrian can cut across the court even
+  // if both ends of the walking segment are outside the boundary.
+  const clear=([x,z])=>courts.every(c=>(x-c.x)**2+(z-c.z)**2>(c.r+7)**2);
+  const walks=data.walks.filter(([x,z,u,v])=>{
+    const dx=u-x,dz=v-z;
+    return courts.every(c=>distance2(c.x,c.z,x,z,dx,dz,1/(dx*dx+dz*dz||1))>(c.r+7)**2);
+  });
+  const trees=data.trees.filter(clear);
   const roads=data.roads.map(([name,kind,width,points])=>({name,kind,width,points}));
-  const blocks=data.blocks.map(([points,floors,seed])=>({points,floors,seed}));
+  const blocks=data.blocks.map(([points,floors,seed])=>({points,floors,seed,...data.architecture?.[seed],...survey[seed]}));
   const parks=data.parks.map(([points])=>points);
-  const cars=data.cars.map(([x,z,yaw,seed])=>({x,z,yaw,seed}));
-  const props=data.props.map(([x,z,yaw,type,seed])=>({x,z,yaw,type,seed}));
+  const cars=data.cars.filter(clear).map(([x,z,yaw,seed])=>({x,z,yaw,seed}));
+  const props=data.props.filter(clear).map(([x,z,yaw,type,seed])=>({x,z,yaw,type,seed}));
   const lanes=grid(),greens=grid(),walls=grid(),objects=grid();
   function storePolygon(index,points){
     const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
@@ -91,7 +100,24 @@ export function indexDistricts(data){
       if(Math.abs(a*q.dz-b*q.dx)<q.width+margin && Math.abs(a*q.dx+b*q.dz)<q.depth+margin)return q;
     }
   }
+  // Shade the deep setbacks between homes and the pavement. Only plant
+  // inside an empty verge, clear of the footway and existing street props.
+  for(const {points,seed,shop,floors} of blocks){
+    if(shop || floors>4)continue;
+    for(let j=0;j<points.length;j++){
+      const [x,z]=points[j],[u,v]=points[(j+1)%points.length];
+      const dx=u-x,dz=v-z,length=Math.hypot(dx,dz);
+      if(length<8)continue;
+      const t=seed%2?.24:.76;
+      const a=x+dx*t-3.1*dz/length,b=z+dz*t+3.1*dx/length;
+      if(height(a,b)!==.08 || !clear([a,b]) || built(a,b,1.9) || obstacle(a,b,2.8))continue;
+      trees.push([a,b,seed]);
+      object(a,b,0,.19,.19,0,"tree");
+      break;
+    }
+  }
   function height(x,z){
+    for(const c of courts)if((x-c.x)**2+(z-c.z)**2<=c.r*c.r)return .10;
     let floor=0;
     for(const s of lanes.get(x,z)){
       const d=distance2(x,z,s.x,s.z,s.dx,s.dz,s.inv);
@@ -107,10 +133,10 @@ export function indexDistricts(data){
     bounds:[-1860,-1720,1420,1632],surfaces:data.parks,height,built,obstacle};
 }
 
-export async function loadDistricts(){
+export async function loadDistricts(courts){
   const response=await download("map/districts.pack");
   const raw=new Response(response.body.pipeThrough(new DecompressionStream("gzip")));
-  return indexDistricts(await raw.json());
+  return indexDistricts(await raw.json(),courts);
 }
 
 function floor(scene,shapes,y,material,scale){
@@ -135,16 +161,16 @@ export function renderDistricts(scene,map,compact,asphalt,pavers,yard,grass){
   floor(scene,map.tiles.map(([x,z,u,v])=>[[[x,z],[u,z],[u,v],[x,v]],[0,1,2,0,2,3]]),.08,yard,3.7);
   floor(scene,map.surfaces,.086,grass,3.75);
   const streets=districtRoads(scene,map.roads,compact,asphalt,pavers);
-  const blocks=districtBlocks(scene,map.blocks,compact);
+  const blocks=districtBlocks(scene,map.blocks,compact,map.roads);
   const furniture=districtFurniture(scene,map.props,compact);
   const trees=districtTrees(scene,map.trees,compact);
   const activity=districtLife(scene,map.cars,map.walks,compact);
-  return (eye,time,reduced,dog)=>{
+  return (eye,time,reduced,dog,threat)=>{
     const night=!!scene.userData.night;
     streets(eye,night);
     blocks(eye,night);
     trees(eye,night);
     furniture(eye,night);
-    activity(eye,night,time,reduced,dog);
+    activity(eye,night,time,reduced,dog,threat);
   };
 }

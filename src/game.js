@@ -5,6 +5,7 @@ import { createCobra, createStag, createCourtHazard } from "./grove-bosses.js";
 import { cityBlock, cityMaterial, sunlightScatter } from "./city-light.js";
 import { moon, nightSky, streetLights } from "./night.js";
 import { createCrane, createLynx, createEclipseHazards } from "./eclipse-bosses.js";
+import { createPeacock, createMantis, createDistrictHazards } from "./district-bosses.js";
 import { createBasalt, createAurora, createAuroraHazards } from "./aurora-bosses.js";
 import { createIronhide, createGlasswing, createLanternHazards } from "./lantern-bosses.js";
 import { createBaron, createAshenOwl, createWharfHazards } from "./wharf-bosses.js";
@@ -13,12 +14,14 @@ import { fieldHunters, createFieldHunter } from "./field-hunters.js";
 import { marshHunters } from "./marsh-hunters.js";
 import { riverHunters } from "./river-hunters.js";
 import { safariHunters } from "./safari-hunters.js";
+import { outerHunters } from "./outer-hunters.js";
 import { scrubHunters, createScrubHunter } from "./scrub-hunters.js";
 import { createLakeArena } from "./lake-arena.js";
 import { weatheredDeck, wetDeck } from "./boardwalk.js";
 import { lilyBeds, plantLilies } from "./water-lilies.js";
 import { dressLake } from "./lake.js";
 import { sunsetArms, sunsetColors, sunsetIcons, sunsetHead, sunsetPose, sunsetSkills, sunriseBonus, bellowsBonus } from "./sunset-arms.js";
+import { districtArms, districtColors, districtIcons, districtHead, districtPose, districtSkills, tramBonus, weaponUnlocked, bossPrize } from "./district-arms.js";
 import { relicArms, relicColors, relicIcons, relicHead, relicSkills, absorb } from "./relic-arms.js";
 import { forgeArms, forgeColors, forgeIcons, forgeHead, forgeSkills, reefBonus } from "./forge-arms.js";
 import { marketArms, marketColors, marketIcons, marketHead, marketSkills } from "./market-arms.js";
@@ -2731,9 +2734,9 @@ function Ad(scene, personal=false) {
   });
   let moisture=0;
   const shakeOff=coatShake();
-  const heavyArms = new Set(["axe", "hammer", "greatsword", "flail", "maul", "gyro", "fault", "comet", "glaive"]);
+  const heavyArms = new Set(["axe", "hammer", "greatsword", "flail", "maul", "gyro", "fault", "comet", "glaive", "clocktower"]);
   const thrustArms = new Set(["spear", "trident", "rapier", "auger", "lance", "shield", "mosaic", "mirror", "reef", "cobalt", "jackal"]);
-  const spells = new Set(["bell", "lantern", "hourglass", "totem", "orb", "wand", "staff", "mine", "conch", "dial", "censer", "firefly", "rattle", "mastic", "reel", "solstice"]);
+  const spells = new Set(["bell", "lantern", "hourglass", "totem", "orb", "wand", "staff", "mine", "conch", "dial", "censer", "firefly", "rattle", "mastic", "reel", "solstice", "plume"]);
   const offsets = [Math.PI, 0, 0, Math.PI];
   const sprintOffsets = [0, 0.67, 2.76, 3.43];
   let time = 0,
@@ -22403,9 +22406,10 @@ function createGuide(game,places,clearInput,view,startRoam) {
     ["eleven-crowns","Eleven crowns","Win the first eleven fights in a rush",()=>game.combat.journal.eleven>0],
     ["thirteen-crowns","Thirteen crowns","Win the first thirteen fights in a rush",()=>game.combat.journal.thirteen>0],
     ["fifteen-crowns","Fifteen crowns","Win the first fifteen fights in a rush",()=>game.combat.journal.fifteen>0],
-    ["seventeen-crowns","Seventeen crowns","Defeat all seventeen bosses in one rush",()=>game.combat.journal.rush>0],
+    ["seventeen-crowns","Seventeen crowns","Win the first seventeen fights in a rush",()=>game.combat.journal.seventeen>0],
+    ["nineteen-crowns","Nineteen crowns","Defeat all nineteen bosses in one rush",()=>game.combat.journal.rush>0],
     ["all-patrols","Park ranger","Complete all wildlife contracts",()=>game.combat.journal.cleared.every(Boolean)],
-    ["all-arms","Master at arms","Unlock all "+armory.length+" weapons",()=>game.combat.loadout.level>=Math.max(...armory.map(w=>w.unlock))],
+    ["all-arms","Master at arms","Unlock all "+armory.length+" weapons",()=>armory.every(game.combat.loadout.unlocked)],
     ["clean","Clean sweep","Finish the first four trials",()=>races.routes.slice(0,4).every(r=>r.best)],
     ["swimmer","Water dog","Swim 25 metres in one outing",()=>state.swam>=25],
     ["lake","Around the lake","Finish the National Park lake loop",()=>races.routes[4].best]
@@ -32135,10 +32139,49 @@ function districtCourt(root,site,index){
   }
 }
 
+// Leave broad openings to the park on every side. Two batches per arena,
+// one for the enamel and one for the luminous inlays.
+function gardenCourt(root,site){
+  const bronze=coloredParts(),light=coloredParts(),oval=new Pi(1,11,8);
+  const {PI,sin,cos}=Math,peacock=site.id==="peacock",d=site.r+5.8;
+  for(let i=0;i<12;i++){
+    const a=PI*(i+.5)/6,u=sin(a),v=cos(a),h=i%2?2.67:3.73;
+    const x=d*u,z=d*v;
+    bronze.part(Fx,0x594036,x,.27,z,.78,.54,.78);
+    bronze.part(Fx,0xe6aa46,x,.53,z,.79,.11,.79);
+    bronze.part(Fx,peacock?0x19465a:0x315049,x,h/2,z,.169,h,.169);
+    for(const y of [.76,h-.35])bronze.part(Fx,0xffcc66,x,y,z,.22,.24,.22);
+    if(peacock){
+      for(let j=-2;j<=2;j++){
+        const b=j*.53,w=1.94*sin(b),y=h+1.94*cos(b);
+        bronze.part(Fx,0xd19238,x+.5*w*v,(y+h)*.5,z-.5*w*u,.072,2,.072,0,a,-b);
+        bronze.part(oval,0x068477,x+w*v,y,z-w*u,.63,.97,.23,0,a,-b);
+        bronze.part(oval,0xffbc39,x+w*v-.12*u,y,z-w*u-.12*v,.45,.67,.21,0,a,-b);
+        light.part(oval,0x55ffdd,x+w*v-.25*u,y,z-w*u-.25*v,.33,.45,.14,0,a,-b);
+        bronze.part(oval,0x163685,x+w*v-.36*u,y,z-w*u-.36*v,.21,.27,.11,0,a,-b);
+      }
+    }else{
+      for(let j=0;j<8;j++){
+        const b=j*PI/4,w=.82*sin(b),y=h+.82*cos(b);
+        bronze.part(oval,j%2?0xff7097:0xb42559,x+w*v,y,z-w*u,.55,1.28,.29,0,a,-b);
+        light.part(oval,j%2?0xff97b9:0xff4269,x+w*v-.22*u,y,z-w*u-.22*v,.19,.79,.137,0,a,-b);
+      }
+      light.part(oval,0xffdb83,x-.31*u,h,z-.31*v,.51,.51,.41);
+    }
+  }
+  const enamel=new de(bronze.finish(),Qt(0xffffff,{vertexColors:true}));
+  enamel.castShadow=enamel.receiveShadow=true;
+  root.add(enamel,new de(light.finish(),new On({vertexColors:true,toneMapped:false})));
+}
+
 // Decorations sit outside the playable circle.
 function createBossCourt(scene,x,z,radius,index){
   const root=be(scene,x,.08,z),{PI,sin,cos}=Math,tau=PI*2,rand=seededRandom(48858);
   root.name=parkBosses[index].site;
+  if(parkBosses[index].district){
+    root.position.y=.1;
+    gardenCourt(root,parkBosses[index]);
+  }
   if(parkBosses[index].street)districtCourt(root,parkBosses[index],index);
   root.visible=false;
   function plume(c,x,y,size,angle,ink){
@@ -32161,6 +32204,18 @@ function createBossCourt(scene,x,z,radius,index){
         c.save();c.translate(0,.123);c.rotate(j*.39);c.beginPath();c.moveTo(0,0);
         c.lineTo(-.037,-.25);c.lineTo(.037,-.25);c.fill();
         c.beginPath();c.arc(0,-.305,.037,0,tau);c.fill();c.restore();
+      }
+      c.restore();return;
+    }
+    if(index===17||index===18){
+      for(let j=-2;j<=2;j++){
+        c.save();c.translate(0,index===17?.185:0);c.rotate(j*(index===17?.59:tau/5));
+        c.beginPath();
+        if(index===17){
+          c.ellipse(0,-.238,.064,.193,0,0,tau);
+          c.moveTo(.035,-.327);c.arc(0,-.327,.035,0,tau);
+        }else c.ellipse(0,-.151,.086,.144,0,0,tau);
+        c.fill("evenodd");c.restore();
       }
       c.restore();return;
     }
@@ -32283,7 +32338,7 @@ function createBossCourt(scene,x,z,radius,index){
     c.beginPath();c.moveTo(0,0);c.lineTo(w,0);c.lineTo(w,h-63);
     c.lineTo(w/2,h);c.lineTo(0,h-63);c.closePath();c.clip();
     const g=c.createLinearGradient(0,0,0,h);
-    g.addColorStop(0,"#072130");g.addColorStop(.6,["#0e6769","#a33619","#4e38a0","#c67a12","#a24a30","#286497",null,"#904428","#49427f","#0a727d","#754678","#973f21","#217769","#973b21","#5149ae","#af3a24","#493575"][index]);g.addColorStop(1,"#063947");
+    g.addColorStop(0,"#072130");g.addColorStop(.6,["#0e6769","#a33619","#4e38a0","#c67a12","#a24a30","#286497",null,"#904428","#49427f","#0a727d","#754678","#973f21","#217769","#973b21","#5149ae","#af3a24","#493575","#087374","#af2855"][index]);g.addColorStop(1,"#063947");
     c.fillStyle=g;c.fillRect(0,0,w,h);
     c.strokeStyle="#f6bc53";c.lineWidth=16;c.stroke();
     c.strokeStyle="#ffde91";c.lineWidth=3;c.strokeRect(15,25,162,267);
@@ -32389,9 +32444,9 @@ function createBossCourt(scene,x,z,radius,index){
     const height=(rage?1.52:1.14)+.12*sin(3*t);
     veil.scale.y=height;veil.position.y=height*.5+.02;
     mist.offset.x=-t*wind*.58;
-    veil.material.color.setHex(rage?0xff8031:[0x53ffdf,0xc5fc3d,0x9d78ff,0xffcb40,0xffac61,0x76c8ff,null,0xff9a43,0x92dbff,0x53e6ea,0xd193ff,0xffb041,0x6bfad1,0xff6628,0x64eaff,0xff943e,0x82f5ff][index]);
+    veil.material.color.setHex(rage?0xff8031:[0x53ffdf,0xc5fc3d,0x9d78ff,0xffcb40,0xffac61,0x76c8ff,null,0xff9a43,0x92dbff,0x53e6ea,0xd193ff,0xffb041,0x6bfad1,0xff6628,0x64eaff,0xff943e,0x82f5ff,0x41ffd1,0xff87ca][index]);
     veil.material.opacity=.75+.065*cos(4*t);
-    fire.material.color.setHex(rage?0xff5828:live?[0x28ffd9,0xcbf84c,0x9470ff,0xffc34e,0xff9238,0x48caff,null,0xff752a,0x87cdff,0x59edff,0xd992ff,0xffb041,0x6bfad1,0xff793e,0x68ffe5,0xffcb52,0xd998ff][index]:0xff9e23);
+    fire.material.color.setHex(rage?0xff5828:live?[0x28ffd9,0xcbf84c,0x9470ff,0xffc34e,0xff9238,0x48caff,null,0xff752a,0x87cdff,0x59edff,0xd992ff,0xffb041,0x6bfad1,0xff793e,0x68ffe5,0xffcb52,0xd998ff,0x60e9fa,0xff699e][index]:0xff9e23);
     const lit=phase!=="dead";
     fire.visible=cores.visible=lit;
     for(let i=0;i<8;i++){
@@ -34004,7 +34059,7 @@ function createElitePack(scene,canStand,courts=[]){
     if(pack.length===3*types.length)break;
   }
 
-  for(const spec of [...gardenHunters,...fieldHunters,...scrubHunters,...marshHunters,...riverHunters,...safariHunters]){
+  for(const spec of [...gardenHunters,...fieldHunters,...scrubHunters,...marshHunters,...riverHunters,...safariHunters,...outerHunters]){
     const factory=spec.sculpt ? (parent,id)=>createScrubHunter(parkRig(parent,id),spec) :
       spec.discs ? (parent,id)=>createFieldHunter(parkRig(parent,id),id) : createGardenHunter;
     const t={...spec,factory,pool:[]};
@@ -35073,7 +35128,9 @@ function createMouthCarry(dog){
     tempo:[.48,.068,0],cobalt:[.46,.068,0],mastic:[.47,.068,0],
     carbine:[.46,.068,0],orchard:[.48,.068,0],comet:[.44,.068,0],
     glaive:[.47,.068,0],bellows:[.47,.068,0],tonfa:[.5,.068,0],
-    jackal:[.52,.068,0],reel:[.46,.068,0],solstice:[.48,.068,0]
+    jackal:[.52,.068,0],reel:[.46,.068,0],solstice:[.48,.068,0],
+    shears:[.49,.068,0],tram:[.46,.068,0],citrus:[.49,.068,0],
+    clocktower:[.46,.068,0],plume:[.48,.068,0],orchid:[.5,.068,0]
   };
   const socket=be(dog.userData.weaponGrip,0,0,0),point=new P();
   socket.name="Mouth carry";socket.visible=false;
@@ -35095,7 +35152,7 @@ function createMouthCarry(dog){
     for(const child of socket.children)child.visible=child.name===id;
     socket.scale.setScalar(spec[0]);
     const hanging=id==="bell"||id==="lantern"||id==="shield";
-    const heavy=id==="hammer"||id==="axe"||id==="greatsword"||id==="maul"||id==="gyro"||id==="fault"||id==="comet"||id==="glaive";
+    const heavy=id==="hammer"||id==="axe"||id==="greatsword"||id==="maul"||id==="gyro"||id==="fault"||id==="comet"||id==="glaive"||id==="clocktower";
     const draw=pn.smoothstep(u,0,.16)*(1-pn.smoothstep(u,.16,.36));
     const cut=pn.smoothstep(u,.16,.36)*(1-pn.smoothstep(u,.44,.97));
     const swing=draw*.68-cut;
@@ -35849,7 +35906,7 @@ function createWorkshopArms(scene,dog,mouth){
   const root=be(scene,0,0,0),cache=new Map(),{sin,cos,PI}=Math,half=PI/2;
   root.visible=false;root.name="Workshop weapons";
   const gold=0xefa94d,ivory=0xffe7aa,steel=0x475469,ink=0x232537;
-  const accents={...sunsetColors,...relicColors,...forgeColors,...marketColors,...fieldColors,rapier:0x83eaff,hook:0x64e1ca,parasol:0xff7063,auger:0xffb542,totem:0x6ff3a9,hourglass:0xc391ff};
+  const accents={...districtColors,...sunsetColors,...relicColors,...forgeColors,...marketColors,...fieldColors,rapier:0x83eaff,hook:0x64e1ca,parasol:0xff7063,auger:0xffb542,totem:0x6ff3a9,hourglass:0xc391ff};
   const metal=Qt(0xffffff,{vertexColors:true,roughness:.35,metalness:.31,side:en});
   const rod=new fn(1,1,1,12),bead=new Pi(1,12,8),tip=new dr(1,1,8),loop=new Sr(.76,1,24);
   function build(id){
@@ -35863,8 +35920,8 @@ function createWorkshopArms(scene,dog,mouth){
       band(hue,s*.129,.036,.012);
     }
     part(bead,gold,0,-.198,0,.054,.049,.054);
-    if(sunsetColors[id]||relicColors[id]||forgeColors[id]||marketColors[id]||fieldColors[id]){
-      (sunsetColors[id]?sunsetHead:relicColors[id]?relicHead:forgeColors[id]?forgeHead:marketColors[id]?marketHead:fieldHead)(id,{part,wave,band,profile:clothingProfile,rod,bead,tip,hue,arc,reach,minReach});
+    if(districtColors[id]||sunsetColors[id]||relicColors[id]||forgeColors[id]||marketColors[id]||fieldColors[id]){
+      (districtColors[id]?districtHead:sunsetColors[id]?sunsetHead:relicColors[id]?relicHead:forgeColors[id]?forgeHead:marketColors[id]?marketHead:fieldHead)(id,{part,wave,band,profile:clothingProfile,rod,bead,tip,hue,arc,reach,minReach});
     }else if(id==="rapier"){
       // Faceted blade, polished fuller, basket and paired quillons.
       part(clothingProfile([[.19,.056,.025],[.48,.034,.018],[.91,.001,.001]],4,false),hue,0,0,0,1,1,1);
@@ -35946,12 +36003,13 @@ function createWorkshopArms(scene,dog,mouth){
     root.position.copy(dog.position);root.rotation.y=Math.atan2(dx,dz);
     const {held,fx,reach}=next;
     // A landed hourglass pulse repeats at 82% of the attack animation.
-    const u=id==="prism"||id==="thistle"||id==="sunshot"||id==="carbine"||id==="bellows"?(attack<.66?attack*.36/.66:.36+(attack-.66)*.64/.34):
+    const u=id==="prism"||id==="thistle"||id==="sunshot"||id==="carbine"||id==="bellows"||id==="tram"?(attack<.66?attack*.36/.66:.36+(attack-.66)*.64/.34):
       attack-(echo&&id==="hourglass"&&attack>.57?.46:0);
     const wave=pn.smoothstep(u,.12,.36),fade=wave*(1-pn.smoothstep(u,.39,id==="hourglass"?.56:.77));
     fx.visible=fade>.001;fx.material.opacity=fade*(reduced?.34:.76);
     const size=reach*wave*(id==="hook"?1-.65*pn.smoothstep(u,.36,.72):1);
     fx.scale.set(id==="rapier"||id==="auger"||id==="prism"||id==="thistle"||id==="mosaic"||id==="reef"||id==="sunshot"||id==="carbine"||id==="cobalt"?1:size,1,size);
+    if(districtColors[id])districtPose(id,held,fx,u,reduced);
     if(sunsetColors[id])sunsetPose(id,held,fx,u,reduced,time);
     if(relicColors[id]){
       const motion=reduced?0:sin(u*PI);
@@ -36017,10 +36075,10 @@ const armory=[
   {id:"auger",name:"Brass Auger",unlock:7,style:"Keep hitting within 1 s to drill up to twice as fast.",damage:26,reach:2.1,cost:9,cooldown:.6,arc:.59},
   {id:"totem",name:"Howl Totem",unlock:10,style:"Hits refresh bark. Strike during bark cooldown for double damage.",damage:29,reach:4.5,cost:21,cooldown:.89,arc:.35},
   {id:"hourglass",name:"Dusk Hourglass",unlock:12,style:"Land a pulse, then move. A stronger second blast follows you.",damage:33,reach:3.2,cost:29,cooldown:1.46,arc:-1},
-  ...fieldArms, ...marketArms, ...forgeArms, ...relicArms, ...sunsetArms
+  ...fieldArms, ...marketArms, ...forgeArms, ...relicArms, ...sunsetArms, ...districtArms
 ];
 
-function createLoadout(){
+function createLoadout(journal){
   const menu=Te("loadout"),key="hayarden.loadout.1",cap=30,limit=10;
   const attributes=[
     ["vitality","Vitality","life",12],
@@ -36035,7 +36093,9 @@ function createLoadout(){
   let level=safe(saved.level,1,cap),points=level-1;
   const need=()=>level===cap?0:50+(level-1)*10;
   let xp=safe(saved.xp,0,Math.max(0,need()-1));
-  let weapon=armory.find(w=>w.id===saved.weapon&&w.unlock<=level)||armory[0];
+  const unlocked=w=>weaponUnlocked(w,level,parkBosses,journal.best);
+  const requirement=w=>"Defeat "+parkBosses.find(b=>b.id===w.boss).name+" to unlock "+w.name+".";
+  let weapon=armory.find(w=>w.id===saved.weapon&&unlocked(w))||armory[0];
   const stats={};
   for(const [id] of attributes){
     stats[id]=safe(saved.stats?.[id],0,Math.min(limit,points));
@@ -36057,7 +36117,7 @@ function createLoadout(){
     return level-old;
   }
   const icons={
-    ...fieldIcons,...marketIcons,...forgeIcons,...relicIcons,...sunsetIcons,
+    ...fieldIcons,...marketIcons,...forgeIcons,...relicIcons,...sunsetIcons,...districtIcons,
     bell:'<path fill="#ffbe73" d="M18 4h4v4Q31 9 31 21l6 9H3l6-9Q9 9 18 8Z"/><path stroke="#985539" stroke-width="3" d="M9 24h22"/><path fill="#ffe2bc" d="M15 32h10a5 5 0 0 1-10 0"/>',
     fan:'<path fill="#e9846f" d="M20 36 2 11Q20-3 38 11Z"/><path stroke="#ffcf83" stroke-width="2" fill="none" d="M2 11 20 36 11 6m9 0v30l9-30m-9 30 18-25"/>',
     lantern:'<path stroke="#dea467" stroke-width="3" fill="none" d="M14 12q6-20 12 0M9 12h22l-3 21H12Z"/><path fill="#ffbf4d" d="M21 14Q7 28 21 31Q32 26 21 14Z"/><path fill="#c68960" d="M5 14h30L20 6ZM10 37h20v-5H10Z"/>',
@@ -36118,14 +36178,15 @@ function createLoadout(){
     const [damage,reach,cost,cooldown]=b.querySelectorAll(".ld-values span span");
     reach.textContent=(w.minReach?w.minReach+"–":"")+w.reach+" m";cost.textContent=w.id==="prism"?"10–40":w.cost;
     b.onclick=()=>{
-      if(w.unlock>level||w===weapon)return;
+      if(!unlocked(w)||w===weapon)return;
       weapon=w;save();render();
     };
     rack.append(b);
     return {w,b,update(){
-      b.disabled=w.unlock>level;
+      b.disabled=!unlocked(w);
       b.setAttribute("aria-pressed",String(w===weapon));
-      b.querySelector("em").textContent=w===weapon?"Equipped":b.disabled?"Lv. "+w.unlock:"Equip";
+      b.querySelector("em").textContent=w===weapon?"Equipped":b.disabled?w.boss?"Boss prize":"Lv. "+w.unlock:"Equip";
+      if(w.boss)b.querySelector(".ld-copy small").textContent=(b.disabled?requirement(w)+" ":"")+w.style;
       damage.textContent=Math.round(w.damage*profile.power);
       cooldown.textContent=(w.cooldown/profile.haste).toFixed(2)+" s";
       b.hidden=filter.value==="ready"&&b.disabled||filter.value==="locked"&&!b.disabled;
@@ -36133,7 +36194,7 @@ function createLoadout(){
   });
   function order(){
     const k=sort.value, direction=k==="damage"||k==="reach"?-1:1;
-    for(const {b} of [...cards].sort((a,b)=>direction*(a.w[k]-b.w[k])))rack.append(b);
+    for(const {b} of [...cards].sort((a,b)=>direction*((a.w[k]??cap+1)-(b.w[k]??cap+1))))rack.append(b);
   }
   order();
   sort.onchange=order;
@@ -36146,8 +36207,9 @@ function createLoadout(){
     Te("ld-level").textContent="Level "+level;
     Te("ld-xp").textContent=level===cap?"Max level":xp+" / "+need()+" XP";
     Te("ld-progress").style.width=(level===cap?100:100*xp/need())+"%";
-    const locked=armory.filter(w=>w.unlock>level),next=Math.min(...locked.map(w=>w.unlock));
-    Te("ld-next").textContent=locked.length?"Unlock at level "+next+" · "+locked.filter(w=>w.unlock===next).map(w=>w.name).join(", "):"All weapons unlocked.";
+    const locked=armory.filter(w=>!unlocked(w)),next=Math.min(...locked.map(w=>w.unlock??Infinity));
+    Te("ld-next").textContent=next<Infinity?"Unlock at level "+next+" · "+locked.filter(w=>w.unlock===next).map(w=>w.name).join(", "):
+      locked.length?requirement(locked[0]):"All weapons unlocked.";
     if(!locked.length&&filter.value==="locked")filter.value="all";
     filter.querySelector('[value="locked"]').disabled=!locked.length;
     Te("ld-count").textContent=(armory.length-locked.length)+" / "+armory.length+" unlocked";
@@ -36167,7 +36229,7 @@ function createLoadout(){
     get level(){return level;},get xp(){return xp;},get need(){return need();},get points(){return points;},
     get hpMax(){return 100+stats.vitality*12;},get energyMax(){return 100+stats.endurance*8;},
     get power(){return (100+7.5*stats.power)/100;},get haste(){return (100+4*stats.agility)/100;},
-    get weapon(){return weapon.id;},earn,
+    get weapon(){return weapon.id;},earn,unlocked,
     open(){
       render();
       if(!menu.open){menu.showModal();menu.scrollTop=0;}
@@ -36399,7 +36461,15 @@ const parkBosses=[
   {id:"lynx",name:"Eclipse Lynx",site:"Eclipse Gate",x:-197,z:-648,street:[-144.9,-604.3],r:16,hp:1920,
     model:scene=>createLynx(scene,courtSculpture()),title:"Totality ends",cry:"howl",
     tip:"Slip between the red claws. Below half life, the green gaps change places.",
-    phases:[["slam","charge","sweep","peck"],["slam","peck","charge","slam","sweep","charge"]]}
+    phases:[["slam","charge","sweep","peck"],["slam","peck","charge","slam","sweep","charge"]]},
+  {id:"peacock",name:"Opal Peacock",site:"Givatayim Park",district:true,x:-1440,z:-655,r:16,hp:1990,
+    model:scene=>createPeacock(scene,courtSculpture()),title:"The train folds",cry:"swoop",
+    tip:"Stand in a green band. Below half life, switch bands after the flash.",
+    phases:[["slam","sweep","peck","charge"],["slam","charge","sweep","slam","peck"]]},
+  {id:"mantis",name:"Orchid Mantis",site:"David Park",district:true,x:253,z:-1254,r:16,hp:2060,
+    model:scene=>createMantis(scene,courtSculpture()),title:"Blades at rest",cry:"rattle",
+    tip:"Run out of each pink cross. The blades aim again after every cut.",
+    phases:[["slam","charge","peck","sweep"],["slam","peck","charge","slam","sweep","charge"]]}
 ];
 // Keep the map pin, challenge gate, dog and resting boss on the same axis.
 function bossArrival(b,distance){
@@ -36425,7 +36495,8 @@ const patrols=[
   ...scrubHunters.map(t=>[t.name,t.tip]),
   ...marshHunters.map(t=>[t.name,t.tip]),
   ...riverHunters.map(t=>[t.name,t.tip]),
-  ...safariHunters.map(t=>[t.name,t.tip])
+  ...safariHunters.map(t=>[t.name,t.tip]),
+  ...outerHunters.map(t=>[t.name,t.tip])
 ];
 function huntJournal(){
   const key="hayarden.hunts.1";
@@ -36438,14 +36509,14 @@ function huntJournal(){
   const clean=parkBosses.map(b=>data[b.id+"Clean"]===true);
   // Keep the shorter rush records as splits when the roster grows.
   const rushKey="rush"+parkBosses.length;
-  let four=time(data.rush),six=time(data.rush6),seven=time(data.rush7),nine=time(data.rush9),eleven=time(data.rush11),thirteen=time(data.rush13),fifteen=time(data.rush15),rush=time(data[rushKey]);
+  let four=time(data.rush),six=time(data.rush6),seven=time(data.rush7),nine=time(data.rush9),eleven=time(data.rush11),thirteen=time(data.rush13),fifteen=time(data.rush15),seventeen=time(data.rush17),rush=time(data[rushKey]);
   function save(){
-    const out={rush:four,rush6:six,rush7:seven,rush9:nine,rush11:eleven,rush13:thirteen,rush15:fifteen,[rushKey]:rush};
+    const out={rush:four,rush6:six,rush7:seven,rush9:nine,rush11:eleven,rush13:thirteen,rush15:fifteen,rush17:seventeen,[rushKey]:rush};
     parkBosses.forEach((b,j)=>{out[b.id]=best[j];out[b.id+"Clean"]=clean[j];});
     patrols.forEach(([name],j)=>out[name]=cleared[j]);
     try{localStorage.setItem(key,JSON.stringify(out));}catch{}
   }
-  return {best,cleared,clean,get rush(){return rush;},get four(){return four;},get six(){return six;},get seven(){return seven;},get nine(){return nine;},get eleven(){return eleven;},get thirteen(){return thirteen;},get fifteen(){return fifteen;},
+  return {best,cleared,clean,get rush(){return rush;},get four(){return four;},get six(){return six;},get seven(){return seven;},get nine(){return nine;},get eleven(){return eleven;},get thirteen(){return thirteen;},get fifteen(){return fifteen;},get seventeen(){return seventeen;},
     wildlife(name){
       const j=patrols.findIndex(p=>p[0]===name);
       if(j<0||cleared[j])return false;
@@ -36461,6 +36532,7 @@ function huntJournal(){
       if(total&&index===10&&(!eleven||total<eleven))eleven=total;
       if(total&&index===12&&(!thirteen||total<thirteen))thirteen=total;
       if(total&&index===14&&(!fifteen||total<fifteen))fifteen=total;
+      if(total&&index===16&&(!seventeen||total<seventeen))seventeen=total;
       if(total&&index===parkBosses.length-1&&(!rush||total<rush))rush=total;
       save();
     }
@@ -36468,14 +36540,14 @@ function huntJournal(){
 }
 
 function createCombat(scene,dog,state,sound,notice,canStand){
-  const player=dog.position,journal=huntJournal(),loadout=createLoadout();
+  const player=dog.position,journal=huntJournal(),loadout=createLoadout(journal);
   const wildlife=createWildlife(scene,canStand,parkBosses),elites=createElitePack(scene,canStand,parkBosses);
   const courts=parkBosses.map((b,j)=>b.aquatic
     ? {water:createLakeArena(scene,b.x,b.z,b.r)}
     : createBossCourt(scene,b.x,b.z,b.r,j));
   function idlePose(model,site){
     const [,u,v,yaw]=bossArrival(site,-2);
-    model.position.set(u,site.aquatic ? .035 : .08,v);model.rotation.y=yaw+Math.PI;
+    model.position.set(u,site.aquatic ? .035 : site.district ? .10 : .08,v);model.rotation.y=yaw+Math.PI;
   }
   const actors=parkBosses.map(b=>{
     const actor=b.model(scene);
@@ -36567,7 +36639,8 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   const lanternHazard=createLanternHazards(scene);
   const auroraHazard=createAuroraHazards(scene);
   const eclipseHazard=createEclipseHazards(scene);
-  const slamHazards={cobra:groveHazard,stag:groveHazard,crab:wharfHazard,owl:wharfHazard,boar:lanternHazard,moth:lanternHazard,rhino:auroraHazard,ray:auroraHazard,crane:eclipseHazard,lynx:eclipseHazard};
+  const districtHazard=createDistrictHazards(scene);
+  const slamHazards={cobra:groveHazard,stag:groveHazard,crab:wharfHazard,owl:wharfHazard,boar:lanternHazard,moth:lanternHazard,rhino:auroraHazard,ray:auroraHazard,crane:eclipseHazard,lynx:eclipseHazard,peacock:districtHazard,mantis:districtHazard};
   let courtHazard=groveHazard;
   function burstHit(amount,x,z){hurt(amount,x,z,spec.name);}
   function specialSlam(){return next==="slam"&&!!slamHazards[spec.id];}
@@ -36615,10 +36688,11 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   let returning=null,frozen=0,oldMax=loadout.hpMax;
   const burst=fieldBurst(scene,coloredParts,new dr(1,1,6));
   const forge=forgeSkills(scene),relics=relicSkills(scene,Xn),sunset=sunsetSkills(scene,Xn);
+  const district=districtSkills(scene,Xn);
   const skills=marketSkills(scene),special=skills.state;
   let planted=null,echoes=0,wound=0,woundUntil=0;
   function clearField(){
-    sunset.clear();relics.clear();forge.clear();skills.clear();planted=null;echoes=wound=woundUntil=0;burst.hide();
+    district.clear();sunset.clear();relics.clear();forge.clear();skills.clear();planted=null;echoes=wound=woundUntil=0;burst.hide();
   }
   function setWeapon(){
     const selected=armory.find(w=>w.id===loadout.weapon);
@@ -36637,7 +36711,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   let hourglassHit=false;
   function prepareAttack(){
     const {id,cooldown}=weapon;
-    const ranged=["bow","staff","sling","crossbow","orb","chakram","wand","prism","thistle","sunshot","carbine","bellows"].includes(id);
+    const ranged=["bow","staff","sling","crossbow","orb","chakram","wand","prism","thistle","sunshot","carbine","bellows","tram"].includes(id);
 
     if(id==="shield")block=.56;
     if(id==="greatsword")block=.85;
@@ -36693,20 +36767,20 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     if(dueling&&gap>reach)return false;
     if(dueling&&bite&&gap<(weapon.minReach??0)){notice("Back up · Inside the ring",.66);return false;}
     if(time-lastHit>(id==="auger"?1:2.3))chain=0;
-    const free=id==="jackal"&&sunset.boost(id,time)>1||id==="khopesh"&&forge.charged||id==="dagger"&&evaded>0||id==="wand"&&chain%4===3;
+    const free=id==="orchid"&&district.boost(id)>1||id==="jackal"&&sunset.boost(id,time)>1||id==="khopesh"&&forge.charged||id==="dagger"&&evaded>0||id==="wand"&&chain%4===3;
     const cost=!bite||free||back||id==="thistle"||id==="sunshot"||id==="fault"?0:id==="prism"?pn.clamp(Math.floor(energy),weapon.cost,40):weapon.cost;
     if(cost>energy){if(dueling)notice("Low stamina",.6);return false;}
     // Resolve the next spear stance from the nearest target in the fan.
     // The previous stance applies to every enemy hit by this thrust.
     const lastNear=special.near;
     let nearest=Infinity;
-    const finisher=id==="glaive"?sunriseBonus:id==="bellows"?bellowsBonus:id==="reef"?reefBonus:id==="mosaic"?d=>{
+    const finisher=id==="tram"?tramBonus:id==="glaive"?sunriseBonus:id==="bellows"?bellowsBonus:id==="reef"?reefBonus:id==="mosaic"?d=>{
       nearest=Math.min(nearest,d);
       return lastNear!==null&&lastNear!==(d<=2.5)?2:1;
     }:weapon.minReach?d=>d<weapon.minReach?0:1:id==="axe"?(d,h)=>h<=1/3?1.95:1:
       id==="hook"?d=>d<=2?2:1:
       id==="bow"||id==="spear"?d=>d>reach*.57?1.55:1:()=>1;
-    const boost=sunsetColors[id]?sunset.boost(id,time):relicColors[id]?relics.boost(id,time):id==="khopesh"&&free?2:id==="sunshot"?heatBonus:id==="kite"&&airborne?2:id==="rapier"&&parried>0?3:id==="totem"&&state.bark>0?2:id==="hourglass"&&back?1.6:
+    const boost=districtColors[id]?district.boost(id):sunsetColors[id]?sunset.boost(id,time):relicColors[id]?relics.boost(id,time):id==="khopesh"&&free?2:id==="sunshot"?heatBonus:id==="kite"&&airborne?2:id==="rapier"&&parried>0?3:id==="totem"&&state.bark>0?2:id==="hourglass"&&back?1.6:
       id==="sword"&&chain%3===2||id==="dagger"&&free||id==="katana"&&time-lastHit>1.5?2:
       id==="shield"&&primed?2.75:id==="staff"&&primed?1.95:id==="trident"&&primed?1.8:
       id==="flail"?1+Math.min(chain,3)*.23:id==="fan"&&energy>=loadout.energyMax*.94?1.8:
@@ -36716,11 +36790,16 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     const broken=action==="stagger",open=action==="recover"||action==="walk";
     if(!dueling){
       const options=release?{power:damage/14,reach,knockback:1.25}:{power:bite?damage/24:loadout.power};
-      if(bite)Object.assign(options,{reach,arc:reflected||pulse?-1:weapon.arc,falloff:finisher,pierce:id!=="bow"&&id!=="dagger"&&id!=="rapier",pull:id==="hook"?2.9:0,
+      if(bite)Object.assign(options,{reach,arc:reflected||pulse?-1:weapon.arc,falloff:finisher,pierce:id!=="bow"&&id!=="dagger"&&id!=="rapier"&&!(id==="shears"&&boost>1),pull:id==="hook"?2.9:0,
         knockback:id==="bellows"?2.1:id==="whip"||id==="fan"?1.45:id==="shield"?.9:0});
       const hit=wildlife.strike(kind,origin,dx,dz,options);
       const eliteHit=(!hit||options.pierce!==false)&&elites.strike(kind,origin,dx,dz,options);
       if(!hit&&!eliteHit)return false;
+    }
+    if(districtColors[id]&&!back){
+      const refund=district.hit(id,kind,player,time,energy,loadout.energyMax);
+      if(refund){energy+=refund;notice("Citrus · +"+refund+" stamina",.78);}
+      if(bite&&boost>1)notice(weapon.name+" · ×"+boost,.74);
     }
     energy-=cost;
     if(cost)delay=.38;
@@ -36823,7 +36902,9 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       ["Thunder run","Horn toss","Rockslide","Quake"],
       ["Glide","Barb","Wing tide","Aurora"],
       ["Red flight","Pierce","Wing fan","Bell rite"],
-      ["Pounce","Rake","Claw spin","Eclipse"]
+      ["Pounce","Rake","Claw spin","Eclipse"],
+      ["Royal flight","Opal strike","Train sweep","Thousand eyes"],
+      ["Ambush","Sickle jab","Blade wheel","Crosscut"]
     ][index];
     courtHazard=slamHazards[spec.id]||groveHazard;
     moves={};
@@ -36865,6 +36946,16 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       Object.assign(moves.slam,{tip:"Find a green gap",reach:0,tell:1.12});
       Object.assign(moves.charge,{length:.52,damage:37,reach:14});
       Object.assign(moves.peck,{tip:"Dodge the claws",reach:3.68,damage:29,tell:.78});
+    }
+    if(spec.id==="peacock"){
+      Object.assign(moves.slam,{tip:"Find a green band",reach:0,tell:1.15});
+      Object.assign(moves.sweep,{reach:5.61,damage:34,tell:1.3});
+      Object.assign(moves.peck,{tip:"Sidestep the beak",reach:3.71,damage:29});
+    }
+    if(spec.id==="mantis"){
+      Object.assign(moves.slam,{tip:"Run out of each cross",reach:0,tell:1.11});
+      Object.assign(moves.charge,{length:.56,damage:39,reach:15});
+      Object.assign(moves.peck,{tip:"Sidestep the sickles",reach:4.12,damage:32,tell:.85});
     }
     if(spec.id==="rhino"){
       Object.assign(moves.slam,{tip:"Jump or find green tiles",reach:0,tell:1.18});
@@ -36914,13 +37005,15 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       const total=rush?rush.total+elapsed:0;
       if(rush&&index<parkBosses.length-1)advanceRun={total,hp:Math.min(loadout.hpMax,hp+25),food:Math.min(3,food+1)};
       prize=gain(125+index*25+(rush&&!advanceRun?200:0));
+      const reward=bossPrize(spec.id);
+      if(reward&&!journal.best[index])prize+=" · "+reward.name+" unlocked";
       journal.win(index,elapsed,!healed,total);
       sound.treat(true);
     }
   }
   function report(){
     const won=phase==="won";
-    text(Te("outcome"),won?rush&&!advanceRun?"Seventeen crowns":spec.title:"Down, pup");
+    text(Te("outcome"),won?rush&&!advanceRun?"Nineteen crowns":spec.title:"Down, pup");
     text(Te("encounter"),won?spec.name+" defeated":"Defeated by "+source);
     const progress=rush?" · Rush "+seconds(rush.total+finalTime):"";
     text(Te("run-result"),won?(damaged?"Victory":"Flawless victory")+" · "+seconds(finalTime)+" · Best "+
@@ -36990,7 +37083,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
   function advance(step){
     const a=boss.x+Math.sin(bearing)*step,b=boss.z+Math.cos(bearing)*step;
     if(Math.hypot(a-x,b-z)>r-1.25||Math.hypot(a-player.x,b-player.z)<(spec.aquatic?2.12:1.18))return false;
-    boss.set(a,spec.aquatic ? .035 : .08,b);return true;
+    boss.set(a,boss.y,b);return true;
   }
   function plan(){
     if(guard>=100){guard=0;enter("stagger",2.05);sound.play("parry");return;}
@@ -37071,7 +37164,8 @@ function createCombat(scene,dog,state,sound,notice,canStand){
         combo=1;aim();if(charge)range=Math.min(13,dist+2);
         enter("windup",charge?.85:.61);sound.play(spec.cry);return;
       }
-      const recovery=spec.id==="crane"?(rage?3.98:2.81):spec.id==="lynx"&&rage?2.95:
+      const recovery=spec.id==="peacock"?(rage?3.34:2.18):spec.id==="mantis"?(rage?3.53:2.51):
+        spec.id==="crane"?(rage?3.98:2.81):spec.id==="lynx"&&rage?2.95:
         spec.id==="crab"||spec.id==="boar"?(rage?3.9:2.7):spec.id==="ray"&&rage?3.16:spec.id==="moth"&&rage?2.72:2.18;
       combo=0;enter("recover",specialSlam()?recovery:(rage?.92:1.3)+(slam||charge?.47:0));return;
     }
@@ -37119,7 +37213,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
     }
     if(!active)return;
     bar("life",hp/loadout.hpMax);bar("energy",energy/loadout.energyMax);
-    const label=sunset.label(weapon.id,time)||relics.label(weapon.id,time,food)||forge.label(weapon.id)||skills.label(weapon.id,time)||(weapon.id==="conch"?"Echo Conch "+echoes+"/3":
+    const label=district.label(weapon.id,energy,loadout.energyMax)||sunset.label(weapon.id,time)||relics.label(weapon.id,time,food)||forge.label(weapon.id)||skills.label(weapon.id,time)||(weapon.id==="conch"?"Echo Conch "+echoes+"/3":
       weapon.id==="maul"&&wound&&time<=woundUntil?"Rally +"+wound+" life":weapon.name);
     text(Te("rank"),"Lv "+loadout.level+(loadout.points?" +"+loadout.points:"")+" · "+label);
     bar("xp-meter",loadout.need?loadout.xp/loadout.need:1);
@@ -37169,6 +37263,7 @@ function createCombat(scene,dog,state,sound,notice,canStand){
         special.skip=0;
         if(weapon.id==="firefly")forge.dodge(time);
         if(weapon.id==="reel")sunset.dodge(player);
+        if(weapon.id==="orchid")district.dodge();
         roll=.37;evaded=1;
         const angle=dog.rotation.y+(input.steer||input.drive?Math.atan2(-input.steer,input.drive):Math.PI);
         rollX=Math.sin(angle);rollZ=Math.cos(angle);sound.play("swoop");
@@ -37179,6 +37274,10 @@ function createCombat(scene,dog,state,sound,notice,canStand){
       n=>{hp=Math.min(loadout.hpMax,hp+n);},
       reflected=>combatHit("bite",0,1,true,player,reflected)
     );
+    if(active&&!over()&&phase!=="intro"&&weapon.id==="plume"){
+      district.tick(time,reduced,
+        (origin,reach,damage)=>combatHit("bite",0,1,true,origin,0,{reach,damage}));
+    }
     if(active&&!over()&&phase!=="intro"&&(weapon.id==="tonfa"||weapon.id==="reel")){
       sunset.tick(time,reduced,
         (origin,reach,damage)=>combatHit("bite",0,1,true,origin,0,{reach,damage}));
@@ -37670,7 +37769,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
     if(combat.ready&&attackWeapon==="mine")return;
     if(enemyHit && !N) {
       // Hold only the impact pose. Movement and cooldowns stay responsive.
-      contactHold=attackWeapon==="hammer"||attackWeapon==="greatsword"||attackWeapon==="maul"||attackWeapon==="gyro"||attackWeapon==="fault"||attackWeapon==="comet"||attackWeapon==="glaive" ? .064 : .032;
+      contactHold=attackWeapon==="hammer"||attackWeapon==="greatsword"||attackWeapon==="maul"||attackWeapon==="gyro"||attackWeapon==="fault"||attackWeapon==="comet"||attackWeapon==="glaive"||attackWeapon==="clocktower" ? .064 : .032;
       if(inLake)s.play("paddle",1.2);
     }
     if(!combat.arena && combat.ready && combat.loadout.weapon!=="fangs"){
@@ -38419,6 +38518,7 @@ function of(i, t, e, n, s, r, traffic, pedestrians, pigeons, shopkeepers, scener
       dropTakeout,
       scoldNudge,
       get wave() { return publishedWave || w; },
+      get attacking() { return f.bite>0; },
       get reduced() { return N; },
       observeStreet,
       reset: W,records,
@@ -39101,8 +39201,9 @@ function df(i, t) {
   });
   function openHunts(){
     cards.forEach((label,j)=>{
-      const best=journal.best[j];
-      label.textContent=best?"✓ "+seconds(best)+(journal.clean[j]?" · No heals":" · Try no heals"):"Challenge →";
+      const best=journal.best[j],reward=bossPrize(parkBosses[j].id);
+      label.textContent=best?"✓ "+seconds(best)+(journal.clean[j]?" · No heals":" · Try no heals"):
+        reward?"Win "+reward.name+" →":"Challenge →";
     });
     contracts.forEach((button,j)=>{
       button.classList.toggle("done",journal.cleared[j]);
@@ -39656,7 +39757,7 @@ async function Hy() {
   const progress = document.getElementById("scene-progress");
   const ask = startWorker("assets/worker.js?v=4");
   const sky = ask({ sky: skyColors(false) }).then(painted => addAfternoonSky(i, e, painted));
-  const districts=loadDistricts();
+  const districts=loadDistricts(parkBosses.filter(b=>b.district));
   const arriving = restoreStreet({
     base: "assets/", ask, sky, shared: bakedObjects(), scene: i, weatherStreet, setPalette,
     buildings: qc, refreshShade: () => projectStreetShade(direction),
@@ -39716,7 +39817,8 @@ async function Hy() {
   o.position.set(portraitX, Xn(portraitX, Qd), Qd);
   o.rotation.y = 1.84;
   const sound = Jd(o.position,t), traffic = createTraffic(world, sound);
-  const leafFall=createLeafFall(i,[...crownCasters,...parkCrowns],Xn,nationalWater,seededRandom,compact);
+  const districtCrowns=expansion.trees.map(([x,z,seed])=>({center:{x,z,y:4+seed%4}}));
+  const leafFall=createLeafFall(i,[...crownCasters,...parkCrowns,...districtCrowns],Xn,nationalWater,seededRandom,compact);
   const wetStreet=createStreetWater(i,o,legs,traffic.vehicles,Xn,seededRandom(202701),compact,()=>sound.play("shake"));
   const bystanders=[];
   const pedestrians = createPedestrians(world, shopfronts, footObstacles, traffic, sound, bystanders);
@@ -39742,7 +39844,7 @@ async function Hy() {
     if (drops) drops.visible = rain.value && !h.reduced;
     verges.update(t.position);
     const wildlife=playing&&!rain.value&&!h.reduced&&!h.combat.arena&&!h.objectives.busy;
-    drawDistricts(t.position,breeze.value,h.reduced,o.position);
+    drawDistricts(t.position,breeze.value,h.reduced,o.position,playing && (!!h.wave || h.attacking));
     updateGrass(t.position,wildlife);
     swifts(breeze.value,t.position,wildlife);
     {
@@ -39975,7 +40077,7 @@ async function Hy() {
         return;
       }
       let b = h.tick(n.dataset.ready ? _ : 0, d());
-      const inGrove=h.combat.arena && ["stag","owl","moth","ray","lynx"].includes(parkBosses[h.combat.index]?.id);
+      const inGrove=h.combat.arena && ["stag","owl","moth","ray","lynx","mantis"].includes(parkBosses[h.combat.index]?.id);
       if(inGrove!==moonGrove){
         moonGrove=inGrove;
         lightStreet(preferEvening,rain.value,preferNight||moonGrove);

@@ -74,6 +74,41 @@ widths = {
     "pedestrian": 4,
 }
 roads, blocks, parks, labels = [], [], [], []
+architecture = {}
+paint = {"white":0xF3F2ED, "snow":0xFAF5F5, "floralwhite":0xFFF9EF,
+         "antiquewhite":0xFAEBD7, "navajowhite":0xFFDEAD, "oldlace":0xFDF5E6}
+
+
+def building_profile(tags, area):
+    kind = tags["building"]
+    levels = tags.get("building:levels", "")
+    height = tags.get("height", "").removesuffix(" m")
+    house = kind in ("house", "detached", "semidetached_house")
+    civic = kind in ("school", "university", "synagogue", "kindergarten", "sports_hall")
+    if levels.isdigit():
+        floors = int(levels)
+    elif re.fullmatch(r"\d+(?:\.\d+)?", height):
+        floors = round(float(height) / 3.1)
+    elif house or kind in ("shed", "warehouse", "sports_hall") or area < 105:
+        floors = 1
+    elif civic:
+        floors = 2
+    else:
+        # Unlabelled small villas, walk-ups and large apartment blocks.
+        floors = 2 if area < 150 else 3 if area < 235 else 4 if area < 430 else 5
+    profile = {}
+    if tags.get("roof:shape") in ("hipped", "gabled"):
+        profile.update(style="house", shop=False)
+    elif civic or house or kind in ("shed", "warehouse") or "amenity" in tags:
+        profile.update(style="plain", shop=False)
+    elif kind in ("retail", "commercial"):
+        profile.update(style="shops", shop=True)
+    if tags.get("building:colour") in paint:
+        profile["color"] = paint[tags["building:colour"]]
+    return max(1, min(50, floors)), profile
+
+
+
 for seed, t, p in ways:
     tag = t.get("highway", "")
     name = t.get("name:en") or t.get("name", "")
@@ -103,17 +138,10 @@ for seed, t, p in ways:
                 continue
             if t["building"] in ("roof", "carport", "construction", "ruins"):
                 continue
-            levels = t.get("building:levels", "")
-            floors = (
-                int(levels)
-                if levels.isdigit()
-                else (
-                    1
-                    if poly.area < 105 or t["building"] in ("house", "detached", "shed")
-                    else 3 + seed % 5
-                )
-            )
-            blocks.append([coords(poly.simplify(0.2).exterior)[:-1], max(1, min(30, floors)), seed])
+            floors, profile = building_profile(t, poly.area)
+            if profile:
+                architecture[seed] = profile
+            blocks.append([coords(poly.simplify(0.2).exterior)[:-1], floors, seed])
         else:
             for q in sh.get_parts(region.intersection(poly)):
                 if q.geom_type != "Polygon" or q.area < 70:
@@ -355,6 +383,7 @@ data = {
     "tiles": tiles,
     "roads": roads,
     "blocks": blocks,
+    "architecture": architecture,
     "parks": parks,
     "places": places,
     "trees": trees,

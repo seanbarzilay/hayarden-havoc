@@ -15,7 +15,9 @@ function randomStream(seed){
 
 // Two leaf sprays and a strip of bark let each stand use one material for
 // everything from the root flare to the outermost twigs, including shadows.
-function treeAtlas(){
+let foliage;
+export function treeAtlas(){
+  if(foliage)return foliage;
   if(typeof document==="undefined")return null;
   const canvas=document.createElement("canvas"),rand=randomStream(1987);
   canvas.width=1024;canvas.height=512;
@@ -51,6 +53,7 @@ function treeAtlas(){
   }
   const map=new Texture(canvas);
   map.colorSpace=SRGB;map.needsUpdate=true;
+  foliage=map;
   return map;
 }
 

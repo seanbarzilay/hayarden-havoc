@@ -51,7 +51,7 @@ function streetMaterial(asphalt, pavers, compact) {
           float dash = band(mod(s, 6.)-3., 1.27, ds);
           float centre = radius >= 4.4 ? band(abs(t)-.13,.065,dt) : band(t,.069,dt)*dash;
           if (radius >= 5.8) centre = max(centre,band(abs(t)-lane,.07,dt)*dash);
-          paint = centre * smoothstep(5.8,6.1,d);
+          paint = radius>=3.5 ? centre * smoothstep(5.8,6.1,d) : 0.;
           // The transverse bars leave a gutter. The stop line is on the
           // right for vehicles travelling towards the junction.
           float bars = band(mod(t+.47,.94)-.47,.242,dt) * band(d-2.8,1.55,dd);
