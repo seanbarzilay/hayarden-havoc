@@ -146,7 +146,7 @@ Custom relays keep a best total and stage times for each code. Replays show how 
 
 ## Menu and activities
 
-Press **Esc** or tap **Menu** during play. Choose **Golden hour** for long shadows or **Moonlight** for a night walk. Turn the active setting off to return to daylight. **Rain** adds overcast skies, falling drops, puddles and rain sounds. Passing vehicles leave tracks and throw up spray. Barks echo off nearby buildings. Listen for changes in the dog’s paw sounds as he moves from pavement to park grass and the lake boardwalk. Rain works at any time of day. In clear weather, shafts of light show through gaps between trees and buildings. Windows along the skyline light up at night. **Dog companion** brings a smaller tricolor dog who follows you on land and reacts when you bark. **Badges** tracks 105 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
+Press **Esc** or tap **Menu** during play. Choose **Golden hour** for long shadows or **Moonlight** for a night walk. Turn the active setting off to return to daylight. **Rain** adds overcast skies, falling drops, puddles and rain sounds. Passing vehicles leave tracks and throw up spray. Barks echo off nearby buildings. Listen for changes in the dog’s paw sounds as he moves from pavement to park grass and the lake boardwalk. Rain works at any time of day. In clear weather, shafts of light show through gaps between trees and buildings. Windows along the skyline light up at night. **Dog companion** brings a smaller tricolor dog who follows you on land and reacts when you bark. **Badges** tracks 125 challenges and your landmark count. Pick a collar color in **Play**. Three are available immediately, four unlock as you earn badges, and defeating Mother Goose unlocks Lake Gold. The game saves badges, visits, preferences and records locally when the browser allows storage.
 
 **Photo mode** freezes the action. Drag or use the arrow keys to orbit, zoom with the slider or wheel and use **Turn around** for the opposite view. Toggle **Look here** to have him turn toward the camera with a slight head tilt. Toggle it again to restore his original pose. Zoom all the way in for a portrait. **Save PNG** captures the street and dog with attribution. The grid and controls stay out of the photo. Pedestrians standing between the lens and the dog are hidden for that shot.
 
@@ -168,9 +168,9 @@ Tap the clock to see course options. Visiting another destination ends the curre
 
 ## Stats & weapons
 
-Choose **Stats & weapons** on the title screen, press **I** in play or tap the level under the life bar. The character screen pauses the action. Choose from 54 weapons and compare reach, stamina cost, damage and attack time. Wild Fangs, Bronze Sword and Reed Bow are available immediately. The last weapon unlocks at level 16.
+Choose **Stats & weapons** on the title screen, press **I** in play or tap the level under the life bar. The character screen pauses the action. Choose from 60 weapons and compare reach, stamina cost, damage and attack time. Wild Fangs, Bronze Sword and Reed Bow are available immediately. The last weapon unlocks at level 17.
 
-Gain 25 XP for a street enemy, 55 XP for an elite and 30 XP the first time you clear each mission. Bosses award 125–475 XP and finishing Fifteen Crowns adds 200 more. Each level up to 30 gives one point to spend. Refund all points for free to try another build.
+Gain 25 XP for a street enemy, 55 XP for an elite and 30 XP the first time you clear each mission. Bosses award 125–525 XP and finishing Seventeen Crowns adds 200 more. Each level up to 30 gives one point to spend. Refund all points for free to try another build.
 
 | Attribute | Each point adds |
 | --- | --- |
@@ -181,7 +181,7 @@ Gain 25 XP for a street enemy, 55 XP for an elite and 30 XP the first time you c
 
 Each attribute accepts up to ten points. Enemy life and damage increase with your level. Your character, equipment, contracts and records save in this browser when storage is available.
 
-The dog carries 48 weapons in his mouth. He plants his paws before a swing, lunges into a bite and recoils after a shot. Jaw closure and the end of a thrust line up with the hit. The bow, crossbow, sling, orb and Sun Disc keep their separate mounts.
+The dog carries 54 weapons in his mouth. He plants his paws before a swing, lunges into a bite and recoils after a shot. Jaw closure and the end of a thrust line up with the hit. The bow, crossbow, sling, orb and Sun Disc keep their separate mounts.
 
 **F**, left click or the touch attack button uses your equipped weapon in Free roam and boss battles. Try the Gate Shield to block during a bash, the Sun Disc to hit on the way back, or the Ember Staff to charge a bolt with a bark. Weapon descriptions explain each special move. Timed games and missions retain their usual bite controls.
 
@@ -191,32 +191,38 @@ The dog carries 48 weapons in his mouth. He plants his paws before a swing, lung
 | Glass Rapier | 2 | Time a perfect dodge, then thrust for triple damage. |
 | Skipper Knife | 2 | Land a cut, then dodge within 1.2 seconds without spending stamina. |
 | Tempo Cutlass | 2 | Land cuts 0.75–1.25 seconds apart to double their damage. |
+| Sunrise Glaive | 3 | Open with a wide sweep for double damage against each enemy above 75% life. |
 | Anchor Hook | 3 | Pull wildlife into reach. Hit again within two metres for double damage. |
 | Wayfarer Khopesh | 3 | Travel seven metres to charge a double-damage swing that costs no stamina. |
 | Bloodstone Maul | 4 | Hit back within two seconds to recover half the health you just lost. |
 | Mosaic Spear | 4 | Alternate hits closer and farther than 2.5 metres for double damage. |
 | Cobalt Buckler | 4 | Block up to half of each incoming blow at two stamina per point of damage blocked. |
+| Bellows Blaster | 5 | Push enemies back in a cone. Get within two metres for triple damage. |
 | Silk Parasol | 5 | Catch an incoming attack just as you open the parasol to regain 25 stamina. |
 | Reef Pike | 5 | Thrust as the enemy winds up for triple damage, even through a boss guard. |
 | Briar Mine | 6 | Plant a seed and lure enemies into its blast after 0.9 seconds. |
 | Thistle Cannon | 6 | Fire three shots, then bark to reload instantly or wait 1.8 seconds. |
 | Mastic Flask | 6 | Bark to place a three-metre pool of resin. It pulses four times in three seconds. |
+| Copper Tonfa | 7 | Bank up to three hits. Taking damage releases a four-metre shockwave for 23 damage per charge. |
 | Brass Auger | 7 | Keep landing hits to double your attack speed. |
 | Jade Rattle | 7 | Land four hits to ward off the next blow automatically. |
 | Echo Conch | 8 | Store up to three hits, then bark to release a seven-metre wave. |
 | Firefly Rod | 8 | Dodge to release three pulses that hit enemies within four metres as you move. |
 | Saffron Censer | 9 | Land a hit and stay in the circle for three seconds to recover up to 20 life. It recharges in eight seconds. |
 | Watchtower Carbine | 9 | Stand still for one second to double the damage of a piercing shot. |
+| Jackal Dirk | 10 | Heal with a biscuit to make your next three hits deal double damage without spending stamina. |
 | Howl Totem | 10 | Bark, then land a hit for double damage and another bark. |
 | Prism Fork | 11 | Spend 10–40 stamina to send a piercing bolt through enemies in a line. |
 | Sunstroke Pistol | 11 | Each shot hits harder. After four shots, jump to vent the heat or wait two seconds. |
 | Dusk Hourglass | 12 | Land the first pulse, then move to aim its stronger echo. |
 | Gyro Axe | 12 | Land a hit and steer the next three spins through nearby enemies. |
 | Orchard Crook | 12 | Land five hits to grow a biscuit. Carry up to three. |
+| Thunder Reel | 13 | Dodge to plant or move a trap. Bark to deal 78 damage within four metres of it. |
 | Eclipse Dial | 13 | Catch enemies in a ring between 2 and 5.8 metres away. |
 | Frost Mirror | 14 | Start a swing as a blow lands to block it and reflect twice its damage within six metres. |
 | Fault Maul | 15 | Slam the ground to send three eruptions forward up to 7.6 metres. |
 | Comet Pick | 16 | Bark and jump in either order to charge a triple-damage hit. A paddle counts as a jump. |
+| Solstice Staff | 17 | Alternate between four seconds of double damage and four seconds of healing nine life per hit. |
 
 ## Boss hunts and wildlife contracts
 
@@ -239,8 +245,10 @@ Choose **Boss hunts** from the title, Play menu or Objectives. Pick a portrait f
 | Glasswing Moth | Lantern Garden | Celesta and strings in a waltz | Keep moving as the buds track you. Get clear of the pink circles before they burst. |
 | Basalt Rhino | Basalt Yard | Brass, heavy percussion and violas | Jump clear of the orange tiles. The pattern reverses below half life. |
 | Aurora Ray | Aurora Terrace | Harp, cello and high strings | Strafe into the green lanes each time the bands change sides. |
+| Vermilion Crane | Bell Pavilion | Bells, flute and strings | Jump on the chime, then land and stand still. Jump again below half life. |
+| Eclipse Lynx | Eclipse Gate | Hand drums and low strings | Move into a green gap between the claws. Below half life the gaps rotate for a second strike. |
 
-The quarry, ruins, apiary, ridge, wind court, foundry, grove, wharf, observatory, mill, lantern garden, basalt yard and aurora terrace are fictional arenas connected to the neighborhood streets. The Stag, Owl, Moth and Ray fights switch to moonlight and restore your chosen lighting when you leave. The Leviathan fight takes place on the lake inside a ring of floating buoys.
+The quarry, ruins, apiary, ridge, wind court, foundry, grove, wharf, observatory, mill, lantern garden, basalt yard, aurora terrace, bell pavilion and eclipse gate are fictional arenas connected to the neighborhood streets. The Stag, Owl, Moth, Ray and Lynx fights switch to moonlight and restore your chosen lighting when you leave. The Leviathan fight takes place on the lake inside a ring of floating buoys.
 
 The camera locks onto the boss. Use **A/D** to circle and **W/S** to close the gap or back off. The stick does both on touchscreens. Watch the red ground markings before the attack lands.
 
@@ -250,19 +258,21 @@ The camera locks onto the boss. Use **A/D** to circle and **W/S** to close the g
 - Each boss changes attacks at half life. Each fight has its own original music. The score changes at half life, with a second movement for Mother Goose and a faster reprise for each of the other bosses. **Boss music** on the hunt screen controls it separately from the main mute button.
 - **Retry** restarts the fight. **Menu → Leave arena** returns you to the arena entrance. Defeat Mother Goose to unlock the Lake Gold collar. Each boss has a separate badge for winning without using a biscuit.
 
-**Fifteen Crowns** challenges you to win all fifteen fights in order. Carry over your life and biscuits, recovering up to 25 life and one biscuit after each victory. The game saves your best times after four, six, seven, nine, eleven, thirteen and fifteen wins, including records from earlier versions. Defeat restarts the rush from the first boss.
+**Seventeen Crowns** challenges you to win all seventeen fights in order. Carry over your life and biscuits, recovering up to 25 life and one biscuit after each victory. The game saves your best times after four, six, seven, nine, eleven, thirteen, fifteen and seventeen wins, including records from earlier versions. Defeat restarts the rush from the first boss.
 
-Open **Wildlife contracts** to travel near any of 48 species. Run under the Caracal’s leap, jump the Eurasian Badger’s earth wave or the Starred Agama’s tail sweep, and sidestep the Mountain Gazelle’s kick. Back away from the Spur-winged Lapwing’s dive. Stay close to the Marbled Polecat to avoid its spray. Back away from the Striped Hyena’s second snap and the White Stork’s three strikes. Sidestep the Arabian Oryx’s horns or the Deathstalker’s venom. Jump the Cape Hare’s zigzag kicks and get close under the Indian Peafowl’s fan.
+Open **Wildlife contracts** to travel near any of 54 species. Run under the Caracal’s leap, jump the Eurasian Badger’s earth wave or the Starred Agama’s tail sweep, and sidestep the Mountain Gazelle’s kick. Back away from the Spur-winged Lapwing’s dive. Stay close to the Marbled Polecat to avoid its spray. Back away from the Striped Hyena’s second snap and the White Stork’s three strikes. Sidestep the Arabian Oryx’s horns or the Deathstalker’s venom. Jump the Cape Hare’s zigzag kicks and get close under the Indian Peafowl’s fan.
 
 Jump the Eurasian Otter’s slide. Back away from the Greater Flamingo’s kick and the Fennec Fox’s flanking pounce. Sidestep both dives from the Peregrine Falcon, run forward under the Rose-ringed Parakeet’s seeds or move diagonally to escape the Fire Salamander’s venom.
 
 Jump over the Coypu’s rush and back away from the Great White Pelican’s bill. Sidestep the Greater Egyptian Jerboa’s three landings. Run under the European Roller’s dive, retreat from the Emperor Dragonfly’s spiral and cut diagonally through the Desert Monitor’s spray.
 
+The six Safari contracts each have three encounter sites. Back away from the Red Panda’s claws, sidestep both Ring-tailed Lemur pounces and dodge the Plains Zebra’s double kick from the side. Jump the Grey Crowned Crane’s low wing sweep, sidestep the Nine-banded Armadillo’s roll and close in under the Malayan Tapir’s water jets.
+
 The arrow points toward your target. Watch for a warning ring or lane, then attack, bark or land a jump nearby. Each enemy you drive away restores life and gives a biscuit if you have fewer than three. These supplies are separate from the 20 collectible treats. Life gradually returns out of combat. Respawning after a wildlife defeat returns you to the shops at #94. Wildlife pauses during missions, time trials and boss battles.
 
 ## Exploring the neighborhood
 
-Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 77 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
+Choose **Play** for a 60-second round or **Free roam** to explore without a timer. In Free roam, use **Jump to…** to visit any of 79 locations. **Start round** returns to #94 and resets the score for a timed game. Free roam scores do not count toward your best round.
 
 The minimap keeps north at the top. Use **Zoom in** on the full map to center on your pin or your dog. The gold arrow shows which way the dog faces. Press **M** to pause, then pick a place or tap a street. Visited places have blue-gray dots and check marks in the list. Pick **Nearest unvisited place** to work toward the City guide badge. The mint marker shows the direction and straight-line distance to your waypoint. In Free roam you can also choose **Jump here** for a named destination.
 
@@ -298,6 +308,8 @@ The player dog uses a sculpted head with a separate animated jaw, folded ears an
 On supported GPUs, an HDR pass uses scene depth to darken contacts between nearby surfaces. A final pass adds a soft glow to highlights and applies tone mapping. The title camera and photo mode soften the background. Touch devices use smaller shadow maps and fewer depth samples.
 
 The implementation draws on the Three.js guides to [physically based materials](https://threejs.org/docs/pages/MeshStandardMaterial.html), [filtered environment maps](https://threejs.org/docs/pages/PMREMGenerator.html) and [post-processing](https://threejs.org/manual/pages/post-processing.html), plus McGuire, Mara and Luebke’s [Scalable Ambient Obscurance](https://research.nvidia.com/publication/2012-06_scalable-ambient-obscurance).
+
+On a clear day in Free roam, choose **Jump to… → Lake swim** to see swifts banking over the water. At golden hour and in moonlight, fireflies drift above the taller grass and rise out of the dog’s way. Rain and reduced motion hide both effects.
 
 Golden hour lowers the sun and warms the sky, fog and direct light. Moonlight brings out stars, lit apartment windows and pools of light under streetlamps. On supported GPUs, headlights sweep over nearby surfaces as traffic turns. On supported GPUs, puddles and the lake reflect nearby objects using the scene depth buffer. Reflections fade at the edges of the screen. The lake also uses distance to the shore to tint the shallows, with overlapping wind ripples and rain rings.
 

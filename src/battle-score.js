@@ -15,7 +15,9 @@ const themes = {
   boar: { file: "boar", accent: 15.97 },
   moth: { file: "moth", accent: 11.97 },
   rhino: { file: "rhino", accent: 19.97 },
-  ray: { file: "ray", accent: 15.97 }
+  ray: { file: "ray", accent: 15.97 },
+  crane: { file: "crane", accent: 19.97 },
+  lynx: { file: "lynx", accent: 15.97 }
 };
 export function createBattleScore(context, output) {
   let theme = themes.goose, clip, loading, voice, phase = 0, elapsed = 0, muted = false;

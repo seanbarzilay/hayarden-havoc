@@ -3,6 +3,7 @@
 import { Ar as Standard, Le as Geometry, se as Attribute, lr as Instances,
   en as DoubleSide } from "./three.js";
 import { meadow } from "./meadow.js";
+import { fireflies } from "./park-life.js";
 
 const moisture = `
   uniform sampler2D turfNoise;
@@ -164,6 +165,7 @@ export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog
   let last=wind.value;
   const geometry=tuftGeometry(),mat=shootMaterial(noise,wind,dog,trail,range);
   const updateFlowers=meadow(scene,wind,dog,range,compact);
+  const updateLights=fireflies(scene,wind,dog,range,compact);
   const cover=parkCover(map),pool=[],radius=Math.ceil(range/side),slots=radius*2+1;
   const reach=[1,.71,.48],amount=[capacity/8,capacity/4,capacity*5/8];
   // Only generate blades where there is turf. In the smaller gardens the
@@ -224,7 +226,7 @@ export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog
     scene.add(tile);
     return tile;
   }
-  return camera=>{
+  return (camera,active)=>{
     // A short wake springs back after a stride. Skip it across teleports,
     // when airborne or with reduced motion (the breeze clock is paused).
     const dt=wind.value-last;
@@ -254,5 +256,6 @@ export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog
       tile.visible=tile.count>0;
     }
     if(changed)updateFlowers(pool);
+    updateLights(pool,changed,active);
   };
 }
