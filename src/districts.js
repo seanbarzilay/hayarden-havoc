@@ -5,6 +5,7 @@ import {districtBlocks} from "./district-blocks.js";
 import {districtRoads} from "./district-roads.js";
 import {districtFurniture} from "./district-furniture.js";
 import {districtLife,parkedSurface} from "./district-life.js";
+import {courtyardField, courtyardSurface, gardenTrees, plantedBeds} from "./courtyards.js";
 import {districtTrees} from "./district-trees.js";
 
 // Index the geometry in metres, independent of the streamed drawing batches.
@@ -40,8 +41,51 @@ function distance2(x,z,ax,az,dx,dz,inv){
   return (u-dx*f)**2+(v-dz*f)**2;
 }
 
+export const streetCourtRadius=court=>court.r+6.5;
+
+// The district extract includes a 26 m backdrop outside its roads. At the
+// edge of the old map that strip can extend right through a fighting ring.
+// Cut the near wall back to a tangent, keeping the street-facing side of
+// the lot. Do this before indexing so the atlas, collision and both levels
+// of building detail agree about the opening.
+function courtSetback(points,courts){
+  if(!courts.length)return points;
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+  const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs);
+  for(const court of courts){
+    const {x,z}=court, radius=streetCourtRadius(court)+1;
+    if(x<left-radius || x>right+radius || z<top-radius || z>bottom+radius)continue;
+    if(inside(points,x,z))return null;
+    let nearest=radius, nx, nz;
+    for(let i=0,j=points.length-1;i<points.length;j=i++){
+      const [a,b]=points[j], dx=points[i][0]-a,dz=points[i][1]-b;
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+      const u=a+t*dx-x,v=b+t*dz-z,d=Math.hypot(u,v);
+      if(d<1e-6)return null;
+      if(d<nearest){nearest=d;nx=u/d;nz=v/d;}
+    }
+    if(nearest>=radius)continue;
+    const gap=([u,v])=>(u-x)*nx+(v-z)*nz-radius;
+    const kept=[];
+    for(let i=0,j=points.length-1;i<points.length;j=i++){
+      const a=points[j],b=points[i],p=gap(a),q=gap(b);
+      if(p*q<0){
+        const t=p/(p-q);
+        kept.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+      }
+      if(q>=0)kept.push(b);
+    }
+    // A leftover strip can't support a building.
+    if(kept.length<3 || !kept.some(p=>gap(p)>=5))return null;
+    points=kept;
+  }
+  return points;
+}
+
 export function indexDistricts(data,courts=[]){
   const {places,tiles}=data;
+  const streetCourts=courts.filter(c=>c.street);
+  const districtCourts=courts.filter(c=>!c.street);
   // Clear the approaches too. A pedestrian can cut across the court even
   // if both ends of the walking segment are outside the boundary.
   const clear=([x,z])=>courts.every(c=>(x-c.x)**2+(z-c.z)**2>(c.r+7)**2);
@@ -51,7 +95,11 @@ export function indexDistricts(data,courts=[]){
   });
   const trees=data.trees.filter(clear);
   const roads=data.roads.map(([name,kind,width,points])=>({name,kind,width,points}));
-  const blocks=data.blocks.map(([points,floors,seed])=>({points,floors,seed,...data.architecture?.[seed],...survey[seed]}));
+  const blocks=[];
+  for(const [footprint,floors,seed] of data.blocks){
+    const points=courtSetback(footprint,streetCourts);
+    if(points)blocks.push({points,floors,seed,...data.architecture?.[seed],...survey[seed]});
+  }
   const parks=data.parks.map(([points])=>points);
   const cars=data.cars.filter(clear).map(([x,z,yaw,seed])=>({x,z,yaw,seed}));
   const props=data.props.filter(clear).map(([x,z,yaw,type,seed])=>({x,z,yaw,type,seed}));
@@ -117,7 +165,8 @@ export function indexDistricts(data,courts=[]){
     }
   }
   function height(x,z){
-    for(const c of courts)if((x-c.x)**2+(z-c.z)**2<=c.r*c.r)return .10;
+    // The older street courts already have a deck in the core terrain.
+    for(const c of districtCourts)if((x-c.x)**2+(z-c.z)**2<=c.r*c.r)return .10;
     let floor=0;
     for(const s of lanes.get(x,z)){
       const d=distance2(x,z,s.x,s.z,s.dx,s.dz,s.inv);
@@ -157,20 +206,25 @@ function floor(scene,shapes,y,material,scale){
   mesh.receiveShadow=true;
   scene.add(mesh);
 }
-export function renderDistricts(scene,map,compact,asphalt,pavers,yard,grass){
-  floor(scene,map.tiles.map(([x,z,u,v])=>[[[x,z],[u,z],[u,v],[x,v]],[0,1,2,0,2,3]]),.08,yard,3.7);
+export function renderDistricts(scene,map,compact,asphalt,pavers,yard,grass,noise,storefrontLights){
+  const field=courtyardField(map);
+  const gardens=courtyardSurface(field,yard,grass,noise);
+  const plants=plantedBeds(scene,map,field,compact);
+  floor(scene,map.tiles.map(([x,z,u,v])=>[[[x,z],[u,z],[u,v],[x,v]],[0,1,2,0,2,3]]),.08,gardens,3.7);
   floor(scene,map.surfaces,.086,grass,3.75);
-  const streets=districtRoads(scene,map.roads,compact,asphalt,pavers);
-  const blocks=districtBlocks(scene,map.blocks,compact,map.roads);
-  const furniture=districtFurniture(scene,map.props,compact);
-  const trees=districtTrees(scene,map.trees,compact);
+  const streets=districtRoads(scene,map.roads,compact,asphalt,pavers,noise);
+  // Reuse the streamed plaster scan, including its low-resolution preview.
+  const blocks=districtBlocks(scene,map.blocks,compact,map.roads,yard.map,storefrontLights);
+  const furniture=districtFurniture(scene,map.props,compact,map);
+  const trees=districtTrees(scene,map.trees.concat(gardenTrees(map,field)),compact);
   const activity=districtLife(scene,map.cars,map.walks,compact,map);
-  return (eye,time,reduced,dog,threat)=>{
+  return (eye,time,reduced,dog,threat,sight)=>{
     const night=!!scene.userData.night;
     streets(eye,night);
     blocks(eye,night);
     trees(eye,night);
+    plants(eye);
     furniture(eye,night);
-    activity(eye,night,time,reduced,dog,threat);
+    activity(eye,night,time,reduced,dog,threat,sight);
   };
 }

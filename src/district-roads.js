@@ -1,3 +1,5 @@
+import { wetDistrictPavement } from "./rain.js";
+import { roadField, asphaltScan, asphaltNormal } from "./pavement.js";
 import { Ar as Standard, Le as Geometry, se as Attribute, de as Mesh } from "./three.js";
 
 const paths = new Set(["path", "footway", "steps", "cycleway"]);
@@ -6,7 +8,7 @@ const cellSize = 32;
 
 // Use the same world projection on both ways through a junction. Tire polish,
 // traffic paint and curb blocks use metres along and across the way instead.
-function streetMaterial(asphalt, pavers, compact) {
+function streetMaterial(asphalt, pavers, compact, noise) {
   const material = new Standard({
     map: asphalt.map, normalMap: compact ? null : asphalt.normalMap, roughness: .95,
     polygonOffset: true, polygonOffsetUnits: -2
@@ -16,6 +18,7 @@ function streetMaterial(asphalt, pavers, compact) {
   material.onBeforeCompile = shader => {
     shader.uniforms.paving = { value: pavers.map };
     shader.uniforms.pavingNormal = { value: pavers.normalMap };
+    shader.uniforms.streetNoise = { value: noise };
     shader.vertexShader = "attribute vec4 street; varying vec4 vStreet;\n" +
       shader.vertexShader.replace("#include <uv_vertex>", `
         #include <uv_vertex>
@@ -23,6 +26,7 @@ function streetMaterial(asphalt, pavers, compact) {
       `);
     shader.fragmentShader = `
       varying vec4 vStreet;
+      uniform sampler2D streetNoise;
       uniform sampler2D paving;
       uniform sampler2D pavingNormal;
       float band(float d, float halfWidth, float aa) {
@@ -32,9 +36,13 @@ function streetMaterial(asphalt, pavers, compact) {
       float s = vStreet.x, t = vStreet.y, radius = vStreet.z;
       float ds = max(.007, .55*fwidth(s)), dt = max(.007, .55*fwidth(t));
       vec2 stoneUV = vMapUv * (4.4 / 2.12);
-      vec3 aggregate = texture2D(map, vMapUv).rgb;
-      float grit = clamp(aggregate.g * 6., .22, 1.35);
-      float stain = texture2D(map, vMapUv * .147 + .33).g;
+      vec2 p = vMapUv * vec2(4.4,-4.4);
+      ${roadField}
+      ${asphaltScan}
+      float speckle = texture2D(streetNoise,p*.264+district.gb*.33).r-.5;
+      float grit = clamp(aggregate.g * 5.7 + speckle*.56, .22, 1.35);
+      float stain = .2 + .32*district.b + .32*mottling.b;
+      float scuff = 0.;
       if (radius > 0.) {
         // Positive distance from the junction lip. At a junction both
         // directions meet the same unpainted surface.
@@ -43,9 +51,14 @@ function streetMaterial(asphalt, pavers, compact) {
         float dd = max(.007,.55*fwidth(d));
         float lane = radius >= 5.8 ? radius*.5 : radius;
         float tracks = abs(mod(t, lane) - lane*.5);
-        float polish = band(tracks-.79, .22, .24+dt);
-        vec3 tar = aggregate * vec3(.67,.71,.78) * (.86+stain*1.55);
-        tar *= 1. - nearRoad * (.103*polish + .46*exp(-max(edge,0.)*5.));
+        float polish = band(tracks-.79 + .08*district.r, .22, .24+dt);
+        vec3 tar = aggregate * vec3(.65,.675,.708) * (.94+stain*.85+speckle*.22);
+        float gutter = exp(-max(edge,0.)*4.6);
+        float sand = (1.-smoothstep(.0,.52,edge+.26*mottling.g))*(.65+.65*speckle);
+        scuff = nearRoad*polish*(.93+.45*mottling.a);
+        tar *= 1. - .165*scuff;
+        tar = mix(tar,vec3(.25,.195,.125)*grit,nearRoad*.53*sand);
+        tar *= 1. - nearRoad*.53*gutter;
         float paint = 0.;
         if (radius >= 2.85) {
           float dash = band(mod(s, 6.)-3., 1.27, ds);
@@ -64,8 +77,9 @@ function streetMaterial(asphalt, pavers, compact) {
             paint = max(paint,max(shaft,head));
           }
         }
-        vec3 ivory = vec3(.74,.71,.625)*(.72+grit*.33);
-        diffuseColor.rgb = mix(tar,ivory,paint*(.58+.29*grit));
+        vec3 ivory = vec3(.74,.71,.625)*(.69+grit*.36);
+        float flake = smoothstep(.19,.58,grit-.2*scuff-.13*mottling.g);
+        diffuseColor.rgb = mix(tar,ivory,paint*flake*(.64+.21*grit-.16*scuff));
       } else if (radius == 0.) {
         // Vertical concrete fascia around the outer pavement edge.
         diffuseColor.rgb = vec3(.24,.21,.18)*(.65+.35*grit);
@@ -80,20 +94,28 @@ function streetMaterial(asphalt, pavers, compact) {
           vec3 curb = vec3(.42,.395,.335);
           if (radius > -2.5) curb = mix(vec3(.64,.60,.51),
             radius > -1.5 ? vec3(.54,.055,.032) : vec3(.035,.155,.39),block);
-          curb *= (.58+.5*grit) * (1.-.36*band(mod(s+.46,.92)-.46,.01,ds));
-          slab *= .84 + .32*stain;
+          float joint = band(mod(s+.46,.92)-.46,.011,ds);
+          float chip = 1.-smoothstep(.19,.54,grit + .15*district.r);
+          curb = mix(curb,vec3(.32,.281,.235),chip*.8);
+          curb *= (.59+.44*grit) * (1.-.46*joint);
+          slab *= (.77 + .75*stain + .14*speckle) * (1.-.24*band(t-.20,.016,dt));
           slab = mix(slab,curb,1.-smoothstep(.19-dt,.19+dt,t));
         }
         diffuseColor.rgb = slab;
       }
     `).replace("#include <normal_fragment_maps>", `
       #ifdef USE_NORMALMAP
-        vec3 grain = vStreet.z < 0. && vStreet.z > -5.5 && vStreet.y > .195
-          ? texture2D(pavingNormal, stoneUV).xyz : texture2D(normalMap, vNormalMapUv).xyz;
-        grain = grain*2.-1.;
+        ${asphaltNormal}
+        if (vStreet.z < 0. && vStreet.z > -5.5 && vStreet.y > .195)
+          grain = texture2D(pavingNormal,stoneUV).xyz * 2.-1.;
         grain.xy *= normalScale;
         normal = normalize(tbn * grain);
       #endif
+    `);
+    wetDistrictPavement(shader);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
+      #include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor-.165*scuff+.09*mottling.b, .53, 1.);
     `);
   };
   return material;
@@ -206,9 +228,9 @@ function segments(roads) {
   return all;
 }
 
-export function districtRoads(scene, roads, compact, asphalt, pavers) {
+export function districtRoads(scene, roads, compact, asphalt, pavers, noise) {
   const tiles = new Map(), blockers = new Map(), all = segments(roads);
-  const material = streetMaterial(asphalt,pavers,compact);
+  const material = streetMaterial(asphalt,pavers,compact,noise);
   for (const seg of all) if (!seg.path) cells(seg.bounds, key=>{
     if (!blockers.has(key)) blockers.set(key,[]);
     blockers.get(key).push(seg);

@@ -4,8 +4,9 @@ const arrays = { Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uin
 export async function download(url) {
   for (let pause = 500; ; pause *= 2) {
     try {
-      // Only the main pack changed when destination boards became swappable.
-      const response = await fetch(url + (url.endsWith("/street.pack") ? "?v=5" : "?v=4"));
+      // Match the head preload in index.html. Keep streamed cells and texture
+      // sheets on the same revision as their geometry and atlas layouts.
+      const response = await fetch(url + (url.endsWith("/street.pack") ? "?v=6" : "?v=5"));
       if (!response.ok) throw Error(`${url}: ${response.status}`);
       return response;
     } catch (error) {

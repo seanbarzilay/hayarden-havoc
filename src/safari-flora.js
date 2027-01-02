@@ -1,6 +1,7 @@
 import { Le as Geometry, se as Attribute, P as Vector, Zt as Color, Be as Transform,
   lr as Instances, Ar as Standard, On as Basic, en as DoubleSide, tn as Texture,
   Je as SRGB } from "./three.js";
+import {paintSpray,paintBark,plantModel,treeCrown,shadeCanopy} from "./district-trees.js";
 
 const {cos,sin,PI,sqrt}=Math;
 const turn=PI*2, spiral=PI*(3-sqrt(5));
@@ -36,28 +37,8 @@ function atlas(){
     c.quadraticCurveTo(x+dx*.4-a*.65,y+dy*.4-b*.65,x,y);c.fill();
     stroke(x,y,x+dx*.42+a*.23,y+dy*.42+b*.23,x+dx*.87,y+dy*.87,w*.14,"#fcf7ba61");
   }
-  // Bipinnate sprays grow out from a fork. Gum leaves hang in loose
-  // sickles, with the twig entering from the top of the patch.
-  for(const hanging of [false,true]){
-    const palette=hanging?["#354b3e","#476856","#628261","#829c74","#b4bf89"]:
-      ["#35451c","#526325","#718536","#92a345","#bbc966"];
-    const cx=hanging?768:256;
-    for(let i=0;i<36;i++){
-      const a=i*spiral,r=sqrt(rand()),x=cx+154*r*cos(a),y=198+115*r*sin(a);
-      stroke(cx,hanging?85:366,(x+cx)/2,y-42,x,y,2.3,"#746242");
-      const light=rand()*1.9+(1-y/448)*1.25;
-      for(let j=0;j<7;j++){
-        const b=j*spiral+rand(),dx=cos(b)*42,dy=sin(b)*32;
-        stroke(x,y,x+dx*.6,y+dy*.35,x+dx,y+dy,1.3,"#63702e");
-        for(let k=0;k<5;k++){
-          const t=(k+1)/5,angle=hanging?PI*.5+dx*.017+rand()-.5:b+(k%2?1:-1)*.98;
-          const length=hanging?23+rand()*27:10+rand()*10;
-          leaf(x+t*dx,y+t*dy,length*cos(angle),length*sin(angle),hanging?5.5:8,
-            palette[Math.floor(light+rand()*1.8)]);
-        }
-      }
-    }
-  }
+  paintSpray(c,thorn,"acacia");
+  paintSpray(c,gum,"gum");
   // Opposite pinnae leave a broken, translucent fringe on the rachis.
   stroke(3,608,470,608,1016,608,9,"#a6ab57");
   for(const side of [-1,1])for(let j=0;j<78;j++){
@@ -82,20 +63,20 @@ function atlas(){
     const x=831+rand()*155,y=781+rand()*158;
     stroke(x,y,x+12,y+6,x+25,y-2,.5+rand(),"#675b4844");
   }
-  c.fillStyle="#c4b5a0";c.fillRect(320,768,248,256);
-  for(let i=0;i<700;i++){
-    const x=329+rand()*225,y=714+rand()*310;
-    stroke(x,y,x+rand()*10-5,y+16,x+rand()*8-4,y+rand()*72,.6+rand()**3*7,
-      ["#57422d59","#fffde678","#76675c4a"][i%3]);
-  }
-  c.fillStyle="#594632";c.fillRect(568,768,260,256);
+  paintBark(c,[320,768,248,256]);
+  c.fillStyle="#62503d";c.fillRect(568,768,260,256);
   // Diamond leaf scars wrap around the stock in staggered rows.
   for(let j=0;j<12;j++)for(let i=0;i<8;i++){
-    const x=579+i*32+(j%2)*16,y=778+20*j;
-    c.fillStyle=j%3?"#8a6e4d":"#9d815e";
-    c.beginPath();c.moveTo(x-15,y);c.lineTo(x,y-9);c.lineTo(x+15,y);c.lineTo(x,y+16);c.fill();
-    stroke(x-13,y,x,y+14,x+13,y,3,"#dabc86");
-    stroke(x-11,y+5,x,y+21,x+11,y+5,3,"#49392b");
+    const x=578+i*32+(j%2)*16+rand()*4,y=776+20*j+rand()*5;
+    const lip=10+rand()*8;
+    c.fillStyle=["#87715a","#75634d","#958062","#796046"][Math.floor(rand()*4)];
+    c.beginPath();c.moveTo(x-15,y);c.lineTo(x,y-9);c.lineTo(x+15,y);c.lineTo(x,y+lip);c.fill();
+    stroke(x-13,y,x,y+lip,x+13,y,1.8+rand(),"#c3a780");
+    stroke(x-11,y+4,x,y+lip+6,x+11,y+4,3,"#3b2f24");
+    for(let k=0;k<7;k++){
+      const u=x+rand()*18-9;
+      stroke(u,y-4,u+1,y,u-2,y+rand()*10,.9,k%2?"#32261c88":"#d7c2978a");
+    }
   }
   const map=new Texture(canvas);
   map.anisotropy=2;
@@ -103,116 +84,8 @@ function atlas(){
   return map;
 }
 
-// Each plant is one indexed mesh. A vertex's flexibility is in metres,
-// independent of its height (a blade bends much more than a tree trunk).
 function model(){
-  const pos=[],norm=[],rgb=[],uv=[],bend=[],index=[],color=new Color();
-  function point(p,n,hex,light,flex=0,tile=plain,u=0,v=0){
-    pos.push(p.x,p.y,p.z);norm.push(n.x,n.y,n.z);
-    color.setHex(hex).multiplyScalar(light);
-    rgb.push(color.r,color.g,color.b);
-    uv.push((tile[0]+tile[2]*u)/1024,1-(tile[1]+tile[3]*v)/1024);
-    bend.push(flex);
-    return bend.length-1;
-  }
-  function join(k,stride){
-    index.push(k-stride-1,k-stride,k-1,k-1,k-stride,k);
-  }
-  // Transport a ring along a crooked bough to keep its joints closed.
-  function stem(path,sides,hex,tile=bark){
-    const u=new Vector(1,0,0),v=new Vector(),n=new Vector();
-    for(let i=0;i<path.length;i++){
-      const [p,r,flex]=path[i],axis=path[Math.min(i+1,path.length-1)][0].clone()
-        .sub(path[Math.max(0,i-1)][0]).normalize();
-      v.crossVectors(axis,u).normalize();u.crossVectors(v,axis);
-      for(let j=0;j<=sides;j++){
-        const a=turn*j/sides;
-        n.copy(u).multiplyScalar(cos(a)).addScaledVector(v,sin(a));
-        const q=p.clone().addScaledVector(n,r*(1+.06*sin(3*a+.35*i)));
-        const light=(p.y<0?.44:.94)+.08*cos(5*a);
-        const texY=tile===scales?i%2:1-i/(path.length-1);
-        const k=point(q,n,hex,light,flex,tile,j/sides,texY);
-        if(i&&j)join(k,sides+1);
-      }
-    }
-  }
-  // Bend each spray around its branch. Light follows the volume of the
-  // crown, so individual sheets don't flash as the camera moves through it.
-  function spray(p,a,w,h,tilt,tile,tint,light,flex,close){
-    const steps=close?2:1;
-    for(let j=0;j<=steps;j++)for(let i=0;i<=steps;i++){
-      const x=i/steps-.5,y=.5-j/steps,bow=close?.24-.58*(x*x+y*y):0;
-      const q=p.clone().add(radial(a,w*x,h*(y*cos(tilt)+bow*sin(tilt))))
-        .add(radial(a+PI/2,h*(y*sin(tilt)-bow*cos(tilt)),0));
-      const n=radial(a,x,.68+y*.57).add(radial(a+PI/2,.28+y*sin(tilt),0)).normalize();
-      const k=point(q,n,tint,light*(.89+.52*y+bow),flex*(1+(tile===umbel?.26:.55)*y),tile,i/steps,j/steps);
-      if(i&&j)join(k,steps+1);
-    }
-  }
-  function blade(p,a,length,height,width,hex,flex,baseFlex=0){
-    const n=radial(a,.72,.69),across=radial(a+PI/2,width,0);
-    for(const t of [0,.55]){
-      const m=p.clone().add(radial(a,length*t*t,height*t*(1.46-.46*t)));
-      for(const side of [-1,1]){
-        const k=point(m.clone().addScaledVector(across,side*(1-t*.6)),n,hex,.54+t,baseFlex+(flex-baseFlex)*t);
-        if(t&&side===1)join(k,2);
-      }
-    }
-    const k=point(p.clone().add(radial(a,length,height)),n,hex,1.35,flex);
-    index.push(k-2,k-1,k);
-  }
-  function finish(){
-    const g=new Geometry();
-    for(const [key,data,size] of [["position",pos,3],["normal",norm,3],["color",rgb,3],["uv",uv,2],["flex",bend,1]])
-      g.setAttribute(key,new Attribute(data,size));
-    g.setIndex(index);
-    return g;
-  }
-  return {point,join,stem,spray,blade,finish};
-}
-
-function crown(hanging,close){
-  const m=model(),rand=stream(hanging?934:218),wood=hanging?0xfff8ee:0x947b68;
-  const root=radial(0,0,-.12),foot=radial(.5,.026,.44);
-  const knee=radial(2,.16,hanging?2.2:1.53),fork=radial(4,.28,hanging?4.5:2.67);
-  m.stem([[root,.35],[foot,.23],[knee,.204],[fork,.148]],close?10:5,wood);
-  if(close)for(let j=0;j<6;j++){
-    const a=j*spiral;
-    m.stem([[radial(a,.12,.51),.083],[radial(a,.28,.085),.102],[radial(a,.68,-.08),.023]],4,wood);
-  }
-  // Low, outstretched arms end in a nearly level umbrella. On a gum,
-  // successively higher forks carry much taller, pendulous leaf clusters.
-  for(let i=0;i<9;i++){
-    const a=i*spiral+.38*rand();
-    const r=(i===8?.48:2.45+rand()*1.57)*(hanging?.61:1);
-    const h=(hanging?5.08+i*.69:4.43+.12*i)+rand()*.57;
-    const base=knee.clone().lerp(fork,Math.min(1,.48+i*.16));
-    const elbow=radial(a-.37*sin(4*i),r*.45,base.y+(h-base.y)*(.33+.13*cos(7*i)));
-    const wrist=radial(a+.13*cos(i*2),r*.78,h-(hanging?1.27:.97)),tip=radial(a,r,h);
-    const side=radial(a-.46,r*.76+.14,h-.34);
-    const spur=wrist.clone().lerp(tip,.68).add(radial(a+PI/2,.43,.05));
-    const w=(hanging?2.54:3.18)+rand()*.62,l=hanging?3.82+.59*sin(i*5):2.13;
-    const tile=hanging?gum:thorn,tone=.69+rand()*.24+.035*i;
-    const tilt=hanging?.32+.33*cos(i*4):.84+.35*sin(i*4);
-    if(close){
-      m.stem([[base,.121],[elbow,.09],[wrist,.051],[tip,.012,.035]],5,wood);
-      m.stem([[elbow,.064],[side.clone().lerp(elbow,.34),.041],[side,.012,.03]],4,wood);
-      m.stem([[wrist,.033],[spur,.01,.04]],3,wood);
-      m.spray(tip,a+.4,w*.87,l,-tilt,tile,0xfffff1,tone,.079,true);
-      m.spray(spur,a+.64,w*.69,l*.76,-.43,tile,0xf3ffde,tone*.76,.052,true);
-      if(hanging){
-        const fringe=side.clone().add(radial(a-.84,.43,-.86));
-        m.spray(fringe,a+.18,w*.59,l*.71,.12,tile,0xe7f7ed,tone*.81,.114,true);
-      }
-    }else{
-      m.stem([[base,.117],[elbow,.09],[tip,.019]],3,wood);
-      m.stem([[elbow,.057],[side,.014]],3,wood);
-    }
-    m.spray(side,a-.6,w*.87,l*.87,tilt,tile,0xf8ffdc,tone*.86,.075,close);
-    m.spray(tip,a+PI/2,w,l,tilt,tile,0xffffff,tone,.083,close);
-    m.spray(tip,a-.18,w*.94,l,-.42,tile,0xf2ffe2,tone,.09,close);
-  }
-  return m.finish();
+  return plantModel({height:1024,bark,scales,plain,umbel,wind:true});
 }
 
 function datePalm(close){
@@ -224,16 +97,16 @@ function datePalm(close){
   for(let i=0;i<41;i++){
     const a=i*spiral+.27*rand(),age=i/40,dry=i>34;
     const reach=(dry?1.26:.92+2.81*sin(age*2.59))*(.87+.25*rand());
-    const lift=2.68-1.85*age+rand()*.54,drop=dry?3.14:3.34*age*age+.42;
+    const lift=2.59-1.85*age+rand()*.78,drop=(dry?3.14:3.34*age*age+.42)*(1+.09*cos(5*i));
     if(!close&&i%3===1)continue;
     const tint=dry?0xffbb69:i>23?0xe7d685:i<8?0xe9ffb7:0xc8ecd9;
     const segments=close?7:3,across=close?2:1;
     for(let j=0;j<=segments;j++){
       const t=j/segments;
       const center=top.clone().add(radial(a,reach*t*(1.36-.36*t),.22-.52*age+lift*t-drop*t*t));
-      const twist=.26*sin(i*17+2*t);
+      const twist=.41*sin(i*17+2*t);
       for(let k=0;k<=across;k++){
-        const s=k/across-.5,width=close?1.06:1.23;
+        const s=k/across-.5,width=(close?1.06:1.23)*(1+.13*cos(4*i)-.18*t*t);
         const p=center.clone().add(radial(a+PI/2,s*width,twist*s-(close?.32*Math.abs(s):0)));
         const n=radial(a,2*drop*t-lift,reach).add(radial(a+PI/2,s*2.4,0)).normalize();
         const id=m.point(p,n,tint,(.75+.46*t)*(1-.32*age),t*t*.14,frond,t,k/across);
@@ -325,8 +198,7 @@ function material(wind){
         float wave=sin(phase-safariTime*1.67)+.32*sin(phase*2.3+safariTime*3.1);
         // Rotate the prevailing breeze into the instance's local frame.
         transformed+=flex*wave*(vec3(.86,0.,.36)*mat3(instanceMatrix));`);
-    shader.fragmentShader=shader.fragmentShader.replace("#include <normal_fragment_begin>",
-      "#include <normal_fragment_begin>\nnormal *= faceDirection;");
+    if(mat.map)shadeCanopy(shader,true);
   };
   return mat;
 }
@@ -347,10 +219,49 @@ function contact(){
   return g;
 }
 
+// Low cropped grasses around the rails. Loose straw, seed husks and
+// small limestone chips break up the fine, hoof-marked dust between tufts.
+function forage(tuft){
+  const m=model(),rand=stream(tuft?336:116);
+  const dry=[0xc8a460,0x977038,0x977848,0xe7c989,0xa49257];
+  if(tuft) for(let j=0;j<3;j++){
+    const root=radial(spiral*j,rand()*.21,-.008);
+    const height=.045+rand()*.14;
+    for(let i=0;i<10;i++){
+      const a=i*spiral+j;
+      m.blade(root.clone().add(radial(a,rand()*.052,0)),a,.032+rand()*.095,height*(.54+rand()*.6),
+        .0058,i<3?0x8a883c:dry[i%5],.012);
+    }
+  }
+  for(let i=0;i<(tuft?6:11);i++){
+    const a=turn*rand(),along=a+.81*rand(),p=radial(a,.49*sqrt(rand()),.003);
+    const length=.042+rand()*.15;
+    for(let j=0;j<=2;j++)for(const s of [-1,1]){
+      const q=p.clone().add(radial(along,j*length/2,j===1?.006:0)).add(radial(along+PI/2,s*.0038,0));
+      const k=m.point(q,radial(along,.14,.99),dry[i%5],j===1?1.07:.65);
+      if(j && s===1)m.join(k,2);
+    }
+  }
+  if(!tuft)for(let j=0;j<3;j++){
+    const p=radial(j*spiral,.026+rand()*.33,0);
+    const size=.012+rand()**3*.062,tint=[0xd6b489,0x8c7155,0xb0a38e][j];
+    for(const [y,r] of [[-.24,1],[.39,.75],[.63,.02]]){
+      for(let i=0;i<=5;i++){
+        const a=i*turn/5,q=p.clone().add(radial(a,r*size*(1+.19*sin(3*a)),size*y));
+        q.x=p.x+.73*(q.x-p.x)+size*.23*y;
+        const k=m.point(q,radial(a,r,y+.29).normalize(),tint,.58+.74*y,0,stone,i/5,.7-y);
+        if(i && y>0)m.join(k,6);
+      }
+    }
+  }
+  return m.finish();
+}
+
 function shape(kind,close){
   switch(kind){
-    case "acacia":return crown(false,close);
-    case "gum":return crown(true,close);
+    case "stubble":case "chaff":return forage(kind==="stubble");
+    case "acacia":return treeCrown(model(),kind,close,thorn,true);
+    case "gum":return treeCrown(model(),kind,close,gum,true);
     case "palm":return datePalm(close);
     case "reed":return marsh(close);
     default:return scrub(kind,close);
@@ -367,16 +278,19 @@ export function safariFlora(scene,sites,compact){
     const rand=stream(seed);
     const kind=type==="scrub"?["bush","stone","tuft"][Math.floor(rand()*3)]:type;
     const tree=kind==="acacia"||kind==="gum"||kind==="palm";
-    if(!groups.has(kind))groups.set(kind,{kind,tree,plants:[]});
+    const small=kind==="chaff" || kind==="stubble";
+    if(!groups.has(kind))groups.set(kind,{kind,tree,small,plants:[]});
     const size=.8+.42*rand(),width=size*(.9+.22*rand());
-    const radius=tree?1.63:kind==="tuft"?.75:1.14;
-    pose.rotation.y=turn*rand();
-    pose.position.set(x,.08,z);
+    const radius=small?.246:kind==="acacia"?2.12:tree?1.74:kind==="tuft"?.75:1.14;
+    const yaw=turn*rand();
+    pose.position.set(x,small?.088:.08,z);
     pose.scale.set(width,size*(.87+.28*rand()),width*(.84+.32*rand()));
+    color.setHex([0xf4ffdc,0xffedbd,0xe1f2ff,0xfff8ea][Math.floor(rand()*4)]).multiplyScalar(.84+.35*rand());
+    pose.rotation.set(tree?(rand()-.5)*.15:0,yaw,tree?(rand()-.5)*.12:0);
     pose.updateMatrix();
     const matrix=pose.matrix.clone();
-    pose.position.y=.086;pose.scale.multiplyScalar(radius);pose.updateMatrix();
-    color.setHex([0xf4ffdc,0xffedbd,0xe1f2ff,0xfff8ea][Math.floor(rand()*4)]).multiplyScalar(.84+.35*rand());
+    pose.rotation.set(0,yaw,0);
+    pose.position.y=small?.089:.086;pose.scale.multiplyScalar(radius);pose.updateMatrix();
     groups.get(kind).plants.push({x,z,matrix,tint:color.clone(),shadow:pose.matrix.clone()});
   }
   // Pack only visible sites into two persistent buffers per species.
@@ -384,7 +298,8 @@ export function safariFlora(scene,sites,compact){
   function batch(group,close){
     const mesh=new Instances(shape(group.kind,close),foliage??=material(wind),group.plants.length);
     mesh.name="Safari "+group.kind+(close?" near":" far");
-    mesh.castShadow=mesh.receiveShadow=close;
+    mesh.receiveShadow=close;mesh.castShadow=close&&!group.small;
+    if(close&&group.tree)mesh.layers.enable(1);
     return mesh;
   }
   function display(mesh,count){
@@ -406,17 +321,17 @@ export function safariFlora(scene,sites,compact){
     shade.opacity=night?.48:.74;
     let shadowCount=0;
     for(const group of groups.values()){
-      const near=group.tree?(compact?48:78):(compact?26:44);
-      const far=(group.tree?(compact?238:345):(compact?91:143))*(night?.74:1);
+      const near=group.small?(compact?14:24):group.tree?(compact?48:78):(compact?26:44);
+      const far=group.small?near:(group.tree?(compact?238:345):(compact?91:143))*(night?.74:1);
       let detailed=0,distant=0;
       for(const plant of group.plants){
         const d2=(plant.x-eye.x)**2+(plant.z-eye.z)**2;
         if(d2>far*far)continue;
-        const close=d2<near*near;
+        const close=d2<=near*near;
         const mesh=close?(group.near??=batch(group,true)):(group.far??=batch(group,false));
         const i=close?detailed++:distant++;
         mesh.setMatrixAt(i,plant.matrix);mesh.setColorAt(i,plant.tint);
-        if(close){
+        if(close && group.kind!=="chaff"){
           if(!shadows){
             shadows=new Instances(contact(),shade,sites.length);
             shadows.name="Safari contact shadows";

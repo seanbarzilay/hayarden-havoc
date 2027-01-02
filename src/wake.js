@@ -1,4 +1,5 @@
 import { Le as Geometry, Qe as Attribute, de as Mesh, On as Basic } from "./three.js";
+import { waterOverlay } from "./lake.js";
 
 // World-space displacement from the dog's shoulders. The crests travel out
 // from where each stroke happened, even after the dog turns or comes ashore.
@@ -12,6 +13,23 @@ export function createWake(scene, isWater) {
   geometry.setIndex(new Attribute(new Uint16Array(4608),1));
   const material = new Basic({vertexColors:true,transparent:true,depthWrite:false,side:2});
   material.forceSinglePass = true;
+  const foam=waterOverlay(material);
+  material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,foam);
+    shader.vertexShader="varying vec3 wakePoint;\n"+shader.vertexShader
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nwakePoint=position;");
+    shader.fragmentShader="varying vec3 wakePoint; uniform vec3 foamTint; uniform sampler2D foamMap;\n"+shader.fragmentShader
+      .replace("#include <color_fragment>",`
+        #include <color_fragment>
+        // The crest sweeps through the water. Leave irregular pockets of
+        // foam on the surface while the ballistic spray stays clear.
+        vec4 grain = texture2D(foamMap,wakePoint.xz*.47);
+        float beads = smoothstep(.45,.86,grain.a+.3*grain.b);
+        float spray = smoothstep(.05,.074,wakePoint.y);
+        diffuseColor.a *= mix(.26+.46*grain.r+.62*beads,1.,spray);
+        diffuseColor.rgb *= foamTint*(.82+.65*beads);
+      `);
+  };
   const mesh = new Mesh(geometry,material);
   mesh.name = "Lake wake";
   mesh.visible = mesh.frustumCulled = false;
@@ -22,7 +40,7 @@ export function createWake(scene, isWater) {
   const drops = Array.from({length:48},()=>({age:2}));
   let head=0, ripple=0, drop=0, now=0, stroke=0, tread=0;
   let wet=false, remaining=0, lastX=0, lastZ=0, vertices, indices, previous;
-  const ice=[.79,.96,1], sky=[.39,.73,.84], trough=[.012,.084,.105];
+  const ice=[.94,.98,1], sky=[.39,.63,.72], trough=[.008,.045,.054];
   function point(x,y,z,tint,alpha) {
     positions.setXYZ(vertices,x,y,z);
     colours.setXYZW(vertices++,tint[0],tint[1],tint[2],alpha);
@@ -35,16 +53,16 @@ export function createWake(scene, isWater) {
   // Cross section of a crest. The dark trough and pale lip together read
   // against both sky reflections and tree shadows. Break strips at the bank.
   function crest(x,z,nx,nz,w,alpha) {
+    const chop=.5+.3*Math.sin(x*36+z*41+now*5)+.2*Math.cos(x*56-z*16-now*6);
+    w*=.57+chop*.8;
     if (!isWater(x,z) || !isWater(x+nx*w,z+nz*w) || !isWater(x-nx*w,z-nz*w)) {
       previous=-1;
       return;
     }
     const i=vertices;
-    const chop=.5+.3*Math.sin(x*36+z*41+now*5)+.2*Math.cos(x*56-z*16-now*6);
-    alpha*=.28+.66*chop;
-    w*=.67+chop*.71;
+    alpha*=.33+.78*chop;
     point(x-nx*w,water+.004,z-nz*w,sky,0);
-    point(x-nx*w*.39,water+.006,z-nz*w*.39,trough,alpha*.74);
+    point(x-nx*w*.46,water+.006,z-nz*w*.46,trough,alpha*.93);
     point(x,water+.009+alpha*.014,z,ice,alpha);
     point(x+nx*w,water+.004,z+nz*w,sky,0);
     if(previous>=0)for(let j=0;j<3;j++)quad(previous+j,i+j,i+j+1,previous+j+1);
@@ -93,7 +111,7 @@ export function createWake(scene, isWater) {
       previous=-1;
       for(let i=-10;i<=10;i++){
         const a=yaw+i*.167,nx=Math.sin(a),nz=Math.cos(a),r=.185+.009*Math.sin(i+now*11);
-        crest(ax+r*nx,az+r*nz,nx,nz,.045+.026*power,swim*(.21+.41*power));
+        crest(ax+r*nx,az+r*nz,nx,nz,.039+.032*power,swim*(.14+.57*power));
       }
       stroke-=dt;
       if(power>.07 && stroke<=0){
@@ -102,8 +120,12 @@ export function createWake(scene, isWater) {
         p.age=0;p.x=ax;p.z=az;p.dx=dx;p.dz=dz;p.amplitude=power*swim;
         stroke=.064;
         for(let side=-1;side<=1;side+=2){
-          splash(ax+dz*side*.165,az-dx*side*.165,yaw+side*(1.66+Math.random()),
-            .16+.37*power,.34+.66*power*Math.random(),.009+.01*power);
+          const f=Math.random(),offset=side*(.137+.048*f);
+          splash(ax+dz*offset,az-dx*offset,yaw+side*(1.66+Math.random()),
+            .16+.37*power,.34+.76*power*Math.random(),.005+.011*power*f);
+          // Entrained air streams back past the dog's flanks.
+          splash(x+dz*offset,z-dx*offset,yaw+side*(2.45+.36*f),
+            .34+.23*power,.07,.006+.015*Math.random());
         }
       }
     }else remaining-=dt;
@@ -117,9 +139,9 @@ export function createWake(scene, isWater) {
         if(t>1.4)break;
         // A stop or reversal leaves the old trail to disperse independently.
         if(last && (t-last.age>.17 || last.dx*p.dx+last.dz*p.dz<.7))previous=-1;
-        const r=.18+t*.83+.032*Math.sin(now*9-t*23+side),nx=side*p.dz,nz=-side*p.dx;
-        crest(p.x+nx*r,p.z+nz*r,nx,nz,.05+t*.068,
-          (.43+.21*Math.sin(24*t+side))*p.amplitude*(1-t/1.4));
+        const r=.18+t*.83+.025*Math.sin(now*9-t*23+side),nx=side*p.dz,nz=-side*p.dx;
+        crest(p.x+nx*r,p.z+nz*r,nx,nz,.058+t*.072,
+          (.48+.24*Math.sin(24*t+side))*p.amplitude*(1-t/1.4));
         last=p;
       }
     }
@@ -140,12 +162,12 @@ export function createWake(scene, isWater) {
       if(!isWater(px,pz)){p.age=2;continue;}
       const y=water+.012+Math.max(h,0),i=vertices;
       // Ballistic drops collapse into drifting foam upon hitting the water.
-      const foam=h<0,r=p.radius*(foam?1.25:.86),opacity=(foam?.5:.82)*(1-t/.64);
-      point(px,y+(foam?0:r),pz,ice,opacity);
+      const landed=h<0,r=p.radius*(landed?1.25:.86),opacity=(landed?.62:.89)*(1-t/.64);
+      point(px,y+(landed?0:r*.38),pz,ice,opacity);
       // A translucent edge on each spray droplet avoids flat square flecks.
       for(let k=0;k<6;k++){
         const a=tau*k/6;
-        point(px+r*Math.cos(a),y,pz+r*Math.sin(a),sky,0);
+        point(px+r*Math.cos(a),landed?y:y+1.27*r*Math.sin(a),pz+r*Math.sin(a),sky,0);
         const dst=geometry.index.array;
         dst[indices++]=i;dst[indices++]=i+1+k;dst[indices++]=i+1+(k+1)%6;
       }

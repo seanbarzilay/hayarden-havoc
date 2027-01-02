@@ -1,27 +1,62 @@
 import {Le as Geometry,se as Attribute,Ar as Standard,en as DoubleSide,
+  Ci as DataTexture,Oe as LinearFilter,ni as LinearMipmapLinearFilter,
   lr as Instances,Be as Transform,Zt as Color,P as Vector} from "./three.js";
 
 const {PI,cos,sin,hypot}=Math;
 
+// Branching veins rise slightly above the waxy leaf. Use one mipmapped
+// relief and colour map for both batches. The petals sample a white corner.
+function leafSurface(){
+  const size=128,pixels=new Uint8ClampedArray(size*size*4);
+  pixels.fill(255);
+  let seed=12376;
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+    const x=(i+.5)/size-.5,z=(j+.5)/size-.5;
+    const r=hypot(x,z)*2.4;
+    if(r>1.2)continue;
+    const a=Math.atan2(x,z),p=4*(j*size+i);
+    const fan=a*7/PI+.085*sin(5*a+3*r)+.034*sin(8*a-6*r);
+    const side=Math.abs(fan-Math.round(fan));
+    const rib=Math.max(0,1-side*(19+21*r));
+    const branch=r*7.8-side*1.32+.16*sin(14*a+r*6);
+    const vein=Math.max(0,1-Math.abs(branch-Math.round(branch))*9);
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+    const speck=(seed>>>24)/255;
+    const mottled=sin(38*x+sin(z*29))*sin(31*z-2*x)+.6*sin(17*x+38*z);
+    const pigment=16*mottled+27*speck+(speck<.023?-66:0);
+    pixels[p]=147+pigment+99*rib+35*vein;
+    pixels[p+1]=171+pigment+61*rib+19*vein;
+    pixels[p+2]=158+pigment+37*rib+12*vein;
+  }
+  const map=new DataTexture(new Uint8Array(pixels.buffer),size,size);
+  map.magFilter=LinearFilter;map.minFilter=LinearMipmapLinearFilter;
+  map.generateMipmaps=true;map.needsUpdate=true;
+  return map;
+}
+
 // A shallow dish, split at the petiole. Radial folds catch the light.
 function lily(open){
-  const pos=[],rgb=[],index=[],tint=new Color();
+  const pos=[],rgb=[],index=[],uv=[],tint=new Color();
+  let leaf=true;
   function vertex(x,y,z,color,brightness=1) {
     pos.push(x,y,z);
+    if(leaf)uv.push(.5+2.35*x,.5+2.35*z);
+    else uv.push(0,0);
     tint.setHex(color).multiplyScalar(brightness);
     rgb.push(tint.r,tint.g,tint.b);
     return pos.length/3-1;
   }
-  const center=vertex(0,0,0,0x405627);
+  const center=vertex(0,0,0,0x547539);
   for(let i=0;i<=28;i++){
     const a=.17+(PI*2-.34)*i/28;
     const r=.177+.009*sin(a*5)-.014*cos(a);
     const x=sin(a)*r,z=cos(a)*r;
-    const k=vertex(x*.6,.004,z*.6,0x547933,i%2?1:1.25);
-    vertex(x,.012+.007*sin(a*3),z,0x849740);
+    const k=vertex(x*.6,.004,z*.6,0x639144,i%2?1:1.1);
+    vertex(x,.012+.007*sin(a*3),z,0x92a74c);
     if(i)index.push(center,k,k-2,k-2,k,k+1,k-2,k+1,k-1);
   }
   if(open){
+    leaf=false;
     for(let j=0;j<21;j++){
       const a=j*2.4,s=sin(a),c=cos(a),length=.105-j*.0036,h=.045+j*.0023;
       const color=j<11?0xed97a5:0xffede4;
@@ -42,6 +77,7 @@ function lily(open){
   const g=new Geometry();
   g.setAttribute("position",new Attribute(pos,3));
   g.setAttribute("color",new Attribute(rgb,3));
+  g.setAttribute("uv",new Attribute(uv,2));
   g.setIndex(index);g.computeVertexNormals();
   return g;
 }
@@ -74,7 +110,10 @@ export function lilyBeds(rings,water,arena,random){
 
 export function plantLilies(park,beds,damage,time) {
   const pose=new Transform(),tint=new Color(),swimmer={value:new Vector()};
-  const material=new Standard({vertexColors:true,roughness:.46,side:DoubleSide});
+  const map=leafSurface();
+  const material=new Standard({vertexColors:true,roughness:.39,side:DoubleSide,
+    map,bumpMap:map,bumpScale:.0018});
+  material.addEventListener("dispose",()=>map.dispose());
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{lakeClock:time,swimmer});
     shader.vertexShader="uniform float lakeClock; uniform vec3 swimmer;\n"+shader.vertexShader
@@ -100,7 +139,8 @@ export function plantLilies(park,beds,damage,time) {
       pose.position.set(x,.051+.004*sin(a),z);
       pose.scale.setScalar(s);pose.rotation.y=a;pose.updateMatrix();
       mesh.setMatrixAt(j,pose.matrix);
-      mesh.setColorAt(j,tint.setScalar(.77+.22*sin(13*a)));
+      const light=.78+.18*sin(13*a);
+      mesh.setColorAt(j,tint.setRGB(light*(1+.14*cos(5*a)),light,light*(1+.11*sin(3*a))));
       damage.instance(damage.item("shrub",x,z,.16),mesh,j);
     });
     mesh.receiveShadow=true;

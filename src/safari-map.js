@@ -286,3 +286,26 @@ export function populateSafari(courts,posts,colonies=[]){
   }
   return {flora,herds,pride};
 }
+
+// Separate seed from animal placement. Sampling only the sandy exhibits keeps
+// loose forage off the asphalt and outside the elephant boss ring.
+export function paddockSites(courts) {
+  let seed=49791;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const sites=[];
+  for(const {points,sand} of data.exhibits) {
+    if(!sand)continue;
+    const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+    const u=max(...xs),v=max(...zs);
+    for(let i=min(...xs);i<u;i+=1.7) for(let j=min(...zs);j<v;j+=1.7) {
+      const x=i+1.68*rand(),z=j+1.68*rand();
+      if(!inside(points,x,z)||road(x,z,.8)||safariBlocked(x,z,.23))continue;
+      if(courts.some(c=>(x-c.x)**2+(z-c.z)**2<(c.r+1)**2))continue;
+      const patch=sin(x*.86+cos(z))+.81*cos(z*.69-.47*x);
+      if(rand()<.23-.18*patch)continue;
+      const kind=patch>1.03 || nearSafariRail(x,z,1.26)?"stubble":"chaff";
+      sites.push([x,z,kind,floor(rand()*2**31)]);
+    }
+  }
+  return sites;
+}

@@ -5,20 +5,27 @@ import { Ar as Standard, Le as Geometry, se as Attribute, lr as Instances,
   en as DoubleSide } from "./three.js";
 import { meadow } from "./meadow.js";
 import { fireflies } from "./park-life.js";
+import { rain } from "./rain.js";
 
 const moisture = `
   uniform sampler2D turfNoise;
-  float dryness(vec2 p) {
-    vec2 low = texture2D(turfNoise, (p * .14 + 16.5) / 256.).rg;
-    vec2 fine = texture2D(turfNoise, (p * .63 + low * .55) / 256.).ba;
-    return smoothstep(.28,.80, dot(low,vec2(.44,.22)) + dot(fine,vec2(.21,.13)));
+  uniform bool lawnRain;
+  // The first two channels describe irrigation over several metres. A
+  // second, finer pass breaks the edges and locates the taller growth.
+  vec2 sward(vec2 p) {
+    vec2 cell = p * .14 + 16., f = fract(cell);
+    vec2 low = texture2D(turfNoise, (floor(cell) + f*f*(3.-2.*f) + .5) / 256.).rg;
+    vec2 fine = texture2D(turfNoise, (p * .76 + low * .84) / 256.).ba;
+    float dry = smoothstep(.41,.90, dot(low,vec2(.43,.19)) + dot(fine,vec2(.24,.14)));
+    return vec2(dry, fine.y - fine.x);
   }`;
 
 export function dressLawn(material, noise) {
-  material.normalScale.setScalar(.52);
+  material.normalScale.setScalar(.61);
   material.customProgramCacheKey = () => "mown-turf";
   material.onBeforeCompile = shader => {
     shader.uniforms.turfNoise = {value:noise};
+    shader.uniforms.lawnRain = rain;
     // Keep the same grain across the triangles of a park and across the
     // rotated, instanced verges beside the park roads.
     shader.vertexShader = shader.vertexShader.replace("#include <uv_vertex>", `
@@ -31,45 +38,54 @@ export function dressLawn(material, noise) {
       vNormalMapUv = vMapUv;`);
     shader.fragmentShader = moisture + "\n" + shader.fragmentShader.replace("#include <map_fragment>", `
       vec2 p = vMapUv * vec2(1.,-1.) / .49;
-      float dry = dryness(p);
+      vec2 growth = sward(p);
+      float dry = growth.x;
       vec3 closeCut = texture2D(map,vMapUv).rgb;
-      vec3 thatch = texture2D(map,mat2(.47,.32,-.32,.47)*vMapUv).rgb;
-      vec3 turf = mix(closeCut,thatch,.23 + dry*.20);
+      vec3 thatch = texture2D(map,mat2(.52,.39,-.39,.52)*vMapUv + growth*.22).rgb;
+      vec3 turf = mix(closeCut,thatch,.19 + dry*.24);
       float value = dot(turf,vec3(.24,.66,.10));
-      // Strands merge into the mip chain at grazing angles. Preserve the
-      // lower frequencies of the sward there, including the root shading.
-      vec2 clumps = texture2D(turfNoise, (p*3.25+dry) / 256.).gb - .5;
-      float tuft = texture2D(turfNoise, (p*12. + clumps) / 256.).r - .5;
-      vec3 tint = mix(vec3(.5,.83,.234),vec3(.94,.86,.35),dry);
-      float grazing = smoothstep(3.,10.,length(vViewPosition));
-      float mottling = .26*clumps.r + .19*clumps.g + .37*tuft;
-      diffuseColor.rgb *= mix(turf,vec3(value),.65) * tint *
-        (1. + mottling * (.54+.46*grazing) - .10*grazing);
+      // Let the surface take over from individual blades. Narrow streaks
+      // follow the cut, broken by irregular islands of old straw and shade.
+      vec2 cut = mat2(.84,-.55,.55,.84)*p;
+      vec2 clumps = texture2D(turfNoise, (cut*vec2(2.2,4.1)+growth) / 256.).gb - .5;
+      float tuft = texture2D(turfNoise, (cut*vec2(10.,17.) + clumps) / 256.).r - .5;
+      float straw = clamp(dry + .21*clumps.x + .14*tuft,0.,1.);
+      vec3 tint = mix(vec3(.33,.76,.195),vec3(1.04,.81,.335),straw);
+      float distant = smoothstep(2.,8.,length(vViewPosition));
+      float mottling = .32*clumps.r + .19*clumps.g + .42*tuft + .23*growth.y;
+      float shade = mix(.75,.96,distant) + mottling * (.62+.38*distant);
+      diffuseColor.rgb *= mix(turf,vec3(value),.77) * tint * shade;
+      if(lawnRain) diffuseColor.rgb *= vec3(.71,.79,.81);
+    `).replace("#include <roughnessmap_fragment>",`
+      #include <roughnessmap_fragment>
+      if(lawnRain) roughnessFactor = .68 + .06*dry + .09*tuft + .15*distant;
     `);
   };
 }
 
-// A loose spray of ribbons shares one draw instance. The normals fan up
-// from the root so a turning camera doesn't flip the light on the back faces.
+// Each rosette has young, upright leaves and older, arching outer blades.
+// The edges twist around the midrib as the tip unrolls. Keep a few short
+// shoots triangular so extra segments cost little across the whole field.
 function tuftGeometry() {
   const positions=[], normals=[], uv=[], colors=[], indices=[];
-  for(let j=0;j<15;j++){
-    const a=j*2.4, x=Math.cos(a), z=Math.sin(a);
-    const angle=1.47*j+.53,dx=Math.sin(angle),dz=Math.cos(angle);
-    const reach=.017+.026*(j%4)/3, height=.056+.035*((j*7)%15)/14;
-    const w=.0045+.0006*(j%4), base=positions.length/3;
-    const r=.018+Math.sqrt(j/15)*.087;
-    // Give the longest shoots a second segment. Short leaves stay triangular.
-    const curved=height>.078;
-    const vertices=curved?[[0,-1],[0,1],[.57,-.76],[.57,.76],[1,0]]:[[0,-1],[0,1],[1,0]];
+  for(let j=0;j<16;j++){
+    const a=j*2.39996,x=Math.cos(a),z=Math.sin(a),age=j/15;
+    const angle=a+.84*Math.sin(j*4.75),dx=Math.cos(angle),dz=Math.sin(angle);
+    const curved=j%2===0,reach=.015+.048*age;
+    const height=curved?.104-.029*age+.017*Math.cos(j*1.3):.049+.018*age;
+    const w=.0041+.00046*(j%5),base=positions.length/3;
+    const r=.012+Math.sqrt(age)*.073;
+    const vertices=curved?[[0,-.81],[0,.81],[.54,-1],[.54,1],[1,0]]:[[0,-1],[0,1],[1,0]];
     for(const [t,s] of vertices){
-      const run=reach*t*(.42+.58*t);
-      positions.push(x*r+dx*run+dz*w*s,height*t,z*r+dz*run-dx*w*s);
-      const bend=.16+.22*t;
-      normals.push(dx*bend,1,dz*bend);
-      uv.push(t,j/15);
-      const shade=(.66+.79*t)*(j%3===1?.87:1);
-      colors.push(shade*(1+.06*s),shade,shade*(1-.07*s));
+      const run=reach*t*(.13+.87*t),twist=.89*Math.cos(j*2.1)*t;
+      const u=Math.sin(angle+twist),v=Math.cos(angle+twist);
+      const rise=height*t+reach*t*(1-t)*.82;
+      positions.push(x*r+dx*run+u*w*s,rise+s*w*twist,z*r+dz*run-v*w*s);
+      const roll=.36*s,bend=.44-.26*t;
+      normals.push(-dx*bend+u*roll,1,-dz*bend-v*roll);
+      uv.push(t,s);
+      // Each blade keeps its own phase, brightness and tip discolouration.
+      colors.push((j*7%16)/16,.86+.23*(j%5)/4+.06*s,age*age);
     }
     for(const n of curved?[0,1,2,2,1,3,2,3,4]:[0,1,2])indices.push(base+n);
   }
@@ -83,37 +99,80 @@ function tuftGeometry() {
 }
 
 function shootMaterial(noise,wind,dog,trail,range){
-  const mat=new Standard({roughness:.96,side:DoubleSide,vertexColors:true});
+  const mat=new Standard({roughness:.86,side:DoubleSide,vertexColors:true});
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{turfNoise:{value:noise},grassWind:wind,paws:{value:dog},trail:{value:trail},
-      grassRange:{value:range}});
+      grassRange:{value:range},lawnRain:rain});
     shader.vertexShader=moisture+`
       uniform float grassWind, grassRange;
       uniform vec3 paws, trail;
+      varying vec3 vBlade;
     `+shader.vertexShader.replace("#include <project_vertex>",`
       vec3 base = instanceMatrix[3].xyz;
       vec3 blade = mat3(instanceMatrix)*transformed;
-      float dry = dryness(base.xz);
+      vec2 growth = sward(base.xz);
+      float dry = growth.x;
       float tip = uv.x;
       float d = distance(cameraPosition.xz,base.xz);
-      float fade = 1. - smoothstep(.53,1.,d/(grassRange * instanceColor.r));
+      float fade = 1. - smoothstep(.61,1.,d/(grassRange * instanceColor.r));
       float gust = sin(dot(base.xz,vec2(.47,.26))+grassWind*.83)
-                 + .45*sin(dot(base.xz,vec2(2.71,-1.52))-grassWind*3.2+uv.y);
+                 + .43*sin(dot(base.xz,vec2(2.71,-1.52))-grassWind*3.2+color.r*2.8);
       vec2 motion=trail.xz-paws.xz;
       float along=clamp(dot(base.xz-paws.xz,motion)/max(.0001,dot(motion,motion)),0.,1.);
       vec3 foot=mix(paws,trail,along);
       vec2 delta=base.xz-foot.xz;
       float press=(1.-smoothstep(.06,.37,length(delta)))*(1.-smoothstep(.12,.36,foot.y-base.y))*(1.-.82*along);
-      blade.xz += tip*tip*(vec2(.012,.005)*gust + .28*delta*press);
-      blade.y *= (1.-.70*press)*(1.13-.32*dry);
-      vec3 lightGreen = vec3(.119,.255,.054);
-      vec3 straw = vec3(.33,.308,.11);
-      float sunbleach = clamp(.67*dry+.32*instanceColor.g + .13*uv.y-.14,0.,1.);
-      vColor.rgb = color.rgb*mix(lightGreen,straw,sunbleach)*instanceColor.b*(1.-.42*press);
-      vec4 mvPosition = viewMatrix*vec4(base+vec3(blade.x,blade.y*fade,blade.z),1.);
-      gl_Position=projectionMatrix*mvPosition;`);
-    shader.fragmentShader=shader.fragmentShader.replace("#include <normal_fragment_begin>",
-      "#include <normal_fragment_begin>\n normal *= faceDirection;");
+      blade.xz += tip*tip*(vec2(.014,.006)*gust + .33*delta*press);
+      blade.xz *= min(1.,fade*5.);
+      blade.y *= fade * (1.-.75*press)*(1.09-.26*dry+.22*growth.y);
+      float dryTip = color.b*tip*tip;
+      float straw = clamp(.84*dry+.32*instanceColor.g+.29*dryTip-.16,0.,1.);
+      vec3 pigment = mix(vec3(.075,.204,.036),vec3(.296,.212,.060),straw);
+      float light = color.g*instanceColor.b*(1.-.46*press)*(.98+.12*growth.y);
+      vColor.rgb = pigment * light * mix(vec3(.51,.54,.42),vec3(1.56,1.47,1.12),tip);
+      // Blend away strong root contrast and folded normals as the blades
+      // become subpixel. This limits sparkle in motion without an alpha pass.
+      float distant = smoothstep(.19,.79,d/grassRange);
+      vBlade = vec3(uv,distant);
+      vColor.rgb = mix(vColor.rgb,pigment*.97,distant);
+      vNormal = normalize(mix(vNormal,normalMatrix[1],distant));
+      if(lawnRain){
+        blade.y *= 1.-.095*tip;
+        vColor.rgb *= vec3(.73,.82,.85);
+      }
+      vec4 worldPosition=vec4(base+blade,1.);
+      vec4 mvPosition=viewMatrix*worldPosition;
+      gl_Position=projectionMatrix*mvPosition;`)
+      // Shadows and haze must sample the displaced tip, including underfoot.
+      .replace("#include <worldpos_vertex>","");
+    shader.fragmentShader="varying vec3 vBlade; uniform bool lawnRain;\n"+shader.fragmentShader
+      .replace("#include <normal_fragment_begin>",`
+        #include <normal_fragment_begin>
+        normal *= faceDirection;
+        // Resolve the pale midrib only while the leaf is wide enough.
+        float vein = (1.-smoothstep(.01,.16,abs(vBlade.y))) *
+          (1.-smoothstep(.14,.67,fwidth(vBlade.y)));
+        diffuseColor.rgb *= 1. + .22*vein;
+      `)
+      .replace("#include <roughnessmap_fragment>",`
+        #include <roughnessmap_fragment>
+        if(lawnRain) roughnessFactor = mix(.75-.28*vBlade.x,.88,vBlade.z);
+      `)
+      .replace("#include <lights_physical_pars_fragment>",`
+        #include <lights_physical_pars_fragment>
+        // Transmit the shadowed light through the thin upper leaf.
+        void grassDirect(const in IncidentLight light, const in vec3 pos, const in vec3 N,
+                         const in vec3 V, const in vec3 coat, const in PhysicalMaterial mat,
+                         inout ReflectedLight sum) {
+          RE_Direct_Physical(light, pos, N, V, coat, mat, sum);
+          float forward = saturate(-dot(V,light.direction));
+          float thin = (.09 + .34*forward*forward) * vBlade.x * saturate(1.-dot(N,light.direction));
+          sum.directDiffuse += light.color * BRDF_Lambert(mat.diffuseContribution)
+            * vec3(.91,1.,.47) * thin;
+        }
+        #undef RE_Direct
+        #define RE_Direct grassDirect
+      `);
   };
   return mat;
 }
@@ -162,14 +221,15 @@ function parkCover(map){
 }
 
 export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog,compact,seededRandom}) {
-  const side=3,range=compact?8:11,density=compact?64:112,capacity=side*side*density;
+  const side=3,range=compact?8:11,density=compact?56:96,capacity=side*side*density;
   const trail=dog.clone();
   let last=wind.value;
   const geometry=tuftGeometry(),mat=shootMaterial(noise,wind,dog,trail,range);
   const updateFlowers=meadow(scene,wind,dog,range,compact);
   const updateLights=fireflies(scene,wind,dog,range,compact);
-  const cover=parkCover(map),pool=[],radius=Math.ceil(range/side),slots=radius*2+1;
-  const reach=[1,.71,.48],amount=[capacity/8,capacity/4,capacity*5/8];
+  const pool=[],radius=Math.ceil(range/side),slots=radius*2+1;
+  let cover;
+  const reach=[1,.70,.47],amount=[capacity/8,capacity/4,capacity*5/8];
   // Only generate blades where there is turf. In the smaller gardens the
   // existing height index already cuts out raised beds, paths and play mats.
   const bounds=[...plots,{outline:map.boundary,height:.08},{outline:safariMap.boundary,height:.08}].map(({outline,height})=>{
@@ -182,11 +242,17 @@ export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog
   function populate(tile,x,z,y,areas){
     const random=seededRandom((Math.imul(x,73856093)^Math.imul(z,19349663))>>>0);
     const park=y===.08;
+    if(park)cover??=parkCover(map);
     const transforms=tile.instanceMatrix.array,tints=tile.instanceColor.array;
-    let count=0;
+    // A jittered low-discrepancy sequence keeps the sparse distance bands
+    // evenly covered. Random tile offsets hide the boundary between patches.
+    const offsetX=random(),offsetZ=random();
+    let count=0,sample=0;
     for(let band=0;band<3;band++){
       for(let j=0;j<amount[band];j++){
-        const u=x+random()*side,v=z+random()*side;
+        const u=x+side*((offsetX+sample*.754877666+random()*.024)%1);
+        const v=z+side*((offsetZ+sample*.569840296+random()*.024)%1);
+        sample++;
         let base=y;
         if(park ? !cover(u,v) : y==null || ground(u,v)!==y){
           if(!areas || ground(u,v)>.01)continue;

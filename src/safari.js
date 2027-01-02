@@ -1,7 +1,7 @@
 import {Ms as Shape, br as ShapeGeometry, dt as Point, Le as Geometry, se as Attribute,
   de as Mesh, Ar as Standard, Be as Group, Zt as Color, Bn as Box,
-  lr as Instances, en as DoubleSide} from "./three.js";
-import {safariMap as map, safariSites, safariRails, populateSafari} from "./safari-map.js";
+  lr as Instances} from "./three.js";
+import {safariMap as map, safariSites, safariRails, populateSafari, paddockSites} from "./safari-map.js";
 import {safariFlora} from "./safari-flora.js";
 import {createPride} from "./safari-pride.js";
 import {createSafariPonds} from "./safari-ponds.js";
@@ -9,6 +9,7 @@ import {createSafariZoo,zooSites} from "./safari-zoo.js";
 import {createSafariHerds} from "./safari-herds.js";
 import {addSafariLandmarks} from "./safari-landmarks.js";
 import {dressLake} from "./lake.js";
+import {reserveGround,weatherRails,herdContact} from "./reserve-surfaces.js";
 import {dressLawn} from "./grass.js";
 
 function land(parent,points,holes,y,material,scale){
@@ -26,8 +27,8 @@ function land(parent,points,holes,y,material,scale){
 
 // Continuous ribbons use world-space textures at junctions. Two narrow dirt
 // shoulders flank the game drive. Animal paths share the same dusty surface.
-function drives(root,asphalt,yard){
-  const trails={pos:[],uv:[],ix:[]},paved={pos:[],uv:[],ix:[]};
+function drives(root,materials,compact){
+  const trails={pos:[],uv:[],cross:[],ix:[]},paved={pos:[],uv:[],cross:[],ix:[]};
   function strip(target,points,width,scale){
     const {pos,uv,ix}=target,closed=points[0][0]===points.at(-1)[0]&&points[0][1]===points.at(-1)[1];
     for(let j=0;j<points.length;j++){
@@ -37,6 +38,7 @@ function drives(root,asphalt,yard){
       for(const sign of [-1,1]){
         const u=x+sign*dz*r,v=z-sign*dx*r;
         pos.push(u,0,v);uv.push(u/scale,-v/scale);
+        target.cross.push(sign*width*.5,width*.5);
       }
       if(j)ix.push(k-2,k,k-1,k-1,k,k+1);
     }
@@ -45,17 +47,18 @@ function drives(root,asphalt,yard){
     if(kind==="service")strip(paved,points,width,6.7);
     strip(trails,points,width+(kind==="service"?.82:0),3.8);
   }
-  for(const [batch,source,tint,y] of [[trails,yard,0xdab78b,.093],[paved,asphalt,0xc9bba9,.099]]){
+  for(const [batch,mode,y] of [[trails,"shoulder",.093],[paved,"drive",.099]]){
     const g=new Geometry();
     g.setAttribute("position",new Attribute(batch.pos,3));
     g.setAttribute("uv",new Attribute(batch.uv,2));
+    g.setAttribute("crossRoad",new Attribute(batch.cross,2));
     g.setIndex(batch.ix);g.computeVertexNormals();
-    const mesh=new Mesh(g,new Standard({map:source.map,color:tint,roughness:.97,side:DoubleSide}));
+    const mesh=new Mesh(g,reserveGround(materials,mode,compact));
     mesh.position.y=y;mesh.receiveShadow=true;root.add(mesh);
   }
 }
 
-function paddocks(root){
+function paddocks(root,noise){
   const members=[],pose=new Group(),tint=new Color();
   function timber(x,y,z,yaw,w,h,d,color){
     pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.rotation.y=yaw;
@@ -81,6 +84,8 @@ function paddocks(root){
   }
   const fence=new Instances(new Box(),new Standard({roughness:.89}),members.length);
   members.forEach(([matrix,color],j)=>{fence.setMatrixAt(j,matrix);fence.setColorAt(j,tint.setHex(color));});
+  weatherRails(fence.material,noise);
+  fence.layers.enable(1);
   fence.receiveShadow=fence.castShadow=true;root.add(fence);
 }
 
@@ -92,21 +97,21 @@ export function createSafari(scene,compact,courts,posts,materials){
   scene.add(root);
   let animate;
   function prepare(){
-    const {turf,asphalt,yard,noise,wind,rain}=materials;
+    const {turf,noise,wind,rain}=materials;
     const dry=new Standard({map:turf.map,normalMap:turf.normalMap,color:0xffdb91,roughness:.98});
     dressLawn(dry,noise);
     land(root,map.boundary,map.lakes,.082,dry,5);
-    const sand=new Standard({map:yard.map,color:0xe7be8b,roughness:1});
+    const sand=reserveGround(materials,"sand",compact);
     for(const site of map.exhibits)if(site.sand)land(root,site.points,[],.088,sand,4.15);
     for(const lake of map.lakes){
       const pond=new Standard({color:0x417972,roughness:.32,metalness:.1,envMapIntensity:.55});
       dressLake(pond,wind,noise,{lake,islands:[]},rain);
       land(root,lake,[],.035,pond,1);
     }
-    drives(root,asphalt,yard);
-    paddocks(root);
-    const updatePlants=safariFlora(root,sites.flora,compact);
-    const updateHerds=createSafariHerds(root,sites.herds,compact);
+    drives(root,materials,compact);
+    paddocks(root,noise);
+    const updatePlants=safariFlora(root,sites.flora.concat(paddockSites(courts)),compact);
+    const updateHerds=createSafariHerds(root,sites.herds,compact,herdContact(root,sites.herds.length));
     const updatePride=createPride(root,sites.pride,compact);
     const updatePonds=createSafariPonds(root,compact);
     const updateZoo=createSafariZoo(root,compact);

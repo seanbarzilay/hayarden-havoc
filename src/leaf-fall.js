@@ -3,19 +3,36 @@ import { Le as Geometry, se as Attribute, Ar as Standard, lr as Instances,
 
 const {sin,cos,hypot,max,min,PI,floor}=Math;
 
-// The folded midrib catches light as a leaf rolls over in a gust.
+// The central vein stays pale while each curled edge weathers to brown.
+// A single stem and folded blade serve the entire moving litter batch.
 function leaf() {
   const g=new Geometry(),points=[],indices=[],colors=[];
-  for(let row=0;row<=6;row++){
-    const t=row/6;
-    for(let edge=-1;edge<=1;edge++){
-      const lobe=sin(PI*t);
-      points.push(.032*edge*lobe+.008*t*t,.009*edge**2*lobe+.025*(t-.5)**2,.15*(t-.5));
-      const k=row*3+edge+1, shade=edge===0?1:.71+t*.17;
-      colors.push(shade,shade,shade);
-      if(row && edge>-1)indices.push(k-4,k-1,k,k-4,k,k-3);
-    }
+  function point(x,y,z,r,g,b){
+    points.push(x,y,z);colors.push(r,g,b);
+    return points.length/3-1;
   }
+  const base=point(0,.004,-.062,.73,.64,.53);
+  let previous;
+  for(const t of [.11,.24,.41,.60,.77,.91]){
+    const lobe=sin(PI*t)**.8,mid=.011*t*t,arch=.021*(t-.43)**2;
+    const z=.134*t-.062,k=points.length/3;
+    point(mid-.031*lobe,arch+.012*lobe,z,.75,.61,.48);
+    point(mid-.0012*lobe,arch,z,1.19,1.26,1.13);
+    point(mid+.0012*lobe,arch,z,1.14,1.20,1.03);
+    point(mid+.034*lobe,arch+(.007+.006*sin(8*t))*lobe,z+.003*lobe,.67,.54,.39);
+    for(let i=0;i<3;i++){
+      const b=k+i;
+      if(previous===undefined)indices.push(base,b,b+1);
+      else indices.push(b-4,b,b+1,b-4,b+1,b-3);
+    }
+    previous=k;
+  }
+  const tip=point(.011,.012,.072,.8,.66,.5);
+  for(let j=previous;j<previous+3;j++)indices.push(j,tip,j+1);
+  const stem=point(-.002,.004,-.057,.46,.39,.31);
+  point(.002,.004,-.057,.5,.45,.35);
+  point(-.008,.007,-.09,.35,.29,.26);
+  indices.push(stem,stem+1,stem+2);
   g.setAttribute("position",new Attribute(points,3));
   g.setAttribute("color",new Attribute(colors,3));
   g.setIndex(indices);
@@ -73,7 +90,9 @@ export function createLeafFall(scene,crowns,ground,water,seededRandom,compact) {
         drifts.get(tree).seen=frame;
       }
     }
-    const gust=.63+.25*sin(.93*time)+.16*sin(time*2.4);
+    batch.material.color.setScalar(rain?.73:1);
+    batch.material.roughness=rain?.56:.86;
+    const gust=.63+.25*sin(.83*time+.47*dog.x+.26*dog.z)+.16*sin(time*2.4);
     let n=0;
     for(const [tree,drift] of drifts){
       if(drift.seen!==frame){drifts.delete(tree);continue;}
@@ -103,12 +122,15 @@ export function createLeafFall(scene,crowns,ground,water,seededRandom,compact) {
           }
         }
         if(!p.rest){
-          const wobble=sin(7*time+p.angle);
-          p.vx+=(gust+.53*wobble-p.vx)*dt*1.65;
+          // Larger leaves glide and bank more slowly. Wet litter drops
+          // more directly and has less lift when kicked off the ground.
+          const wobble=sin((9-3*p.size)*time+p.angle);
+          const lift=rain?.26:.73;
+          p.vx+=(gust+lift*wobble-p.vx)*dt*1.65;
           p.vz+=(.33*gust+.41*cos(5*time+p.angle)-p.vz)*dt*1.65;
-          p.vy=max(rain?-2.4:-1.16-.27*wobble,p.vy-dt*6.3);
+          p.vy=max((rain?-2.4:-1.26)+lift*(.29*p.size-.39*wobble),p.vy-dt*6.3);
           p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;
-          p.angle+=dt*2.6;p.spin+=dt*6.7;p.bank=.76*wobble;
+          p.angle+=dt*2.6;p.spin+=dt*(8-2.7*p.size)*(.5+lift*.7);p.bank=(.2+lift)*wobble;
           const floorY=ground(p.x,p.z)+.008;
           if(p.y<=floorY){
             p.rest=true;p.y=floorY;p.spin=p.bank=0;
@@ -118,7 +140,7 @@ export function createLeafFall(scene,crowns,ground,water,seededRandom,compact) {
         const scale=p.size*min(1,max(0,(12-dist)*.6));
         pose.position.set(p.x,p.y,p.z);
         pose.rotation.set(p.bank,p.angle,p.spin,"YXZ");
-        pose.scale.setScalar(scale);
+        pose.scale.set(scale*(.62+.43*p.size),scale,scale);
         pose.updateMatrix();
         batch.setMatrixAt(n,pose.matrix);
         batch.setColorAt(n++,p.tint);

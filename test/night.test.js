@@ -45,3 +45,32 @@ test("low beams follow front bumpers and leave wrecks and hidden vehicles dark",
   update(camera,true);
   assert.equal(uniforms.carCount.value,0);
 });
+
+test("window lights follow demolition, streaming and time of day",()=>{
+  const camera=new Camera(), broken=new Set();
+  const shops=new Set([
+    {x:1,z:4,width:6,dx:0,dz:-1,id:45,warm:true},
+    {x:3,z:75,width:4,dx:1,dz:0}
+  ]);
+  const {update,uniforms}=streetLights(true,[],{destroyed:id=>broken.has(id)},[],shops);
+  const count=()=>uniforms.shopCount.value;
+  update(camera,true);
+  assert.equal(count(),1);
+  assert.deepEqual([...uniforms.shopPanes.value.slice(0,4)],[1,4,0,-3]);
+  assert.deepEqual([...uniforms.shopGlow.value.slice(0,2)],[1,1]);
+  broken.add(45);
+  update(camera,true);
+  assert.equal(count(),0);
+  broken.clear();
+  update(camera,true);
+  assert.equal(count(),1);
+  update(camera,false);
+  assert.equal(count(),0);
+  camera.position.z=75;
+  update(camera,true);
+  assert.equal(count(),1);
+  assert.equal(uniforms.shopPanes.value[1],75);
+  shops.clear();
+  update(camera,true);
+  assert.equal(count(),0);
+});

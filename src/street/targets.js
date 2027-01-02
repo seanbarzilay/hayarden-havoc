@@ -41,7 +41,7 @@ export function labelTargets(world, moving, buildings, leaf) {
     }
     if (Math.max(dx,dz)>64 || max.y-min.y<.035 && max.y<.3) return;
     const x = (max.x+min.x)/2, z = (max.z+min.z)/2;
-    if (object.geometry === leaf) {
+    if (object.geometry === leaf || object.userData.hedgeShoot) {
       sprays.push({ object,x,z,dx,dz });
       return;
     }

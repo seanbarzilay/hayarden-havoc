@@ -29,10 +29,17 @@ kbd{background:#fff0d223;border:1px solid #e9d6ab36;border-radius:4px;font:inher
 body.touch .touch-help{display:inline}
 body.touch .desktop-help{display:none}
 .hud{position:fixed;z-index:2;top:calc(var(--safe-top) + 10px);left:calc(var(--safe-left) + 10px);right:calc(var(--safe-right) + 10px);display:flex;align-items:start;justify-content:space-between;gap:6px;pointer-events:none}
-.stats{display:grid;grid-template-columns:repeat(5,minmax(51px,1fr));gap:1px;background:#b9a77e54;border:1px solid #f7e7ba47;border-radius:10px;overflow:hidden}
-.stat{position:relative;padding:7px clamp(8px,1.35vw,20px) 8px;background:var(--panel);min-width:0}
+.hud,.readouts,#navigator,.trick,#bite{--glass:linear-gradient(125deg,#102022ed,#0a151acf);--edge:#e7f0ea46;--lift:0 2px 8px #00111730,inset 0 1px #fff1}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(465px,calc(100% - 257px));background:var(--glass);border:1px solid var(--edge);border-radius:10px;box-shadow:var(--lift);overflow:hidden}
+.stat{position:relative;display:grid;grid-template-rows:auto 1fr;align-items:center;line-height:1.12;gap:2px;padding:7px clamp(7px,.8vw,12px) 8px;min-width:0}
+.stat+.stat{border-left:1px solid #edece331}
 .stat small,.finish-stats small{display:block;color:#ded1ae;font-size:.6rem;font-weight:800;letter-spacing:.11em;text-transform:uppercase;white-space:nowrap}
-.stat b{font-size:clamp(.98rem,2.4vw,1.65rem);line-height:1.12;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat b{font-size:clamp(.97rem,2vw,1.21rem);line-height:1.12;letter-spacing:-.025em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat b.long-score{font-size:clamp(.72rem,1.42vw,.89rem)}
+.stat .mini{font-size:.58rem;line-height:1.12}
+#chain[data-tier="0"] #tier,#chain[data-tier]:not([data-tier="0"]) small{display:none}
+#tier{grid-row:1;letter-spacing:.045em}
+#dash-refund{position:absolute;right:6px;top:7px;color:#ffdc99}
 .stat[data-urgent=true] b,.stat:nth-child(2) b{color:var(--accent)}
 .decay{height:3px;position:absolute;bottom:0;left:0;right:0;background:#edbe7423}
 .decay i{display:block;background:var(--accent);height:100%;transform-origin:left;transform:scaleX(0)}
@@ -44,14 +51,20 @@ body.touch .desktop-help{display:none}
 @keyframes warning{to{opacity:.43}}
 .mini{display:block;color:#ead6ab;font-size:.55rem;font-weight:800;text-transform:uppercase;white-space:nowrap}
 #travel{grid-column:span 2;pointer-events:auto;cursor:pointer}
-#destination{background:transparent;color:var(--accent);font:inherit;font-weight:750;font-size:clamp(.82rem,1.55vw,1rem);width:100%;border:0;padding:4px 0;cursor:pointer}
+#destination{background:transparent;color:#ffcd87;font:inherit;font-weight:750;font-size:clamp(.79rem,1.55vw,.91rem);width:100%;border:0;padding:0;cursor:pointer}
 #destination option{color:#fff9e8;background:#162629}
 .stat[data-refund=true] b{color:#ffda95}
 body.reduced #chain[data-warning=true] .decay i{animation:none;opacity:.7}
-.settings{display:flex;gap:5px;pointer-events:auto}
-.settings button{background:var(--panel);border:1px solid #f7e7ba55;border-radius:7px;font-size:.71rem;padding:7px 8px;line-height:1.1}
+.settings{display:flex;gap:5px;pointer-events:auto;white-space:nowrap}
+.settings button{display:flex;align-items:center;justify-content:center;gap:7px;background:var(--glass);box-shadow:var(--lift);border:1px solid var(--edge);border-radius:8px;font-size:.73rem;padding:8px 10px;line-height:1.1;min-height:36px;font-weight:600}
+.settings svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+body[data-phase=playing] .settings :is(#mute,#reduce){position:relative;width:36px;padding:0}
+body[data-phase=playing] .settings button span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#mute[aria-pressed=true] .volume,#mute[aria-pressed=false] .silent{display:none}
+.settings button:hover{border-color:#ffdc90ab}
+.settings button:focus-visible{outline-offset:2px}
 .settings button[aria-pressed=true]{background:#6d522c}
-.mayhem-toast{position:absolute;left:0;top:calc(100% + 6px);max-width:100%;padding:5px 9px;border:1px solid #e7cb944f;border-left:2px solid #efb96d;border-radius:5px;background:#172522f3;color:#fff3df;font-size:.69rem;font-weight:850;letter-spacing:.075em;line-height:1.2;white-space:nowrap;pointer-events:none}
+.mayhem-toast{position:absolute;left:0;top:144px;max-width:100%;padding:5px 9px;border:1px solid #e7cb944f;border-left:2px solid #efb96d;border-radius:5px;background:#172522f3;color:#fff3df;font-size:.69rem;font-weight:850;letter-spacing:.075em;line-height:1.2;white-space:nowrap;pointer-events:none}
 .mayhem-toast:empty{visibility:hidden}
 .mayhem-toast[data-hot=true]{border-left-color:#f8936f;color:#ffcfad}
 @media(max-width:510px){.mayhem-toast{top:auto;bottom:0;max-width:46%;padding:5px 6px;font-size:.63rem;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}}
@@ -124,8 +137,9 @@ body[data-phase=title] .settings button{background:#111b1fb8;border-color:#fffff
 }
 /* Street compass and quick actions */
 body:not([data-phase=playing]) :is(#navigator,#bite,#field-note){display:none}
-#navigator{--diam:clamp(140px,min(14vw,23vh),198px);position:fixed;z-index:2;left:calc(var(--safe-left) + 24px);bottom:calc(var(--safe-bottom) + 23px);width:var(--diam);text-align:center}
-#minimap{display:block;position:relative;width:100%;aspect-ratio:1;padding:0;border:2px solid #e8dcc5cf;border-radius:50%;background:#152728;box-shadow:0 2px 12px #0b1d244d,0 0 0 4px #142523b0}
+#navigator{--diam:clamp(132px,min(12.6vw,20vh),175px);position:fixed;z-index:2;left:calc(var(--safe-left) + 22px);bottom:calc(var(--safe-bottom) + 20px);width:var(--diam);text-align:center}
+#minimap{display:block;position:relative;width:100%;aspect-ratio:1;padding:0;border:1px solid #eee9d8d6;border-radius:50%;background:#152728;box-shadow:0 3px 12px #0b1d244d,0 0 0 4px #07191ccd}
+#minimap::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 19px #02121769;pointer-events:none}
 #minimap canvas{display:block;width:100%;height:100%;border-radius:50%}
 #minimap kbd{position:absolute;right:2%;bottom:4%;background:#182929;color:var(--paper);font-size:12px;padding:3px 6px}
 #road-name,#map-progress,#pin-distance{font-size:.72rem;font-weight:780;line-height:1.3;background:#132727ed;border:1px solid #fcdd9f5c;padding:4px 8px;border-radius:6px;display:block;width:max-content;max-width:130%;margin:7px auto 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative;left:50%;transform:translateX(-50%);margin-inline:0}
@@ -496,8 +510,9 @@ body.taking-photo :is(#danger,#vitals,#challenge,#quarry,#matriarch){visibility:
   background:linear-gradient(115deg,#101f20f5,#172426e3);border:1px solid #eaca905c;
   box-shadow:0 3px 10px #0b121333;border-radius:10px;padding:8px 12px
 }
-#vitals{display:flex;left:calc(var(--safe-left) + 12px);top:calc(var(--safe-top) + 91px);align-items:center;gap:12px;padding:6px 8px 6px 12px}
-#vitals>div{width:clamp(124px,14vw,225px);font-size:.74rem;line-height:1}
+.readouts{display:contents}
+#vitals{display:grid;grid-template-columns:auto auto;left:calc(var(--safe-left) + 10px);top:calc(var(--safe-top) + 69px);align-items:center;gap:5px 10px;padding:6px 8px 6px 10px}
+#vitals>div{width:clamp(124px,13vw,186px);font-size:.74rem;line-height:1}
 #vitals b span:first-child{color:#ff8571}
 .gauge{height:9px;margin-top:4px;border-radius:2px;overflow:hidden;background:#070e10}
 .gauge i,#tell{display:block;height:100%;background:linear-gradient(#ff9374,#e04736)}
@@ -765,7 +780,9 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
 @media(min-width:900px){#hunt-lineup img{height:clamp(88px,15vh,150px)}}
 #hunt-lineup button:nth-child(4){--glow:#936119}
 #hunts{width:min(940px,95vw)}
-#vitals{display:grid;grid-template-columns:auto auto;gap:5px 10px}
+#vitals,#quarry,#mission-strip,#road-name,#map-progress,#pin-distance{background:var(--glass);border-color:var(--edge);box-shadow:var(--lift)}
+#mission-strip:hover{background:#173333f2}
+#mission-strip.won{border-color:#ffc575}
 #heal{grid-column:2;grid-row:1/3}
 #hero-hud{position:relative;grid-row:2;grid-column:1;pointer-events:auto;font-size:.65rem;background:#0b1818;border:0;border-radius:3px;color:#f6d194;line-height:1.2;padding:2px 2px 5px;font-weight:720}
 #xp-meter{position:absolute;bottom:0;left:0;height:2px;background:#f5c670}
@@ -773,7 +790,7 @@ body:has(#quarry:not([hidden]),#challenge:not([hidden])) #field-note{top:calc(va
 body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
 #hunts button:disabled{opacity:.6;cursor:default}
 @media(max-width:1020px){
- #bark-status{top:calc(var(--safe-top) + 44px)}
+ #bark-status{top:calc(var(--safe-top) + 58px)}
  #boss-track{top:calc(var(--safe-top) + 97px)}
  #fight-hint{top:calc(var(--safe-top) + 164px)}
  #tell-track{top:calc(var(--safe-top) + 193px)}
@@ -827,13 +844,89 @@ body:not(.touch) #bite{padding-inline:9px;gap:6px;letter-spacing:.05em}
  body.touch #navigator{left:calc(var(--safe-left) + 120px)}
 }
 body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
+/* Keep controls near the edge and leave the chase camera unobstructed. */
+body:not(.touch) :is(.trick,#bite){
+ border-radius:12px;background:var(--glass);box-shadow:var(--lift);
+ border-color:var(--edge);font-weight:740;letter-spacing:.055em
+}
+body:not(.touch) :is(.trick,#bite):hover{background:#1c3939}
+body:not(.touch) :is(.trick,#bite) kbd{
+ width:21px;height:21px;line-height:19px;padding:0;text-align:center;
+ background:#ffffff15;border-color:#f4f9ee4d;color:#fff8e9;font-size:.69rem
+}
+body:not(.touch) #bite[data-hit=true]{background:#f2bb6a}
+body:not(.touch) #bite::after{height:3px}
+body:not(.touch) #dodge{border-color:#89decb84}
+body.touch .settings button,body.touch[data-phase=playing] .settings :is(#mute,#reduce){min-height:44px;min-width:44px}
+@media(min-width:1200px) and (min-height:580px){
+ #mission-strip,#trial-strip{top:calc(var(--safe-top) + 10px);min-height:51px;max-width:min(39vw,calc(100vw - 990px))}
+}
+@media(min-width:721px) and (max-width:1199px){
+ #mission-strip,#trial-strip{top:calc(var(--safe-top) + 69px);max-width:38vw}
+}
+@media(min-width:721px){
+ body:has(#quarry:not([hidden])) .mayhem-toast{top:196px}
+}
+@media(max-width:810px){
+ .settings button{gap:4px}
+ .stat .mini{font-size:.5rem;letter-spacing:0}
+ #dash-refund{right:4px;top:8px}
+}
+@media(max-width:720px) and (orientation:portrait){
+ .hud{flex-wrap:wrap;justify-content:flex-end;gap:5px;top:calc(var(--safe-top) + 8px)}
+ .hud .stats{width:100%}
+ .hud .stat{padding:6px clamp(4px,1.6vw,8px);min-height:46px}
+ .stat small{font-size:.55rem;letter-spacing:.08em}
+ .stat b{font-size:clamp(.79rem,3.85vw,1.06rem)}
+ .stat b.long-score{font-size:clamp(.59rem,2.52vw,.82rem)}
+ #destination{font-size:.79rem}
+ #tier{font-size:clamp(.44rem,2.14vw,.56rem);letter-spacing:0}
+ #dash-refund{font-size:.46rem;top:7px}
+ .settings button{font-size:.68rem}
+ .mayhem-toast{top:114px;bottom:auto;max-width:39%;overflow:hidden;text-overflow:ellipsis}
+ body:not(.duel) .readouts{
+  display:flex;flex-direction:column;align-items:flex-end;gap:6px;position:fixed;z-index:3;
+  top:calc(var(--safe-top) + 110px);right:calc(var(--safe-right) + 10px);max-width:59vw;pointer-events:none
+ }
+ body:not(.duel) .readouts :is(#mission-strip,#trial-strip,#vitals,#challenge,#quarry){
+  position:relative;inset:auto;transform:none;min-width:0;max-width:100%;white-space:normal
+ }
+ body:not(.duel) .readouts :is(#mission-strip,#trial-strip,#challenge){pointer-events:auto;min-height:44px}
+ body:not(.duel) #mission-strip{gap:1px 7px;padding:6px 9px 7px}
+ body:not(.duel) #challenge{font-size:.75rem}
+ body:not(.duel) #trial-strip{font-size:.75rem}
+ #navigator,body.touch #navigator{top:calc(var(--safe-top) + 112px);bottom:auto;left:calc(var(--safe-left) + 14px);--diam:clamp(84px,24vw,112px)}
+ body:has(.mayhem-toast:not(:empty)) #navigator{top:calc(var(--safe-top) + 140px)}
+ .score-popup{top:calc(var(--safe-top) + 64px);left:calc(var(--safe-left) + 10px);right:auto;max-width:calc(100vw - 249px);padding:4px 6px}
+ .popups .score-popup{font-size:.88rem;text-align:left}
+ body.duel #vitals{left:calc(var(--safe-left) + 8px)}
+ body.duel #bark-status{top:calc(var(--safe-top) + 56px)}
+}
+@media(max-height:570px) and (orientation:landscape){
+ .settings button{padding:6px}
+ .stat{padding-block:5px}
+ body:not(.duel) #vitals{top:calc(var(--safe-top) + 64px)}
+ .mayhem-toast{top:48px;left:auto;right:0}
+ body.duel #bark-status{top:calc(var(--safe-top) + 58px)}
+}
+@media(max-width:640px) and (orientation:landscape){
+ .hud{flex-wrap:nowrap}
+ .hud .stats{width:calc(100% - 216px)}
+ .hud .stat{padding:4px}
+ .stat b{font-size:.82rem}
+ .stat small{font-size:.5rem}
+ #mission-strip,#trial-strip{top:calc(var(--safe-top) + 62px);left:50%;right:auto;transform:translateX(-50%);max-width:44vw}
+ #challenge,#quarry{top:calc(var(--safe-top) + 62px);left:auto;right:calc(var(--safe-right) + 8px);transform:none;width:24vw;min-width:0;white-space:normal;font-size:.7rem;padding:6px 8px}
+ .mayhem-toast{top:105px;left:auto;right:0}
+}
 /* Keep the wildlife and its attack cues visible down the middle of the street. */
 @media(min-width:900px) and (min-height:580px){
  body:not(.duel) #quarry,body:has(#quarry:not([hidden])) #field-note{
    left:calc(var(--safe-left) + 12px);transform:none;text-align:left;max-width:min(28vw,350px);white-space:normal
  }
- body:not(.duel) #quarry{top:calc(var(--safe-top) + 174px);width:calc(clamp(124px,14vw,225px) + 89px)}
- body:has(#quarry:not([hidden])) #field-note{top:calc(var(--safe-top) + 227px);border-radius:10px;font-size:.83rem}
+ body:not(.duel) #quarry{top:calc(var(--safe-top) + 150px);width:calc(clamp(124px,13vw,186px) + 89px)}
+ body:has(#quarry:not([hidden])) #field-note{top:calc(var(--safe-top) + 205px);border-radius:10px;font-size:.83rem}
+ body:has(#quarry:not([hidden]),#challenge:not([hidden])):has(.mayhem-toast:not(:empty)) #field-note{top:calc(var(--safe-top) + 240px)}
 }
 @media(max-width:720px) and (orientation:portrait){
  body:has(#challenge:not([hidden])) #field-note{top:calc(var(--safe-top) + 296px)}
@@ -845,8 +938,8 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
  body:has(#quarry:not([hidden])) #field-note{top:calc(var(--safe-top) + 284px)}
 }
 </style>
-<link rel="preload" href="assets/game.js?v=13" as="script">
-<link rel="preload" href="assets/street.pack?v=5" as="fetch" crossorigin>
+<link rel="preload" href="assets/game.js?v=14" as="script">
+<link rel="preload" href="assets/street.pack?v=6" as="fetch" crossorigin>
 </head>
 <body data-phase="title">
 <section class="panel" id="title">
@@ -904,10 +997,18 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
     <div class="stat" id="dash"><small>Dash</small><b id="dash-state">Ready</b><span class="mini" id="dash-refund" title="Dash cooldown refund"></span><div class="decay"><i id="dash-decay"></i></div></div>
   </div>
   <div class="settings">
-    <button id="guide-open" aria-keyshortcuts="Escape" aria-haspopup="dialog">Menu</button>
+    <button id="guide-open" aria-keyshortcuts="Escape" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu
+    </button>
     <button id="restart" type="button" aria-keyshortcuts="R Enter">Restart</button>
-    <button id="mute" aria-pressed="false">Mute</button>
-    <button id="reduce" aria-pressed="false">Reduce motion</button>
+    <button id="mute" aria-pressed="false" title="Mute">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5.5 9H2v6h3.5l5.5 5Z"/><path class="volume" d="M15 8q3.6 4 0 8M18 5q6.7 7 0 14"/><path class="silent" d="m16 9 6 6m0-6-6 6"/></svg>
+      <span>Mute</span>
+    </button>
+    <button id="reduce" aria-pressed="false" title="Reduce motion">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h6M1 12h4M2 17h6"/><circle cx="15" cy="12" r="6.6"/><path d="m10 17 10-10"/></svg>
+      <span>Reduce motion</span>
+    </button>
   </div>
   <span class="mayhem-toast" id="mayhem-toast" role="status" aria-atomic="true"></span>
 </div>
@@ -957,6 +1058,12 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
   </footer>
 </dialog>
 <div id="danger"></div>
+<div class="readouts">
+<button id="mission-strip" aria-keyshortcuts="Q" title="Objectives (Q)" aria-haspopup="dialog">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="4.3"/><path d="M12 12 21 3m-4 0v4h4"/></svg>
+  <span id="mission-caption"></span><strong id="mission-detail"></strong><i id="mission-meter"></i>
+</button>
+<button id="trial-strip" hidden title="Trial options"></button>
 <div id="vitals" hidden>
   <div><b><span aria-hidden="true">♥</span> <span id="hp"></span></b>
     <div class="gauge" aria-label="Life"><i id="life"></i></div>
@@ -965,9 +1072,10 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
   <button id="hero-hud" aria-keyshortcuts="I" title="Stats and weapons (I)"><span id="rank"></span><i id="xp-meter"></i></button>
   <button id="heal" aria-keyshortcuts="H" title="Eat a biscuit to recover 45 life (H)"><b>Heal <kbd>H</kbd></b><span id="food"></span></button>
 </div>
-<button id="dodge" class="trick" hidden aria-keyshortcuts="X" title="Dodge in the direction of movement (X)">Dodge <kbd>X</kbd></button>
 <button id="challenge" hidden aria-keyshortcuts="B"><span id="challenge-name">Challenge Mother Goose</span> <kbd>B</kbd></button>
 <div id="quarry" hidden><strong id="species"></strong><div class="gauge"><i id="foe-life"></i></div></div>
+</div>
+<button id="dodge" class="trick" hidden aria-keyshortcuts="X" title="Dodge in the direction of movement (X)">Dodge <kbd>X</kbd></button>
 <div id="matriarch" hidden>
   <div id="boss-track">
     <div class="boss-caption"><strong id="boss-name">Mother Goose</strong><span id="gauntlet-step"></span><span id="boss-state"></span></div>
@@ -1030,11 +1138,6 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
 </dialog>
 <button class="trick" id="jump" title="Jump onto cars and street furniture (J)" aria-keyshortcuts="J">Jump <kbd>J</kbd></button>
 <button class="trick" id="fetch" aria-keyshortcuts="G"><span>Fetch</span><kbd>G</kbd></button>
-<button id="mission-strip" aria-keyshortcuts="Q" title="Objectives (Q)" aria-haspopup="dialog">
-  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="4.3"/><path d="M12 12 21 3m-4 0v4h4"/></svg>
-  <span id="mission-caption"></span><strong id="mission-detail"></strong><i id="mission-meter"></i>
-</button>
-<button id="trial-strip" hidden title="Trial options"></button>
 <dialog id="guide" aria-labelledby="guide-title">
   <header><div><div class="eyebrow"><i></i> Paused</div><h2 id="guide-title">HaYarden Havoc</h2></div>
   <button class="continue" id="resume" autofocus>Resume</button></header>
@@ -1172,7 +1275,7 @@ body.swimming:not(.duel) :is(#fetch,#dodge){display:none!important}
 <script>
 // Evaluating the game blocks a phone for a while, so let the title paint first.
 requestAnimationFrame(() => setTimeout(() => {
-  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=13" }));
+  document.body.append(Object.assign(document.createElement("script"), { src: "assets/game.js?v=14" }));
 }));
 </script>
 </body>

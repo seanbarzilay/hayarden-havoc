@@ -1,5 +1,6 @@
 import {Ar as Standard, Le as Geometry, se as Attribute, lr as Instances,
   Be as Transform, Zt as Color, zn as Shader, ti as Plane} from "./three.js";
+import {waterDetail,waterOverlay} from "./lake.js";
 
 const {sin,cos,PI,max,min,hypot,atan2}=Math;
 const sides=[-1,1],water=.035;
@@ -173,37 +174,73 @@ function neckModel(compact){
   return {geometry,tips};
 }
 
-// The lake's HDR alpha encodes wave distortion for screen-space reflections.
-// Blend just RGB so reflected birds remain visible through the crests.
+// Let the wake expand across the same ripples as the rest of the pond.
+// The dark trough sits just behind the bright shoulder of each outgoing ring.
 function rippleMaterial(){
-  const CustomBlending=5,ZeroFactor=200,OneFactor=201;
-  return new Shader({
-    transparent:true,depthWrite:false,blending:CustomBlending,
-    blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor,
+  const material=new Shader({
+    transparent:true,depthWrite:false,
     vertexShader:`
-      varying vec2 p;
+      varying vec2 p, pondPoint;
       varying vec3 wave;
       void main(){
         p=uv*2.-1.;
         wave=instanceColor;
-        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+        vec4 vertex=instanceMatrix*vec4(position,1.);
+        pondPoint=vertex.xz;
+        gl_Position=projectionMatrix*modelViewMatrix*vertex;
       }`,
     fragmentShader:`
-      varying vec2 p;
+      varying vec2 p, pondPoint;
       varying vec3 wave;
+      uniform vec3 foamTint;
+      uniform sampler2D foamMap;
       void main(){
+        vec4 water=texture2D(foamMap,pondPoint*.61-wave.x*vec2(.024,.015));
         float r=length(p);
-        float chop=sin(dot(p,vec2(14.,8.))+wave.x)*cos(p.y*21.-wave.x);
-        float rim=cos(22.*r-wave.x+.45*chop);
-        float ring=smoothstep(.16,.39,r)*(1.-smoothstep(.62,1.,r));
-        float crest=ring*smoothstep(.55,1.,rim)*(.68+.32*chop);
-        float shade=wave.z*(1.-smoothstep(.18,.72,r));
-        gl_FragColor=vec4(mix(vec3(.006,.029,.038),vec3(.66,.91,.89),crest),
-          wave.y*(shade+crest*.61+ring*.12));
+        float rim=sin(24.*r-wave.x+dot(water.rg-.5,vec2(3.6,2.4)));
+        float ring=smoothstep(.14,.39,r)*(1.-smoothstep(.56,1.,r))
+                   *(1.-smoothstep(.06,.24,fwidth(r)));
+        float crest=smoothstep(.45,1.,rim)*(.24+.52*water.a+.24*water.b);
+        float trough=smoothstep(.12,.94,-rim);
+        float shade=wave.z*(1.-smoothstep(.17,.68,r));
+        vec3 color=mix(vec3(.005,.026,.031),foamTint,crest);
+        gl_FragColor=vec4(color,wave.y*(shade+ring*(.46*crest+.25*trough)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });
+  material.uniforms=waterOverlay(material);
+  return material;
+}
+
+// Map the shared relief to each joint in its rest pose. Stretch the grain
+// along the plumage, keeping it compact on the thicker, mottled hide.
+function wadingMaterial(feathers){
+  const material=new Standard({vertexColors:true,roughness:feathers ? .78 : .43});
+  material.bumpMap=waterDetail(material);
+  material.bumpScale=feathers ? .001 : .0024;
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.pondGrain={value:feathers ? [3.4,1.23] : [1.31,1.07]};
+    shader.vertexShader="uniform vec2 pondGrain;\n"+shader.vertexShader
+      .replace("#include <uv_vertex>",`
+        #include <uv_vertex>
+        vBumpMapUv=pondGrain*vec2(position.y+.62*position.x+.19*position.z,
+                                  position.z-.78*position.x);
+      `);
+    shader.fragmentShader=shader.fragmentShader.replace("#include <roughnessmap_fragment>",`
+      #include <roughnessmap_fragment>
+      vec4 detail=texture2D(bumpMap,vBumpMapUv);
+      float patches=texture2D(bumpMap,vBumpMapUv*vec2(.13,.115)).a-.5;
+      float grain=.18*(detail.r-.5)+.25*(detail.a-.5)+.25*patches;
+      // The wet margin tracks the actual waterline as a hippo surfaces
+      // or a bird dips its bill. Break the edge where water beads up.
+      float heightAbovePond=cameraPosition.y-(vViewPosition*mat3(viewMatrix)).y-.035;
+      float wet=1.-smoothstep(.018,.21,heightAbovePond+.07*grain);
+      diffuseColor.rgb*=(.93+grain-.066*detail.b)*(1.-.41*wet);
+      roughnessFactor=mix(roughnessFactor-.27*grain,.17,wet);
+    `);
+  };
+  return material;
 }
 
 export function createSafariPonds(scene,compact){
@@ -218,16 +255,16 @@ export function createSafariPonds(scene,compact){
     mesh.count=0;scene.add(mesh);batches.push(mesh);
     return mesh;
   }
-  function model(species,parts,count,roughness){
-    const material=new Standard({vertexColors:true,roughness});
+  function model(species,parts,count){
+    const material=wadingMaterial(species==="flamingo");
     const meshes={};
     for(const [name,g] of Object.entries(parts)){
       meshes[name]=batch(species+" "+name,g,material,name==="ear"?count*2:count);
     }
     return meshes;
   }
-  const hippo=model("hippo",hippoModel(compact),hippos.length,.36);
-  const flamingo=model("flamingo",{...flamingoModel(compact),neck:neck.geometry},birds.length,.78);
+  const hippo=model("hippo",hippoModel(compact),hippos.length);
+  const flamingo=model("flamingo",{...flamingoModel(compact),neck:neck.geometry},birds.length);
   const ripples=batch("pond ripples",new Plane(2,2).rotateX(-PI/2),rippleMaterial(),2*(birds.length+hippos.length));
   const root=new Transform(),joint=new Transform(),skull=new Transform(),throat=new Transform(),wave=new Color();
   function place(mesh,parent,x,y,z,pitch=0,yaw=0,roll=0,node=joint){

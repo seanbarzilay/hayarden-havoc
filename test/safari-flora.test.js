@@ -59,3 +59,31 @@ test("wind freezes independently of streaming and night shortens the draw distan
   assert.equal(wind.value,4);
   assert.equal(scene.children.length,3);
 });
+
+test("forage stays low, clears arenas and disappears beyond the sandy paddocks",async()=>{
+  const {paddockSites,safariBlocked,safariWater,safariHeight}=await import("../src/safari-map.js");
+  const court={x:-349,z:1760,r:16};
+  const plots=paddockSites([court]);
+  assert.deepEqual(plots,paddockSites([court]));
+  assert.ok(plots.length>1200);
+  for(const [x,z] of plots) {
+    assert.ok(Math.hypot(x-court.x,z-court.z)>=17);
+    assert.ok(!safariBlocked(x,z,.23) && !safariWater(x,z));
+    assert.ok(safariHeight(x,z)<.099);
+  }
+  for(const compact of [false,true]) {
+    const ground=new Scene();
+    const draw=safariFlora(ground,plots,compact);
+    draw({x:-346,z:1808},1,false,false);
+    const batches=ground.children.filter(mesh=>mesh.instanceColor);
+    assert.equal(batches.length,2);
+    for(const mesh of batches) {
+      assert.ok(mesh.receiveShadow && !mesh.castShadow);
+      mesh.geometry.computeBoundingBox();
+      assert.ok(mesh.geometry.boundingBox.max.y<.25);
+      assert.equal(mesh.geometry.attributes.position.count,mesh.geometry.attributes.normal.count);
+    }
+    draw({x:0,z:0},2,false,false);
+    assert.equal(ground.children.length,0);
+  }
+});

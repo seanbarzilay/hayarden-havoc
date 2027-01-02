@@ -1,40 +1,55 @@
 import {Le as Geometry,se as Attribute,Ar as Standard,en as DoubleSide,
   lr as Instances,Be as Transform,Zt as Color} from "./three.js";
 
-// Short daisies among the mown turf, with curled leaves and a raised disc.
+// A curved stem, folded basal leaves and a cushion of florets surrounded
+// by slightly cupped rays. Only the petals take the patch's flower colour.
 function daisy(){
-  const pos=[],rgb=[],index=[],tint=new Color();
-  function point(x,y,z,c){
+  const pos=[],rgb=[],petal=[],index=[],tint=new Color();
+  function point(x,y,z,c,ray=0){
     pos.push(x,y,z);tint.setHex(c);rgb.push(tint.r,tint.g,tint.b);
+    petal.push(ray);
     return pos.length/3-1;
   }
-  for(let j=0;j<3;j++){
-    const a=j*Math.PI*2/3,s=Math.sin(a),c=Math.cos(a);
-    const k=point(s*.002,0,c*.002,0x435624);
-    point(.015+s*.002,.129,.002*c,0x89a338);
-    const n=(j+1)%3*2;
-    index.push(k,k+1,n,n,k+1,n+1);
+  for(let i=0;i<3;i++){
+    const x=[0,.005,.016][i],y=[0,.066,.136][i],radius=.0021-i*.00038;
+    for(let j=0;j<3;j++){
+      const a=j*Math.PI*2/3;
+      const k=point(x+Math.sin(a)*radius,y,Math.cos(a)*radius,[0x394f24,0x728a33,0x95ac45][i]);
+      const n=i*3+(j+1)%3;
+      if(i) index.push(k-3,n-3,k,k,n-3,n);
+    }
   }
   for(let j=0;j<4;j++){
     const a=j*2.4,s=Math.sin(a),c=Math.cos(a);
-    const k=point(.005,.04,0,0x384f17);
-    point(.04*s+.012*c,.07,.04*c-.012*s,0x729737);
-    point(.08*s,.059+.011*j,.08*c,0xa2b445);
-    point(.04*s-.012*c,.066,.04*c+.012*s,0x587b34);
-    index.push(k,k+1,k+2,k,k+2,k+3);
+    const y=.026+j*.012,x=y*.076,length=.071-j*.006;
+    const k=point(x,y,0,0x32481a);
+    point(x+.033*s-.009*c,y+.026,.033*c+.009*s,0x53722b);
+    point(x+.036*s,y+.031,.036*c,0x849b44);
+    point(x+.033*s+.009*c,y+.024,.033*c-.009*s,0x648239);
+    point(x+s*length,y+.014+j*.006,c*length,0x94a84d);
+    index.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3);
   }
-  const center=point(.015,.137,0,0xffad1e);
-  for(let j=0;j<10;j++){
-    const a=j*Math.PI/5,s=Math.sin(a),c=Math.cos(a);
-    const k=point(.015+.009*s,.129,.009*c,0xffbd29);
-    point(.015+.026*s+.008*c,.133,.026*c-.008*s,0xfff4ce);
-    point(.015+.035*s,.137+.005*c,.035*c,0xfffcf8);
-    point(.015+.026*s-.008*c,.134,.026*c+.008*s,0xfff8e8);
-    index.push(k,k+1,k+2,k,k+2,k+3,center,k,j===9?center+1:k+4);
+  const center=point(.016,.145,0,0xffdb59),rays=11;
+  for(let j=0;j<rays;j++){
+    const a=j*Math.PI*2/rays,s=Math.sin(a),c=Math.cos(a);
+    const k=point(.016+.011*s,.136,.011*c,j%2?0xec9218:0xe48218);
+    index.push(center,k,center+1+(j+1)%rays);
+  }
+  for(let j=0;j<rays;j++){
+    const a=(j+.5)*Math.PI*2/rays,s=Math.sin(a),c=Math.cos(a);
+    const lip=.036+.003*Math.cos(j*2.87),rise=.14+.005*s+.002*Math.sin(j*4);
+    const ray=(r,w,y,col)=>point(.016+s*r+c*w,y,c*r-s*w,col,1);
+    const k=ray(.006,0,.135,0xe7a639);
+    ray(.026,-.0074,.139,0xfaf0dc);
+    ray(lip,-.004,rise,0xfffffa);
+    ray(lip+.002,.0038,rise+.002,0xfffcf8);
+    ray(.025,.0076,.137,0xede1cb);
+    index.push(k,k+1,k+4,k+1,k+2,k+4,k+2,k+3,k+4);
   }
   const g=new Geometry();
   g.setAttribute("position",new Attribute(pos,3));
   g.setAttribute("color",new Attribute(rgb,3));
+  g.setAttribute("petal",new Attribute(petal,1));
   g.setIndex(index);g.computeVertexNormals();
   return g;
 }
@@ -45,16 +60,24 @@ export function meadow(scene,wind,dog,range,compact){
   const material=new Standard({vertexColors:true,side:DoubleSide,roughness:.86});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{breeze:wind,paws:{value:dog},limit:{value:range}});
-    shader.vertexShader="uniform float breeze,limit;uniform vec3 paws;\n"+shader.vertexShader
-      .replace("#include <project_vertex>",`
+    shader.vertexShader="uniform float breeze,limit;uniform vec3 paws;attribute float petal;\n"+shader.vertexShader
+      .replace("#include <color_vertex>",`
+        vColor=vec4(color*mix(vec3(1.),instanceColor,petal),1.);
+      `)
+      .replace("#include <begin_vertex>",`
+        #include <begin_vertex>
         vec3 foot=instanceMatrix[3].xyz;
-        float weight=smoothstep(.03,.14,transformed.y);
-        transformed.x+=.015*weight*sin(breeze*2.1+dot(foot.xz,vec2(1.2,.4)));
+        float weight=smoothstep(.018,.14,transformed.y);
+        float gust=sin(.83*breeze+dot(foot.xz,vec2(.47,.26)))+
+          .33*sin(3.2*breeze-dot(foot.xz,vec2(2.71,-1.52)));
+        // Match the direction of the surrounding blades in world space.
+        mat3 axes=mat3(instanceMatrix);
+        transformed+=weight*gust*(vec3(.021,0.,.009)*axes)/max(.01,dot(axes[0],axes[0]));
         float fade=1.-smoothstep(.63*limit,limit,distance(foot.xz,cameraPosition.xz));
         float crush=1.-smoothstep(.11,.42,distance(paws,foot));
         transformed*=fade;
         transformed.y*=1.-.8*crush;
-        #include <project_vertex>`);
+      `);
   };
   const capacity=compact?360:740;
   const field=new Instances(daisy(),material,capacity),pose=new Transform(),color=new Color();
@@ -77,7 +100,8 @@ export function meadow(scene,wind,dog,range,compact){
         pose.scale.setScalar(Math.min(1.27,h)*(.9+.17*Math.cos(z*71)));
         pose.updateMatrix();
         field.setMatrixAt(n,pose.matrix);
-        field.setColorAt(n++,color.setHex(Math.cos(.94*z+x)>.36?0xffce43:0xfff7eb));
+        const hue=Math.cos(.94*z+x)+.24*Math.sin(84*x);
+        field.setColorAt(n++,color.setHex(hue>.53?0xffcd49:hue<-.86?0xffdbe0:0xfffdf7));
       }
     }
     field.visible=n>0;field.count=n;

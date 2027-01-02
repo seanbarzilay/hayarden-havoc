@@ -179,3 +179,18 @@ test("an odd bay count leaves the framed lobby open in both detail modes",()=>{
     assert.ok(upperPost);
   }
 });
+
+test("commercial light panels stream exactly once with the local shop geometry",()=>{
+  const panes=new Set();
+  const update=districtBlocks(new Scene(),[apartment],true,[strip],null,panes);
+  for(let i=0;i<2;i++){
+    update(here,true);
+    assert.equal(panes.size,2);
+    for (const pane of panes) {
+      assert.ok(pane.z>0 && pane.z<13 && pane.width>5);
+      assert.equal(pane.dz,1);
+    }
+    update({x:140,z:0},true);
+    assert.equal(panes.size,0);
+  }
+});

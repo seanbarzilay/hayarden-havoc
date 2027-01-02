@@ -393,6 +393,7 @@ export function addSafariLandmarks(scene,sites,compact){
     for(const {g,lit} of models.get(key)){
       const mesh=new Mesh(g,lit?lights:body);
       mesh.castShadow=mesh.receiveShadow=!lit;
+      if(!lit)mesh.layers.enable(1);
       group.add(mesh);
     }
     group.visible=false;
