@@ -1,7 +1,7 @@
 import { treeAtlas } from "./district-trees.js";
 import { Le as Geometry, se as FloatAttribute, Qe as Attribute, de as Mesh,
   Ar as Standard, en as DoubleSide, On as Basic, Ms as Shape, br as ShapeGeometry, dt as Point, Zt as Color,
-  tn as Texture, Je as SRGB } from "./three.js";
+  tn as Texture, Je as SRGB, os as RepeatWrapping } from "./three.js";
 
 const ground = .08, storey = 3.1;
 const plaster = [0xdacdb8, 0xe8dfcf, 0xe3bf9f, 0xbdb8ae, 0xd8c29f, 0xf2e8d7, 0xceaaa0];
@@ -172,16 +172,50 @@ function shopAtlas(){
   return map;
 }
 
-// Keep a whole facade on one quad. The bay coordinates are in units of
-// windows and floors, with the entrance column in w (-1 on the other walls).
+// One seamless, mipmapped field shared by the desktop walls. Stretch the
+// intermediate scales vertically for rain marks in the roughcast.
+function plasterMap(){
+  if(typeof document==="undefined") return null;
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext("2d"), pixels=ctx.createImageData(256,256);
+  let seed=431;
+  const tones=new Float32Array(256*256);
+  for(const [w,h,strength] of [[8,8,48],[64,8,32],[256,256,62]]){
+    const grid=Float32Array.from({length:w*h},()=>
+      ((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296-.5)*strength);
+    for(let y=0;y<256;y++){
+      const v=y*h/256, j=Math.floor(v), t=v-j;
+      const a=j*w,b=((j+1)%h)*w;
+      for(let x=0;x<256;x++){
+        const u=x*w/256,i=Math.floor(u),k=(i+1)%w,s=u-i;
+        tones[y*256+x]+=(grid[a+i]*(1-s)+grid[a+k]*s)*(1-t)+(grid[b+i]*(1-s)+grid[b+k]*s)*t;
+      }
+    }
+  }
+  for(let i=0;i<tones.length;i++){
+    pixels.data[i*4]=pixels.data[i*4+1]=pixels.data[i*4+2]=128+tones[i];
+    pixels.data[i*4+3]=255;
+  }
+  ctx.putImageData(pixels,0,0);
+  const map=new Texture(canvas);
+  map.wrapS=map.wrapT=RepeatWrapping;
+  map.needsUpdate=true;
+  return map;
+}
+
+// Keep a whole facade on one quad. xy count bays and floors, z carries
+// building height, style and seed, w is the front width or a negative side id.
 function apartments(night, sunset, overcast, compact, retail=false) {
   const material = new Basic({vertexColors:true});
   if(!compact) material.defines = {CLOSE_MASONRY:1};
   if(retail) material.defines = {STOREFRONTS:1};
   const atlas=retail && shopAtlas();
+  const finish=!compact && !retail && plasterMap();
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {districtNight:night, sunset, overcast});
     if(retail) shader.uniforms.shopSheet={value:atlas};
+    if(!compact && !retail) shader.uniforms.finishMap={value:finish};
     const common = `
       uniform bool districtNight;
       varying vec4 bay;
@@ -203,7 +237,11 @@ function apartments(night, sunset, overcast, compact, retail=false) {
       if(districtNight) light = (fill + key*.29)*vec3(.09,.13,.23);
       vColor.rgb *= light;
     `);
-    shader.fragmentShader = common + (retail?"uniform sampler2D shopSheet;\n":"") +
+    shader.fragmentShader = common + (retail?"uniform sampler2D shopSheet;\n":`
+      #ifdef CLOSE_MASONRY
+        uniform sampler2D finishMap;
+      #endif
+    `) +
       shader.fragmentShader.replace("#include <color_fragment>", retail ? `
       #include <color_fragment>
       if(bay.z < -1.5){
@@ -238,73 +276,152 @@ function apartments(night, sunset, overcast, compact, retail=false) {
       if(bay.z >= 0.){
         vec2 cell = floor(bay.xy);
         vec2 p = fract(bay.xy)-.5;
-        float room = fract(52.982*fract(dot(cell,vec2(.06711,.00584))+bay.z*.618));
-        bool lobby = cell.y == 0. && abs(cell.x-bay.w)<.25;
-        float kind=fract(bay.z);
-        bool modern = kind>.75, gallery=kind>.5 && !modern, retailBlock=kind>.935;
-        vec2 size = modern ? vec2(.375,.35) : gallery ? vec2(.479,.29) :
-          kind<.25 ? vec2(.228,.238) : vec2(.311,.25);
+        float kind=floor(fract(bay.z)*8.);
+        float seed=fract(bay.z*8.);
+        float width=floor(bay.w+.5);
+        float column=fract(seed*13.17+width*.271+cell.x*.618);
+        float room=fract(52.982*fract(column+cell.y*.00584));
+        bool front=width>0., base=cell.y==0.;
+        bool modern=kind==4. || kind==5., gallery=front && kind==3., retailBlock=kind==6.;
+        bool lobby=base && front && cell.x==floor(width*.5);
+        bool service=!front && !retailBlock && column<.44;
+        bool vent=base && service && column<.28;
+
+        // Shade the wall AND the glazing below each overhang. Use the actual
+        // span in bays, with a soft penumbra that widens down the wall.
+        float drop=.5-p.y, shade=1.;
+        if(front){
+          float spread=.06+.23*drop+aa.x;
+          float end=100.;
+          bool roof=cell.y+1.>=floor(bay.z);
+          if(kind==4. && width>=2.){
+            float edge=width>=3. ? min(bay.x,width-bay.x) : bay.x;
+            end=edge-(width>=5.?1.72:.9);
+          }else if(kind==5.){
+            float edge=mod(cell.y,2.)==0. ? bay.x : width-bay.x;
+            if(!roof) end=edge-width/3.;
+            shade*=.43+.57*smoothstep(.08,.45,drop);
+          }else if((kind==1. || kind==2.) && !roof && width>=2.){
+            end=(kind==1.?bay.x:width-bay.x)-floor(.6*width);
+          }
+          float cover=1.-smoothstep(-spread,spread,end);
+          shade*=1.-cover*.78*(1.-smoothstep(.08,.62,drop));
+          if(base){
+            float offset=abs(bay.x-floor(width*.5)-.5);
+            float canopy=1.-smoothstep(.47-spread,.47+spread,offset);
+            shade*=1.-canopy*.71*smoothstep(.11,.18,drop)*(1.-smoothstep(.22,.73,drop));
+          }
+          if(gallery || retailBlock) shade*=.68+.32*smoothstep(.0,.16,drop);
+        }
+        shade*=.66+.34*smoothstep(.0,1.5,bay.y);
+        vec2 size = modern ? vec2(.363,.34) : gallery ? vec2(.479,.29) :
+          kind==0. || kind==7. ? vec2(.219,.236) : vec2(.311,.25);
+        if(!front) size=service ? vec2(.105,.157) : vec2(.20+.066*column,.212);
+        if(service) p.y-=.084;
+        if(vent){size=vec2(.187,.245);p.y+=.18;}
         if(retailBlock)size=vec2(.494,.265);
-        if(lobby){size = vec2(.348,.394); p.y += .106;}
-        // Offset the glazing behind the opening, revealing the jambs when
-        // looking along a wall. Blinds sit behind the central metal mullion.
-        vec2 glass = p - .045*clamp(viewLocal.xy/max(.05,viewLocal.z),-3.,3.);
-        vec2 reveal = 1.-smoothstep(size-aa,size+aa,abs(p));
-        vec2 pane = 1.-smoothstep(size-.021-aa,size-.021+aa,abs(glass));
-        float opening = reveal.x*reveal.y;
-        float frame = 1.-smoothstep(.008,.013+aa.x,abs(glass.x));
-        float section=floor(4.*(glass.x+.5));
-        if(gallery)frame=max(frame,smoothstep(.239-aa.x,.25,abs(glass.x))*
-          (1.-smoothstep(.25,.261+aa.x,abs(glass.x))));
-        float shutter = lobby || retailBlock ? 0. : step(gallery?.12:.41,room)*smoothstep(-aa.y,aa.y,
-          glass.y-size.y+.58*fract(room*7.+section*(gallery?.12:0.)));
-        float slats = cos(182.*glass.y)*.09*(1.-smoothstep(.002,.02,aa.y));
-        vec3 wall = diffuseColor.rgb;
+        if(lobby){size=vec2(.323,.394);p.y+=.106;}
+
+        vec2 reveal=1.-smoothstep(size-aa,size+aa,abs(p));
+        float opening=reveal.x*reveal.y;
+        vec3 wall=diffuseColor.rgb;
+        float drip=1.-smoothstep(.0,.071,abs(abs(p.x)-size.x));
+        float runoff=drip*smoothstep(.0,.05,-size.y-p.y)*(1.-smoothstep(.08,.32,-size.y-p.y));
+        wall*=1.-.14*runoff-.12*(1.-smoothstep(.0,.18,bay.y));
         #ifdef CLOSE_MASONRY
-          // Staggered limestone facing, with runoff below the corners of the sill.
-          float detail = 1.-smoothstep(.004,.021,max(aa.x,aa.y));
-          vec2 stone = bay.xy*vec2(4.,9.);
-          stone.x += .5*mod(floor(stone.y),2.);
-          vec2 gap = abs(fract(stone)-.5);
-          float grout = smoothstep(.455,.5,max(gap.x,gap.y));
-          float grain = fract(52.982*fract(dot(floor(stone),vec2(.06711,.00584))));
-          float stain = (1.-smoothstep(.0,.048,abs(abs(p.x)-size.x))) *
-            (1.-smoothstep(-size.y-.07,-size.y,p.y));
-          wall *= 1.+detail*(.057*(grain-.5)-.073*grout-.095*stain);
+          float wear=texture2D(finishMap,bay.xy*.43+vec2(seed,bay.w*.23)).r-.5;
+          wall*=1.+wear*(modern?.56:.83);
+          if(modern || gallery || seed>.66){
+            float detail=1.-smoothstep(.004,.021,max(aa.x,aa.y));
+            vec2 stone=bay.xy*vec2(4.,9.);
+            stone.x+=.5*mod(floor(stone.y),2.);
+            vec2 gap=abs(fract(stone)-.5);
+            float grout=smoothstep(.46,.5,max(gap.x,gap.y));
+            float grain=fract(52.982*fract(dot(floor(stone),vec2(.06711,.00584))));
+            wall*=1.+detail*(.088*(grain-.5)-.091*grout);
+          }
         #endif
-        vec3 windowTint = districtNight ? vec3(.009,.018,.034) : vec3(.052,.078,.091);
-        vec3 windowColor = windowTint*(.53+room+.52*glass.y);
-        if(!districtNight){
-          vec3 ray=normalize(viewLocal);
-          float roof=.16*fract(floor((bay.x+ray.x)*1.4)*.718);
-          float sky=smoothstep(roof-.08,roof+.05,glass.y+ray.y*.54);
-          windowColor+=vec3(.32,.43,.56)*sky*(.115+.42*pow(1.-abs(ray.z),2.));
+        if(retailBlock) wall*=.83+.09*cos(94.*bay.y);
+        float sill=1.-smoothstep(.008,.016+aa.y,abs(p.y+size.y+.015));
+        float joint=smoothstep(.475-aa.y,.49+aa.y,abs(fract(bay.y)-.5));
+        vec3 finish=wall*(1.+sill*reveal.x*.29-.13*joint);
+        diffuseColor.rgb=finish*shade;
+        if(opening>0.){
+          // Three planes: plaster reveal, aluminium sash, then the room.
+          vec2 sight=clamp(viewLocal.xy/max(.05,viewLocal.z),-3.,3.);
+          vec2 glass=p-(lobby?.081:.047)*sight;
+          vec2 pane=1.-smoothstep(size-.018-aa,size-.018+aa,abs(glass));
+          float frame=1.-smoothstep(.008,.013+aa.x,abs(glass.x));
+          if(gallery) frame=max(frame,1.-smoothstep(.006,.011+aa.x,abs(abs(glass.x)-.25)));
+          if(lobby || modern) frame=max(frame,1.-smoothstep(.006,.011+aa.y,abs(glass.y-size.y*.6)));
+          float section=floor(4.*(glass.x+.5));
+          float shutter=lobby || retailBlock ? 0. : step(gallery?.12:.41,room)*smoothstep(-aa.y,aa.y,
+            glass.y-size.y+.58*fract(room*7.+section*(gallery?.12:0.)));
+          float slats=cos(182.*glass.y)*.09*(1.-smoothstep(.002,.02,aa.y));
+
+          vec2 back=glass-sight*.43;
+          float inside=1.-smoothstep(.35,.38+aa.x,abs(back.x));
+          float ceiling=smoothstep(.33,.37+aa.y,back.y);
+          float door=1.-smoothstep(.106,.12+aa.x,abs(back.x-.36*room+.18));
+          float light=.42+.51*inside-.36*door*(1.-ceiling)+.27*ceiling;
+          vec3 roomColor=mix(vec3(.019,.021,.022),vec3(.111,.094,.075),room);
+          if(districtNight)roomColor=room>.68 || lobby ?
+            (room>.94 ? vec3(.65,.86,1.2) : vec3(1.65,.83,.27)) : vec3(.009,.018,.034);
+          vec3 windowColor=roomColor*light;
+          #ifdef CLOSE_MASONRY
+            // A second opening at the far end of the vestibule, with
+            // reflected light falling across the polished floor.
+            if(lobby){
+              vec2 hall=back-vec2(.17*(seed-.5),-.026);
+              vec2 exitPane=1.-smoothstep(vec2(.083,.211),vec2(.09,.22)+aa,abs(hall));
+              float floorLight=smoothstep(.21,.36,-hall.y)*(1.-smoothstep(.07,.24,abs(hall.x)));
+              float lightStrip=1.-smoothstep(.009,.016+aa.y,abs(hall.y-.05));
+              windowColor*=.56;
+              windowColor+=vec3(.28,.26,.19)*(districtNight?.31:1.)*
+                (exitPane.x*exitPane.y*(1.-lightStrip)+floorLight*.44);
+            }
+            // Curtains close to the glass move less than the back wall.
+            if(!lobby && room<.61){
+              float fabric=glass.x-sight.x*.055;
+              float hem=smoothstep(size.x*(.32+room),size.x*(.32+room)+aa.x,abs(fabric));
+              float folds=cos(104.*fabric)*(1.-smoothstep(.004,.027,aa.x));
+              windowColor=mix(windowColor,roomColor*(1.7+.51*folds),hem);
+            }
+          #endif
+          if(!districtNight){
+            vec3 ray=normalize(viewLocal);
+            float roof=.17+.26*fract(floor((bay.x-sight.x*2.)*1.35)*.718+seed);
+            float sky=smoothstep(roof-.018-aa.y,roof+.018+aa.y,glass.y-ray.y*.91);
+            vec3 reflection=mix(vec3(.047,.083,.1),vec3(.39,.57,.78),sky);
+            float edge=1.-abs(ray.z);
+            windowColor=mix(windowColor,reflection,.18+.61*edge*edge);
+          }
+          vec3 blind=mix(wall,vec3(dot(wall,vec3(.33))),.6);
+          windowColor=mix(windowColor,blind*(.74+slats),shutter);
+          windowColor=mix(windowColor,wall*(modern || lobby?.11:.24),frame);
+          if(lobby){
+            // Twin pulls and brushed kick plates stay on the recessed sash.
+            vec2 pull=1.-smoothstep(vec2(.005,.088),vec2(.01,.094)+aa,
+              abs(vec2(abs(glass.x)-.044,glass.y+.048)));
+            float plate=1.-smoothstep(-.318-aa.y,-.318+aa.y,glass.y);
+            windowColor=mix(windowColor,blind*.39,plate);
+            windowColor=mix(windowColor,blind*1.32,pull.x*pull.y);
+          }
+          if(vent){
+            float seam=smoothstep(.004,.011+aa.x,abs(glass.x));
+            windowColor=blind*(.21+seam*(.32+slats*2.7));
+          }
+          windowColor*=.48+.52*smoothstep(.0,.11,size.y-glass.y);
+          if(retailBlock){
+            float fin=smoothstep(.42,.49,abs(fract(bay.x*5.)-.5));
+            windowColor=mix(windowColor,wall*.54,fin);
+            if(cell.y==2.)windowColor*=.48+.16*cos(144.*bay.y);
+          }
+          // Horizontal sill catches sky light, head and jambs stay shaded.
+          vec3 jamb=wall*mix(.32,.79,smoothstep(size.y-.02,size.y+.02,-glass.y));
+          vec3 recess=mix(jamb*shade,windowColor*(districtNight?1.:shade),pane.x*pane.y);
+          diffuseColor.rgb=mix(diffuseColor.rgb,recess,opening);
         }
-        if(districtNight && (room > .68 || lobby))
-          windowColor = (room>.94 ? vec3(.65,.86,1.2) : vec3(1.65,.83,.27))*(.5+room*.5);
-        windowColor = mix(windowColor,mix(wall,vec3(dot(wall,vec3(.33))),.6)*(.85+slats),shutter);
-        windowColor = mix(windowColor,wall*(modern?.16:.33),frame);
-        // The lip of the opening and the deep soffit over a ground floor
-        // darken the top of the glazing, even outside the sun shadow map.
-        windowColor*=.58+.42*smoothstep(.0,.085,size.y-glass.y);
-        if(cell.y==0. && !districtNight){
-          windowColor*=lobby?.38:.68;
-          wall*=.76+.24*smoothstep(.0,.22,.5-p.y);
-        }
-        if(retailBlock){
-          // Spandrel glass and anodized screens run across the entire
-          // curved mall elevation, including the short return walls.
-          float fin=smoothstep(.42,.49,abs(fract(bay.x*5.)-.5));
-          wall*=.83+.09*cos(94.*bay.y);
-          windowColor=mix(windowColor,wall*.54,fin);
-          if(cell.y==2.)windowColor*=.48+.16*cos(144.*bay.y);
-        }
-        vec3 recess = mix(wall*.23,windowColor,pane.x*pane.y);
-        float lintel = 1.-smoothstep(.009,.017+aa.y,abs(p.y+size.y+.017));
-        float joint = smoothstep(.475-aa.y,.49+aa.y,abs(p.y));
-        wall *= (.81+.19*smoothstep(.0,2.4,bay.y))*(1.-joint*.24);
-        wall *= 1.+lintel*reveal.x*.27;
-        diffuseColor.rgb = mix(wall,recess,opening);
       }
     `);
   };
@@ -422,6 +539,11 @@ function shell(batch, building, street) {
     }
   }
   if(shop>=0) front=shop;
+  // Match the footprint of the projections in dress(), including which
+  // end of an older block has the stack of projecting concrete balconies.
+  const pattern=style==="slab" ? (id>.5?1:2) : style==="shutter" ? 3 :
+    style==="frame" ? 5 : modern ? 4 : style==="shops" ? 6 : style==="house" ? 7 : 0;
+  const profile=floors+(pattern+.05+.9*id)/8;
   let details;
   for(let i=0;i<p.count;i++){
     const j = (i+1)%p.count;
@@ -430,16 +552,13 @@ function shell(batch, building, street) {
     if(length<.01) continue;
     const bays = Math.max(1,Math.round(length/(building.bay || (modern?3.65:3.25))));
     const door = i===front && length>3 ? Math.floor(bays/2) : -1;
-    // The fractional part selects the glazing pattern without another
-    // vertex attribute. Only the entrance wall gets the full gallery.
-    const glint=style==="shops" ? .94 : modern ? .76 : style==="shutter" && i===front ? .53 :
-      style==="plain" || style==="house" ? .03 : .28;
-    const profile = length<2.2 ? -1 : glint+id*(style==="shops"?.05:.17)+i;
+    const face=door>=0 ? bays : -1-i;
+    const finish=length<2.2 ? -1 : profile;
     batch.quad();
-    batch.vertex(x,ground,z,tint,0,0,profile,door);
-    batch.vertex(endX,ground,endZ,tint,bays,0,profile,door);
-    batch.vertex(endX,height,endZ,tint,bays,floors,profile,door);
-    batch.vertex(x,height,z,tint,0,floors,profile,door);
+    batch.vertex(x,ground,z,tint,0,0,finish,face);
+    batch.vertex(endX,ground,endZ,tint,bays,0,finish,face);
+    batch.vertex(endX,height,endZ,tint,bays,floors,finish,face);
+    batch.vertex(x,height,z,tint,0,floors,finish,face);
     if(door>=0) details = {x,z,dx:(endX-x)/length,dz:(endZ-z)/length,
       length,bays,door,floors,height,anchor:area>14 && anchor,id,style, garden:Number.isFinite(bearing) || (score>28 && (floors<3 || id>.42)),trim:building.trim,commercial:(building.shop ?? (shop>=0)) && length>4.5};
   }
@@ -493,7 +612,7 @@ function storefronts(length,id,point,ledge,quad){
 
 // Cluster the shrubs along the walls, leaving the lobby and gate open.
 // Reuse the tree sprays and a single alpha-tested draw per nearby cell.
-function gardenBed(plants,front,ledge,compact){
+function gardenBed(plants,front,ledge,plate,compact){
   const {x,z,dx,dz,length,bays,door,id,floors,style}=front;
   const width=length/bays, entrance=width*(door+.5);
   let seed=Math.floor(id*4294967296);
@@ -505,6 +624,16 @@ function gardenBed(plants,front,ledge,compact){
     ledge(center,ground,b-a,h,.74,stone,.55);
     ledge(center,ground+h,b-a+.08,.071,.79,0xeee7db,.49);
     for(const end of [a,b])ledge(end,ground,.16,h+.12,.77,stone);
+    // Paired utility doors set into the street face of the garden wall.
+    if(!compact && a>entrance && b-a>2.1){
+      const u=b-.95;
+      plate(u,ground+.04,1.47,h-.08,.754,0x5c5a51);
+      for(const end of [u-.36,u+.36]){
+        plate(end,ground+.06,.70,h-.12,.761,0xb6b1a0);
+        for(let k=0;k<5;k++)plate(end,ground+.11+k*.054,.58,.023,.77,0x716d60);
+        plate(end,ground+h-.17,.16,.074,.77,0xece9da);
+      }
+    }
     if(home && rand()<.46){
       for(let k=0;k<5;k++)ledge(center,h+.24+k*.1,b-a,.078,.7,0x535557,.64);
       continue;
@@ -539,6 +668,11 @@ function dress(batch,front,compact,plants) {
   function point(u,y,d,color,s,t,part,tile){
     batch.vertex(x+u*dx-d*dz,y,z+u*dz+d*dx,color,s,t,part,tile);
   }
+  function plate(center,y,width,h,d,color){
+    const a=center-width/2,b=center+width/2;
+    batch.quad();
+    point(a,y,d,color);point(b,y,d,color);point(b,y+h,d,color);point(a,y+h,d,color);
+  }
   function ledge(center,y,width,h,depth,color,start=0){
     const a=center-width/2, b=center+width/2, top=y+h;
     function face(u,v,d,s){
@@ -552,22 +686,37 @@ function dress(batch,front,compact,plants) {
     batch.quad();
     point(a,top,depth,color); point(b,top,depth,color); point(b,top,start,color); point(a,top,start,color);
     batch.quad();
-    point(b,y,depth,color); point(a,y,depth,color); point(a,y,start,color); point(b,y,start,color);
+    // Occluded inner edge of a projecting slab, interpolated to the lip.
+    const inner=depth-start>.5 ? batch.color.setHex(color).multiplyScalar(.42).getHex() : color;
+    point(b,y,depth,color); point(a,y,depth,color); point(a,y,start,inner); point(b,y,start,inner);
   }
   const width = length/bays, entrance = width*(door+.5);
   if(commercial) storefronts(length,id,point,ledge,()=>batch.quad());
   else {
-    if(front.garden)gardenBed(plants,front,ledge,compact);
-    const accent = awnings[Math.floor(id*awnings.length)];
+    if(front.garden)gardenBed(plants,front,ledge,plate,compact);
+    const accent = trim ?? (floors>2 ? steel : awnings[Math.floor(id*awnings.length)]);
     ledge(entrance,ground+2.54,width*.94,.17,1.12,accent);
     ledge(entrance,ground+2.44,width*.94,.1,1.12,stone,1.04);
     ledge(entrance,ground,width*.88,.095,.48,0xa49d91);
-    // Plinth, address plaque and a short bank of letter boxes.
+    // Plinth, intercom and a short bank of letter boxes.
     const left = entrance-width*.4, right = length-entrance-width*.4;
     ledge(left/2,ground,left,.22,.065,0x968977);
     ledge(length-right/2,ground,right,.22,.065,0x968977);
-    ledge(entrance-width*.41,ground+1.62,.3,.26,.06,steel);
-    if(bays>1) for(let i=0;i<3;i++) ledge(entrance-width*.55,ground+.96+i*.165,.63,.148,.13,0x8e8a82);
+    const bell=entrance-width*.404;
+    ledge(bell,ground+1.32,.19,.37,.06,steel);
+    if(!compact){
+      plate(bell,ground+1.54,.14,.108,.068,0x1c2729);
+      for(let i=0;i<3;i++)plate(bell,ground+1.36+i*.051,.11,.028,.068,0xcbc8bb);
+      for(const sign of [-1,1])ledge(entrance+sign*width*.343,ground,.088,2.54,.16,accent);
+    }
+    if(bays>1) for(let i=0;i<3;i++){
+      const u=entrance-width*.55,y=ground+.96+i*.165;
+      ledge(u,y,.63,.148,.13,0x8e8a82);
+      if(!compact){
+        plate(u,y+.084,.52,.033,.139,0x343431);
+        plate(u-.14,y+.024,.16,.041,.139,0xe7e0cc);
+      }
+    }
   }
   const edge=trim ?? (style==="frame"?0xbcae98:style==="tower"?0xf4eee4:stone);
   ledge(length/2,height-.23,length,.23,.18,edge);
@@ -581,12 +730,13 @@ function dress(batch,front,compact,plants) {
     ledge(center,y+1.08,span,.055,d,steel,d-.09);
     function sheet(u,v,s,t){
       for(const flip of [false,true]){
-        const paint=glazed ? 0x7297a5 : 0xc1b59e;
+        const paint=glazed ? 0x596866 : 0xb3a88f;
+        const rim=glazed ? 0x9fb1b3 : 0xcfc3ad;
         batch.quad();
         point(flip?v:u,y+.32,flip?t:s,paint);
         point(flip?u:v,y+.32,flip?s:t,paint);
-        point(flip?u:v,y+1.08,flip?s:t,paint);
-        point(flip?v:u,y+1.08,flip?t:s,paint);
+        point(flip?u:v,y+1.08,flip?s:t,rim);
+        point(flip?v:u,y+1.08,flip?t:s,rim);
       }
     }
     sheet(a,b,d-.06,d-.06);
@@ -616,7 +766,10 @@ function dress(batch,front,compact,plants) {
     const unit=length/6;
     for(let j=0;j<=6;j++){
       const skip=Math.abs(j-3)===2;
-      ledge(.19+(length-.38)*j/6,ground,.38,height-ground-(skip?storey:0),1.49,edge,1.04);
+      const u=.19+(length-.38)*j/6;
+      const bottom=ground+(Math.abs(u-entrance)<width*.32+.19 ? storey : 0);
+      const top=height-(skip?storey:0);
+      if(top>bottom)ledge(u,bottom,.38,top-bottom,1.49,edge,1.04);
     }
     for(let k=1;k<=floors;k++){
       const y=ground+k*storey;

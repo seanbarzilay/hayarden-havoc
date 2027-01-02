@@ -1,3 +1,4 @@
+import {safariMap} from "./safari-map.js";
 // Short, irrigated park turf. The ground and the shoots use the same world
 // coordinates so the greener and drier patches stay put at every distance.
 import { Ar as Standard, Le as Geometry, se as Attribute, lr as Instances,
@@ -125,9 +126,10 @@ function parkCover(map){
     for(const [x,z] of points)line.lineTo(x,z);
     return line;
   };
-  const land=path(map.boundary),lake=path(map.lake),islands=map.islands.map(path);
-  const paving=[path(map.plaza),path(map.boardwalk)];
-  const walks=map.paths.map(p=>[path(p.points),p.width+.53]);
+  const savanna=path(safariMap.boundary),land=path(map.boundary),lake=path(map.lake),islands=map.islands.map(path);
+  const paving=[path(map.plaza),path(map.boardwalk),...safariMap.lakes.map(path),
+    ...safariMap.exhibits.filter(p=>p.sand).map(p=>path(p.points)),...safariMap.buildings.map(path)];
+  const walks=[...map.paths,...safariMap.paths].map(p=>[path(p.points),p.width+(p.kind==="service"?1:.53)]);
   const canvas=document.createElement("canvas");
   const width=64,scale=8,size=width*scale;
   canvas.width=canvas.height=size;
@@ -135,7 +137,7 @@ function parkCover(map){
   function raster(x,z){
     ctx.setTransform(scale,0,0,scale,-x*scale,-z*scale);
     ctx.clearRect(x,z,width,width);
-    ctx.fillStyle="white";ctx.fill(land);
+    ctx.fillStyle="white";ctx.fill(land);ctx.fill(savanna);
     ctx.fillStyle="black";ctx.fill(lake);
     ctx.fillStyle="white";for(const island of islands)ctx.fill(island);
     ctx.fillStyle="black";for(const area of paving)ctx.fill(area);
@@ -170,7 +172,7 @@ export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog
   const reach=[1,.71,.48],amount=[capacity/8,capacity/4,capacity*5/8];
   // Only generate blades where there is turf. In the smaller gardens the
   // existing height index already cuts out raised beds, paths and play mats.
-  const bounds=[...plots,{outline:map.boundary,height:.08}].map(({outline,height})=>{
+  const bounds=[...plots,{outline:map.boundary,height:.08},{outline:safariMap.boundary,height:.08}].map(({outline,height})=>{
     const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1]);
     return {x0:Math.min(...xs)-side,x1:Math.max(...xs),z0:Math.min(...zs)-side,z1:Math.max(...zs),height};
   });
@@ -209,7 +211,10 @@ export function createGrass({scene,map,courts,ground,plots,verges,noise,wind,dog
         transforms[i]=w*c;transforms[i+2]=-w*s;transforms[i+5]=h;
         transforms[i+8]=w*s;transforms[i+10]=w*c;
         transforms[i+12]=u;transforms[i+13]=base-.002;transforms[i+14]=v;
-        tints[count*3]=reach[band];tints[count*3+1]=random();tints[count*3+2]=.64+.58*random();
+        // Sun-bleached shoots outside the irrigated park.
+        tints[count*3]=reach[band];
+        tints[count*3+1]=random()+(park&&v>1430?1.125:0);
+        tints[count*3+2]=.64+.58*random();
         count++;
       }
       tile.bands[band]=count;

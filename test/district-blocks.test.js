@@ -128,3 +128,54 @@ test("surveyed facades face the observed street and unload their planted beds",(
   assert.equal(gone.length,3);
   assert.equal(scene.children.length,0);
 });
+
+test("wall profiles distinguish balcony layouts and side elevations on one quad per wall",()=>{
+  const footprint=[[0,0],[0,12],[18,12],[18,0]];
+  for(const [style,pattern] of [["plain",0],["shutter",3],["glass",4],["tower",4],
+    ["frame",5],["shops",6],["house",7],["slab",1],["slab",2]]){
+    const scene=new Scene();
+    const seed=pattern===2?2:1;
+    districtBlocks(scene,[{points:footprint,seed,style,bay:3,front:180,floors:6}],true)(here,false);
+    const {facade:f,normal:n}=scene.children[0].geometry.attributes;
+    let start=0;
+    while(start<f.count && f.getZ(start)<0)start++; // Flat or hipped roof.
+    assert.equal(f.count-start,4*4);
+    const sides=new Set();
+    for(let j=start;j<f.count;j+=4){
+      assert.equal(Math.floor(f.getZ(j)*8),6*8+pattern,style);
+      if(n.getZ(j)===1)assert.equal(f.getW(j),6);
+      else{
+        assert.ok(f.getW(j)<0);
+        sides.add(f.getW(j));
+      }
+      for(let i=j+1;i<j+4;i++){
+        assert.equal(f.getZ(i),f.getZ(j));
+        assert.equal(f.getW(i),f.getW(j));
+      }
+    }
+    assert.equal(sides.size,3);
+  }
+});
+
+test("an odd bay count leaves the framed lobby open in both detail modes",()=>{
+  const block={points:[[0,0],[0,12],[15,12],[15,0]],style:"frame",
+    floors:6,seed:292683576,bay:3,front:180,shop:false};
+  for(const compact of [false,true]){
+    const scene=new Scene();
+    districtBlocks(scene,[block],compact)(here,false);
+    assert.equal(scene.children.length,3);
+    const [wall,,detail]=scene.children;
+    assert.equal(wall.material,detail.material);
+    const shader={uniforms:{},vertexShader:"",fragmentShader:"#include <color_fragment>"};
+    wall.material.onBeforeCompile(shader);
+    assert.equal("finishMap" in shader.uniforms,!compact);
+    const p=detail.geometry.attributes.position;
+    let upperPost=false;
+    for(let i=0;i<p.count;i++){
+      if(Math.abs(p.getX(i)-7.5)>.25 || p.getZ(i)<13.4)continue;
+      assert.ok(p.getY(i)>2.5,"a frame post blocks the threshold");
+      upperPost=true;
+    }
+    assert.ok(upperPost);
+  }
+});

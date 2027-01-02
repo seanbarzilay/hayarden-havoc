@@ -1,0 +1,408 @@
+import {Ar as Standard, Le as Geometry, se as Attribute, lr as Instances,
+  Be as Transform, Zt as Color, P as Vector, Ci as DataTexture, Je as SRGB,
+  Oe as LinearFilter, ni as MipFilter} from "./three.js";
+
+const {sin,cos,PI,atan2,hypot,abs,min,max,floor}=Math;
+const sides=[-1,1],tau=PI*2;
+const clamp=t=>min(1,max(0,t)),smooth=t=>clamp(t)**2*(3-2*clamp(t));
+function hash(x){
+  const h=sin(x*12.9898+17.71)*43758.5453;
+  return h-floor(h);
+}
+
+// Metres, facing +Z. Barrel rings run from dock to breast [z, centre, width,
+// depth]. Neck starts at the withers [z, height, reach, girth, resting pitch].
+// Legs [hip height, hind z, fore z, track half-width, cannon radius].
+const species={
+  giraffe:{
+    coat:0xeabb71,hair:0x472a23,nose:0x916249,
+    barrel:[[-1.02,2.06,.07,.13],[-.93,2.06,.3,.34],[-.7,2.06,.43,.45],
+      [-.4,2.08,.46,.48],[0,2.14,.48,.57],[.4,2.24,.47,.65],[.69,2.31,.4,.63],
+      [.88,2.29,.29,.49],[.99,2.25,.08,.23]],
+    neck:[.65,2.54,2.35,.297,-1.21],legs:[2.09,-.69,.65,.28,.06],
+    head:[.62,.165,.185,.21],ear:.24,tail:1.04
+  },
+  zebra:{
+    coat:0xf5efde,hair:0x211f20,nose:0x393638,
+    barrel:[[-.89,1.14,.06,.1],[-.83,1.14,.25,.27],[-.63,1.14,.36,.37],
+      [-.37,1.12,.35,.34],[-.09,1.065,.38,.385],[.24,1.07,.365,.4],
+      [.51,1.11,.32,.405],[.7,1.1,.25,.325],[.8,1.1,.06,.14]],
+    neck:[.5,1.24,.84,.237,-.87],legs:[1.13,-.56,.515,.218,.044],
+    head:[.505,.123,.165,.64],ear:.195,tail:.91
+  },
+  rhino:{
+    coat:0x948b81,hair:0x48403b,nose:0x605651,
+    barrel:[[-1.36,1.03,.13,.24],[-1.24,1.04,.42,.48],[-.97,1.07,.575,.62],
+      [-.63,1.03,.63,.595],[-.19,1,.69,.64],[.23,1.05,.7,.695],
+      [.56,1.13,.65,.76],[.81,1.13,.58,.71],[1,1.05,.45,.56],[1.13,1,.25,.32]],
+    neck:[.79,1.21,.64,.485,.32],legs:[1.04,-.84,.76,.39,.125],
+    head:[.845,.29,.307,.52],ear:.24,tail:.67
+  },
+  gazelle:{
+    coat:0xd99b53,hair:0x382721,nose:0x2f2522,
+    barrel:[[-.51,.705,.032,.065],[-.46,.71,.135,.165],[-.32,.71,.188,.204],
+      [-.15,.69,.173,.18],[.08,.675,.19,.211],[.275,.69,.172,.224],
+      [.39,.69,.133,.175],[.456,.69,.039,.091]],
+    neck:[.316,.747,.53,.128,-1.08],legs:[.693,-.319,.298,.113,.021],
+    head:[.298,.079,.091,.37],ear:.15,tail:.225
+  },
+  wildebeest:{
+    coat:0x837261,hair:0x272223,nose:0x3c3432,
+    barrel:[[-.99,1.025,.04,.1],[-.9,1.02,.245,.27],[-.693,1.02,.318,.359],
+      [-.4,1.01,.33,.32],[-.03,1.018,.385,.403],[.3,1.058,.41,.49],
+      [.54,1.135,.393,.55],[.745,1.14,.323,.461],[.915,1.11,.144,.265]],
+    neck:[.63,1.264,.66,.322,-.188],legs:[1.05,-.661,.563,.23,.048],
+    head:[.555,.152,.199,.859],ear:.197,tail:1.02
+  }
+};
+
+// Four strips on one hide. u runs from rump to chest (base to tip on
+// appendages), v from the dorsal seam around either flank to the belly.
+const strips=[[0,184],[184,144],[328,88],[416,64]];
+function patches(x,y){
+  let near=10,next=10,tone;
+  for(let i=floor(x)-1;i<=floor(x)+1;i++)for(let j=floor(y)-1;j<=floor(y)+1;j++){
+    const seed=i+37*j,dx=x-i-.2-.6*hash(seed),dy=y-j-.2-.6*hash(seed+71);
+    const d=dx*dx+dy*dy;
+    if(d<near){next=near;near=d;tone=hash(seed+29);}
+    else next=min(next,d);
+  }
+  return Math.sqrt(next)-Math.sqrt(near)<.105?0xffdf9a:tone<.35?0x904320:tone<.72?0xa75423:0xbd682e;
+}
+function pigment(kind,part,u,v){
+  const {coat,hair}=species[kind],body=part===0,neck=part===1,face=part===2,leg=part===3;
+  if(kind==="giraffe"){
+    if(face&&(u>.49||v>.73)||leg&&u>.69||body&&v>.87)return 0xf2cf8b;
+    return patches(u*(face?5:leg?15:9)+.067*sin(21*v),v*(body?6:neck?3.7:2)+.055*cos(27*u));
+  }
+  if(kind==="zebra"){
+    const wave=.1*sin(16*u+v*8)+.065*cos(29*u-13*v);
+    const stripe=body?u*12+v*(u-.54)*5+1.42*sin(PI*v)*max(0,1-2*u):
+      neck?u*8-1.2*v+.42*sin(5*v):face?u*8+3.3*v:11*u+.32*sin(5*v);
+    return body&&v>.8+.04*cos(u*30)||face&&u>.78?coat:
+      (body&&v<.049||sin(tau*(stripe+wave))>.34*sin(19*u+v*4)?hair:coat);
+  }
+  if(kind==="gazelle"){
+    if(face)return v<.34?0xbd753a:v<.49?0xfff3dc:v<.6?hair:0xffeed3;
+    if(body){
+      if(u<.14+.06*sin(v*6))return 0xfff4dd;
+      const band=v+.06*cos(5*u);
+      if(band>.63)return 0xfff5df;
+      if(band>.495&&u>.15&&u<.86)return hair;
+    }
+    return v>.72?0xfce7c7:coat;
+  }
+  if(kind==="wildebeest"){
+    if(face||leg&&u>.37)return 0x433b39;
+    const ridge=u+.025*sin(7*v)+.006*sin(23*v+u*7);
+    if((body&&u>.3||neck)&&v<.61+.12*cos(42*u)&&sin(ridge*(body?85:36))>.29)return 0x514742;
+    return v>.71?0x615246:coat;
+  }
+  const fold=body?min(abs(u-.28+.06*sin(5*v)),abs(u-.75-.07*cos(4*v)),abs(u-.85-.055*cos(4*v))):
+    neck?abs(sin(17*u+2*v))*.05:abs(sin(22*u+sin(6*v)))*.08;
+  return fold<.01&&v>.22?0x736962:fold<.018&&v>.2?0xa3998d:coat;
+}
+function hide(kind,compact){
+  const w=compact?128:256,h=2*w,data=new Uint8Array(w*h*4).fill(255);
+  let seed=811;
+  for(const [part,[start,size]] of strips.entries()){
+    for(let y=0;y<size*h/512;y++)for(let x=0;x<w;x++){
+      const u=x/(w-1),v=clamp((512*y/h-4)/(size-8)),c=pigment(kind,part,u,v);
+      const i=4*((start*h/512+y)*w+x);
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const shade=1-.145*v+(seed/4294967296-.5)*(kind==="rhino"?.17:.08);
+      data[i]=min(255,(c>>16)*shade);
+      data[i+1]=min(255,((c>>8)&255)*shade);
+      data[i+2]=min(255,(c&255)*shade);
+    }
+  }
+  const map=new DataTexture(data,w,h);
+  map.colorSpace=SRGB;map.generateMipmaps=true;
+  map.magFilter=LinearFilter;map.minFilter=MipFilter;map.needsUpdate=true;
+  return new Standard({vertexColors:true,map,roughness:.9});
+}
+
+const white=0xffffff,black=0x191516,bone=0xcbb598;
+// Merge the lofts, curved horns and soft tissue attached to a joint.
+// Closed rings share vertices across the spine to keep the normals smooth.
+function sculpt(compact){
+  const pos=[],rgb=[],uv=[],indices=[],tint=new Color();
+  const axis=new Vector(),up=new Vector(),across=new Vector();
+  function sweep(color,rows,n=10,strip=-1,from=0,to=1){
+    if(compact)n=max(6,n-4);
+    const base=pos.length/3;
+    for(let i=0;i<rows.length;i++){
+      const [x,y,z,w,h=w,c=color]=rows[i];
+      tint.setHex(c);
+      const prev=rows[max(0,i-1)],next=rows[min(i+1,rows.length-1)];
+      axis.set(next[0]-prev[0],next[1]-prev[1],next[2]-prev[2]).normalize();
+      if(strip==="sole")axis.set(0,-1,0);
+      else if(strip>=0)axis.set(0,0,1);
+      if(i===0)across.set(abs(axis.x)>.9?0:1,abs(axis.x)>.9?1:0,0);
+      up.crossVectors(axis,across).normalize();
+      across.crossVectors(up,axis);
+      const u=from+(to-from)*(z-rows[0][2])/(rows.at(-1)[2]-rows[0][2]||1);
+      for(let j=0;j<n;j++){
+        const a=tau*j/n,b=w*sin(a),d=h*cos(a);
+        pos.push(x+across.x*b+up.x*d,y+across.y*b+up.y*d,z+across.z*b+up.z*d);
+        rgb.push(tint.r,tint.g,tint.b);
+        if(strip<0||strip==="sole")uv.push(.5,.972);
+        else{
+          const [start,size]=strips[strip];
+          uv.push(u,(start+4+(size-8)*(1-abs(1-2*j/n)))/512);
+        }
+        const p=base+i*n+j,q=base+i*n+(j+1)%n;
+        if(i)indices.push(p-n,p,q-n,q-n,p,q);
+        if(j>0&&j<n-1){
+          if(!i)indices.push(base,p,q);
+          if(i===rows.length-1)indices.push(base+i*n,q,p);
+        }
+      }
+    }
+  }
+  function oval(c,x,y,z,w,h,d,n=8){
+    const rows=[];
+    for(let i=0;i<=6;i++){
+      const a=PI*(i/6-.5);
+      rows.push([x,y,z+d*sin(a),w*cos(a),h*cos(a)]);
+    }
+    sweep(c,rows,n);
+  }
+  function geometry(){
+    const g=new Geometry();
+    g.setAttribute("position",new Attribute(pos,3));
+    g.setAttribute("color",new Attribute(rgb,3));
+    g.setAttribute("uv",new Attribute(uv,2));
+    g.setIndex(indices);g.computeVertexNormals();
+    return g;
+  }
+  return {sweep,oval,geometry};
+}
+
+function face(g,kind,p){
+  const [l,w,h]=p.head,rhino=kind==="rhino",gnu=kind==="wildebeest";
+  const broad=rhino?1.04:gnu?.84:.69;
+  const rows=[[-.285,.07,.16,.21],[-.195,.02,.78,.81],[0,0,.98,1],
+    [.18,0,1,1.01],[.36,-.05,.88,.88],[.58,-.13,broad*.91,.67],
+    [.78,-.18,broad,.58],[.92,-.19,broad*.81,.51]];
+  g.sweep(white,rows.map(([z,y,a,b])=>[0,y*h,z*l,a*w,b*h]),16,2);
+  const lip=rhino?1.14:broad;
+  g.oval(p.nose,0,-.22*h,.907*l,lip*w,.556*h,.166*l,14);
+  g.oval(black,0,-.445*h,.928*l,lip*w*.957,.082*h,.144*l);
+  g.oval(p.nose,0,-.59*h,.881*l,lip*w*.9,.24*h,.174*l,12);
+  for(const s of sides){
+    const x=w*s;
+    g.oval(black,x*lip*.653,-.132*h,1.014*l,w*.183,h*.139,l*.05);
+    const eye=rhino?.134:.224;
+    g.oval(p.hair,x*.931,h*.21,l*.216,w*eye,h*eye,l*eye*.41,12);
+    g.oval(black,x*.995,h*.203,l*.218,w*eye*.827,h*eye*.8,l*eye*.342);
+    g.oval(white,x*(.993+eye*.775),h*(.2+.31*eye),l*.225,w*.031,h*.039,l*.012);
+    g.sweep(p.coat,[[x*.81,h*.39,l*.067,w*.039],[x*.957,h*.42,l*.2,w*.12],
+      [x*.86,h*.317,l*.328,w*.042]]);
+    if(kind==="giraffe"){
+      g.sweep(p.coat,[[x*.42,h*.5,-.025,.057],[x*.48,.236,-.06,.044],[x*.59,.333,-.087,.037]]);
+      g.oval(p.hair,x*.59,.346,-.09,.049,.054,.045);
+    }
+    if(kind==="gazelle"){
+      // Ridged, lyre-shaped horns curve back towards the poll at the tips.
+      const horn=[];
+      for(let i=0;i<=24;i++){
+        const t=i/24,r=.023*(1-.94*t**1.7)*(i%2?.82:1);
+        horn.push([s*(.042+.052*sin(2.66*t)),.052+.34*t,.036-.11*sin(t*2.6),r,r,i%2?black:0x584838]);
+      }
+      g.sweep(black,horn,8);
+    }
+    if(gnu){
+      g.sweep(0x57483e,[[.034*s,.148,.03,.077],[.132*s,.179,.015,.089],
+        [.236*s,.163,.013,.066],[.343*s,.144,.016,.045],[.406*s,.2,.016,.034],
+        [.418*s,.282,.008,.021],[.391*s,.376,-.02,.002,.002,black]],12);
+    }
+  }
+  if(rhino){
+    for(const [z,y,r,rise] of [[.333,.199,.127,.25],[.677,.105,.156,.55]]){
+      g.sweep(bone,[[0,y-.083,z,r,r,0x55483f],[0,y,z,r,r,0x907c69],
+        [0,y+rise*.34,z+.017,r*.65],[0,y+rise*.7,z-.006,r*.3],
+        [0,y+rise,z-.067,.007,.007,0x635242]],14);
+    }
+    g.oval(p.coat,0,.111,.492,.245,.093,.16);
+  }
+  if(gnu){
+    for(let i=-4;i<=4;i++){
+      const x=i*.022;
+      g.sweep(p.hair,[[x,-.14,.069,.044],[x,-.23,.018,.037],
+        [x*1.34,-.333-.083*hash(i),-.088,.002]],6);
+      g.sweep(black,[[x,.116,.122,.033],[x,.206,.166,.029],[x*1.31,.222,.256+.057*hash(i),.002]],6);
+    }
+  }
+}
+
+function mane(g,kind,p){
+  const [,,l,w]=p.neck,giraffe=kind==="giraffe",rhino=kind==="rhino";
+  const narrow=giraffe?.47:rhino?.88:.57;
+  const profile=[[-.18,.25,.26],[-.11,.78,.81],[-.019,.98,1.17],[.154,.935,1.25],[.392,.798,1.07],
+    [.673,.668,.9],[.88,narrow,.699],[1.049,narrow*.78,.517]];
+  g.sweep(white,profile.map(([t,a,b])=>[0,0,l*t,w*a,w*b]),16,1);
+  if(rhino||kind==="gazelle")return;
+  const length=giraffe?.102:.129;
+  for(let i=0;i<24;i++){
+    const t=i/24,z=t*l,y=w*(1.3-.73*t),c=kind==="zebra"&&i%4===2?p.coat:p.hair;
+    const h=length*(.71+.45*hash(i))*min(1,t*7+.23);
+    g.sweep(c,[[0,y-.09,z,.047,l*.049],[0,y+.022,z-.022,.034,l*.047],
+      [0,y+h,z-.06,.009,l*.024]],6);
+    if(kind==="wildebeest")g.sweep(c,[[0,-y+.08,z,.054],[0,-y,z,.043],[0,-y-h*1.37,z-.087,.003]],6);
+  }
+}
+
+function limbs(upper,lower,foot,kind,p){
+  const [height,,,,r]=p.legs,rhino=kind==="rhino";
+  const length=(height-r*1.93)*.51;
+  const bulk=rhino?1.68:kind==="giraffe"?2.56:2.92;
+  upper.sweep(white,[[-.173,.36],[-.05,.9],[.167,1],[.42,.874],[.625,.636],[.878,1.17/bulk],[1,1.32/bulk],[1.04,.9/bulk]]
+    .map(([t,k])=>[0,0,t*length,k*r*bulk,k*r*bulk*1.24]),12,3,0,.52);
+  lower.sweep(white,[[-.07,1.05],[.015,1.38],[.169,1.09],[.54,.86],[.84,.94],[.95,1.22],[1.04,1.06]]
+    .map(([t,k])=>[0,0,t*length,k*r,k*r*1.08]),10,3,.48,1);
+  const hoof=kind==="zebra"?0x393334:0x51443c;
+  foot.oval(rhino?p.coat:p.hair,0,-r*.34,r*.26,r*1.16,r*1.15,r*1.33);
+  const toes=rhino?3:kind==="zebra"?1:2;
+  for(let i=0;i<toes;i++){
+    const x=(i-(toes-1)/2)*r*2.52/toes,b=r*1.29/toes;
+    foot.sweep(hoof,[[x,-.69*r,r*.419,b*.815,r*1.04],[x,-1.31*r,r*.64,b,1.52*r],
+      [x,-1.93*r,r*.811,b*1.08,r*1.6,rhino?0xb6a494:0x302925]],10,"sole");
+  }
+}
+
+function model(scene,kind,count,compact){
+  const p=species[kind],material=hide(kind,compact);
+  const body=sculpt(compact),neck=sculpt(compact),head=sculpt(compact),ear=sculpt(compact);
+  const tail=sculpt(compact),upper=sculpt(compact),lower=sculpt(compact),foot=sculpt(compact);
+  body.sweep(white,p.barrel.map(([z,y,w,h])=>[0,y,z,w,h]),20,0);
+  mane(neck,kind,p);
+  face(head,kind,p);
+  limbs(upper,lower,foot,kind,p);
+  const e=p.ear;
+  ear.sweep(p.coat,[[0,0,0,.123*e],[0,.28*e,0,.238*e,.15*e],
+    [0,.66*e,-.09*e,.271*e,.142*e],[0,e,-.2*e,.018*e]],10);
+  ear.sweep(kind==="zebra"?p.hair:0x975d4d,[[0,.15*e,.13*e,.045*e],
+    [0,.53*e,.109*e,.197*e,.049*e],[0,.88*e,-.065*e,.016*e]],8);
+  const t=p.tail,k=kind==="wildebeest"?.26:.62;
+  tail.sweep(p.coat,[[0,0,0,t*.06],[0,-t*.17,-t*.13,t*.033],[0,-t*k,-t*.179,t*.021]]);
+  for(let i=-2;i<=2;i++){
+    const x=t*i*.014;
+    tail.sweep(p.hair,[[0,-t*k+.023*t,-t*.18,t*.023],[x,-t*(k+.155),-t*.19,t*.036],
+      [x*1.87,-t*(1-.153*hash(i)),-t*.248,t*.002]],6);
+  }
+  const parts={};
+  for(const [name,shape] of Object.entries({body,neck,head,ear,tail,upper,lower,foot})){
+    const copies=name==="ear"?2:["upper","lower","foot"].includes(name)?4:1;
+    const mesh=new Instances(shape.geometry(),material,count*copies);
+    mesh.name="Safari "+kind+" "+name;
+    mesh.visible=mesh.frustumCulled=false;
+    mesh.receiveShadow=mesh.castShadow=true;
+    mesh.count=0;
+    scene.add(mesh);
+    parts[name]=mesh;
+  }
+  return parts;
+}
+
+const radius=1.42;
+// A quarter circle per bout, with time to feed and look around in between.
+// The smoothed distance doubles as the phase of the four-beat walk.
+function travel(cycle){
+  return floor(cycle)+smooth((cycle-floor(cycle))/.385);
+}
+export function createSafariHerds(scene,sites,compact){
+  const batches=[],herd=[],reach=compact?82:132;
+  for(const kind of Object.keys(species)){
+    const group=sites.filter(site=>site.kind===kind);
+    if(!group.length)continue;
+    const parts=model(scene,kind,group.length,compact);
+    batches.push(...Object.values(parts));
+    for(const {x,z,y=.086} of group){
+      // Nearby animals share a broad heading so the centres of their
+      // grazing circles keep roughly the spacing of the original sites.
+      const seed=x*7.14+z*3.97;
+      const heading=2.2*sin(x*.021)+2.4*cos(z*.018)+.45*hash(seed);
+      herd.push({x,y,z,parts,p:species[kind],heading,scale:.89+.17*hash(seed+7),
+        offset:hash(seed+29),rate:1/(14+5*hash(seed+37)),phase:tau*hash(seed+51)});
+    }
+  }
+
+  const root=new Transform(),neck=new Transform(),head=new Transform(),joint=new Transform();
+  function place(mesh,parent,node,x,y,z,pitch,yaw=0,roll=0,order="YXZ"){
+    node.position.set(x,y,z);
+    node.rotation.set(pitch,yaw,roll,order);
+    node.updateMatrix();
+    node.matrixWorld.multiplyMatrices(parent.matrixWorld,node.matrix);
+    mesh.setMatrixAt(mesh.count++,node.matrixWorld);
+  }
+  function pose(animal,time,dog){
+    const {x,y,z,p,parts,scale,rate,offset,phase,heading}=animal;
+    const cycle=time*rate+offset,u=cycle-floor(cycle),walk=clamp(u/.385);
+    const turn=(travel(cycle)-travel(offset))*PI/2,a=heading+turn;
+    const px=x+radius*(cos(heading)-cos(a)),pz=z+radius*(sin(a)-sin(heading));
+    const dx=dog?dog.x-px:0,dz=dog?dog.z-pz:0;
+    const alert=dog?smooth((10-hypot(dx,dz))/6):0;
+    const bearing=atan2(dx*cos(a)-dz*sin(a),dz*cos(a)+dx*sin(a));
+    const attention=alert*max(-1,min(1,bearing));
+    const stride=smooth(7*walk)*smooth(7*(1-walk));
+    const feed=(1-alert)*smooth((u-.416)/.095)*smooth((.913-u)/.1);
+    const idle=time+phase,pace=turn*radius/(p.legs[0]*.69);
+    const bob=.008*sin(idle*1.94)+.012*stride*sin(tau*pace*2);
+    root.position.set(px,y,pz);root.scale.setScalar(scale);root.rotation.y=a;
+    root.updateMatrixWorld();
+    place(parts.body,root,joint,0,bob,0,0);
+    const [dock,back,,depth]=p.barrel[0];
+    place(parts.tail,root,joint,0,back+depth*.47+bob,dock+.01,.08+.067*sin(idle*2),0,
+      .13*sin(idle*1.46)+.39*sin(idle*6)*max(0,cos(idle*.97))**8);
+
+    const [base,height,reach,,rest]=p.neck,[length,width,depthHead,pitch]=p.head;
+    const facePitch=pitch+feed*(1.12-pitch)-.114*alert+.034*sin(2.6*idle);
+    const bite=Math.asin(clamp((height-.96*length*sin(facePitch)-depthHead*.67-.039)/reach));
+    const nod=rest+(bite-rest)*feed-.096*alert+.019*sin(idle*1.7)+feed*.009*cos(idle*5.4);
+    const look=.36*attention+.077*sin(idle*.71);
+    place(parts.neck,root,neck,0,height+bob,base,nod,look);
+    place(parts.head,neck,head,0,0,reach,facePitch-nod,.51*attention+.101*sin(idle*.95),0,"XYZ");
+    for(const s of sides){
+      const flick=max(0,cos(idle*1.62+s*1.39))**28;
+      place(parts.ear,head,joint,s*width*.693,depthHead*.738,length*.025,
+        -.1-.33*flick,s*(.38+.57*flick),-s*(.763-.45*alert+.26*flick));
+    }
+
+    // Each planted foot follows the inverse circular path of the shoulder
+    // or hip above it. Solve the knee and hock in the tilted leg plane.
+    const [hip,hind,fore,track,r]=p.legs,ankle=1.93*r,bone=(hip-ankle)*.51;
+    for(const s of sides)for(const front of [false,true]){
+      const step=pace+(s===1?.5:0)+(front?.25:0),f=step-floor(step),swing=clamp((f-.6)/.4);
+      const arc=(.3-f+smooth(swing))*.69*hip*stride/radius;
+      const x=s*track,z=front?fore:hind;
+      const lateral=(radius/scale-x)*(1-cos(arc))+z*sin(arc)+s*feed*track*(front?.49:.09);
+      const along=(radius/scale-x)*sin(arc)+z*(cos(arc)-1);
+      const lift=hip*.109*sin(PI*swing)*stride,dy=hip+bob-lift-ankle;
+      const roll=atan2(lateral,dy),down=hypot(lateral,dy);
+      const span=hypot(down,along);
+      const bend=(front?.38:-1)*Math.acos(min(1,span/(2*bone)));
+      const segment=span/(2*cos(bend));
+      const angle=PI/2-atan2(along,down),thigh=angle-bend;
+      joint.scale.z=segment/bone;
+      place(parts.upper,root,joint,x,hip+bob,z,thigh,0,roll,"ZXY");
+      const drop=segment*sin(thigh);
+      place(parts.lower,root,joint,x+drop*sin(roll),hip+bob-drop*cos(roll),z+segment*cos(thigh),
+        angle+bend,0,roll,"ZXY");
+      joint.scale.z=1;
+      place(parts.foot,root,joint,x+lateral,ankle+lift,z+along,.21*sin(PI*swing)*stride,arc);
+    }
+  }
+
+  return (eye,time,reduced,dog)=>{
+    for(const mesh of batches)mesh.count=0;
+    for(const animal of herd){
+      if((eye.x-animal.x)**2+(eye.z-animal.z)**2>reach*reach)continue;
+      pose(animal,reduced?0:time,dog);
+    }
+    for(const mesh of batches){
+      mesh.visible=mesh.count>0;
+      if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;
+    }
+  };
+}
